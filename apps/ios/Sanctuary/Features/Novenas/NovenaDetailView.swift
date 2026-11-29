@@ -101,8 +101,7 @@ struct NovenaDetailView: View {
     }
 
     private func handleBack() {
-        dismiss()
-        onClose?()
+        if let onClose { onClose() } else { dismiss() }
     }
 
     var body: some View {

@@ -160,6 +160,9 @@ struct MeView: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
+        .leftEdgeSwipeBack(enabled: settingsMode) {
+            if settingsSection != nil { settingsSection = nil } else { dismiss() }
+        }
         .sheet(isPresented: $showLanguagePicker) {
             LanguagePickerSheet()
                 .presentationDetents([.height(370), .large])

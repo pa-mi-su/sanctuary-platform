@@ -202,6 +202,7 @@ struct AppShellView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(localization.t(tab.labelKey))
+                .accessibilityIdentifier("sanctuary.tab.\(tab)")
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }

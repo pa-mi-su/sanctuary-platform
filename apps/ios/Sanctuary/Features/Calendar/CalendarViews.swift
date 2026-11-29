@@ -693,7 +693,7 @@ private struct CalendarScaffold<Content: View>: View {
                                     .foregroundStyle(AppTheme.cardText)
                                 }
                                 .frame(maxWidth: .infinity)
-                            }.buttonStyle(.plain)
+                            }.buttonStyle(.plain).accessibilityIdentifier("sanctuary.calendar.date-picker")
                             dateArrow("chevron.right", action: onNext)
                         }
                         HStack(spacing: 12) {
@@ -726,15 +726,7 @@ private struct CalendarScaffold<Content: View>: View {
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: proxy.size.height, alignment: .top)
                     .contentShape(Rectangle())
-                    .simultaneousGesture(
-                        DragGesture(minimumDistance: 24).onEnded { value in
-                            switch calendarSwipeDirection(horizontal: value.translation.width, vertical: value.translation.height) {
-                            case .next: onNext()
-                            case .previous: onPrev()
-                            case .none: break
-                            }
-                        }
-                    )
+                    .background(CalendarSwipeGesture(onPrevious: onPrev, onNext: onNext))
                 }
             }
         }
@@ -746,6 +738,8 @@ private struct CalendarScaffold<Content: View>: View {
                 .foregroundStyle(AppTheme.cardText)
                 .frame(width: 44, height: 44).background(AppTheme.cardBackground, in: Circle())
         }.buttonStyle(.plain)
+            .accessibilityLabel(icon == "chevron.left" ? "Previous" : "Next")
+            .accessibilityIdentifier(icon == "chevron.left" ? "sanctuary.calendar.previous" : "sanctuary.calendar.next")
     }
 
 
@@ -1045,6 +1039,7 @@ private struct CalendarDateCell: View {
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(isToday ? AppTheme.glowBlue : AppTheme.border, lineWidth: isToday ? 3 : 2))
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }.buttonStyle(.plain)
+            .accessibilityIdentifier("sanctuary.calendar.day.\(day)")
             .accessibilityLabel("\(day), \(label)")
             .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -1154,6 +1149,7 @@ private struct CalendarDatePickerSheet: View {
         }
         .environment(\.locale, localization.language.locale)
         .presentationDetents([.medium, .large])
+        .leftEdgeSwipeBack(dismiss.callAsFunction)
     }
 }
 
@@ -1190,6 +1186,7 @@ struct DailyReadingsView: View {
             }
             .tint(AppTheme.homeInk)
         }.preferredColorScheme(.light)
+            .leftEdgeSwipeBack(dismiss.callAsFunction)
     }
 }
 

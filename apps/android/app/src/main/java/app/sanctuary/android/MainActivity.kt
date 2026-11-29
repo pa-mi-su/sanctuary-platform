@@ -596,8 +596,8 @@ private fun AccountAccessScreen(
     }
 
     val isBusy = session.status == SessionStatus.Loading
-    BackHandler(enabled = step != AuthStep.Landing && !isBusy) {
-        navigate(when (step) {
+    BackHandler(enabled = step != AuthStep.Landing) {
+        if (!isBusy) navigate(when (step) {
             AuthStep.Confirm -> AuthStep.Register
             AuthStep.ResetPassword -> AuthStep.ForgotPassword
             AuthStep.ForgotPassword -> AuthStep.Login
@@ -2745,7 +2745,7 @@ private fun MeHeaderAction(title: String, icon: ImageVector, unread: Boolean = f
 }
 
 @Composable
-private fun SanctuarySlidePage(visible: Boolean, onBack: () -> Unit, content: @Composable () -> Unit) {
+internal fun SanctuarySlidePage(visible: Boolean, onBack: () -> Unit, content: @Composable () -> Unit) {
     BackHandler(enabled=visible, onBack=onBack)
     AnimatedVisibility(visible=visible, enter=slideInHorizontally(tween(280)) { it }, exit=slideOutHorizontally(tween(280)) { it }) {
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(SanctuaryGradientTop,SanctuaryGradientMid,SanctuaryGradientBottom))).statusBarsPadding().navigationBarsPadding()) {

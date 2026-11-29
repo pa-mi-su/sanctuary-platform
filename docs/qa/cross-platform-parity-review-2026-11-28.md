@@ -87,3 +87,22 @@ Browser evidence: [loaded DEV Saints month view](calendar-2026-11-28/web-live-sa
 - Android’s detector was enabled only for Day mode and only around inner content. It now covers the calendar surface in Day, Week and Month modes. Stable pointer handling reads updated callbacks rather than restarting when lambdas change. Both platforms use a 48-point/dp horizontal threshold.
 - Left/right swipes reuse the existing arrow callbacks: one day, one week or one month according to the selected mode. Date rollover remains in the existing date navigation code.
 - Real Android input regression passed: both swipe directions in all three modes across the December/January boundary, no accidental day tap, a working tap, and vertical scrolling without date advancement. Together with the shared-sheet checks, four runtime tests passed. iOS’s ten directional/vertical/threshold policy checks and native builds passed; actual finger input on iOS is not represented as automated test coverage.
+
+## Follow-up: native left-edge Back and real iOS input
+
+The mobile interaction contract is:
+
+- A rightward swipe starting at the left edge goes back through one active screen or dialog, following the same action as its Back control. It does not jump to Home or dismiss both a child and parent.
+- With a docked software keyboard open, the first Back gesture dismisses the keyboard while keeping the form. A subsequent gesture returns one screen.
+- Horizontal calendar swipes away from the edge use the existing date-arrow actions in Day, Week and Month. Vertical scrolling does not change the date; ordinary taps still open Search.
+- Android uses the OS Back dispatcher and opts into its gesture callback. iOS uses one native edge recognizer per window and chooses the deepest visible enabled route. OS-owned permission/share/picker gestures remain platform-owned.
+
+Changes: added missing iOS edge-back coverage on account steps, Settings sections, announcements, documents, language/date pickers and readings. Saint, prayer and novena detail now call either their provided close action or the native dismiss action, never both. Busy account forms retain ownership of Back on Android. iOS captures keyboard visibility when the swipe begins, preventing interactive keyboard dismissal from also navigating out of the form.
+
+Real iOS testing uncovered a separate calendar touch conflict: a horizontal drag could both advance the date and activate the Search button underneath. The calendar now uses a directional native pan that cancels button touches after horizontal recognition; vertical gestures stay with scrolling. This supersedes the earlier SwiftUI simultaneous-drag implementation described above.
+
+Repeatable iOS input suite: `apps/ios/Scripts/GestureUITests.swift`, prepared with `apps/ios/Scripts/prepare-gesture-ui-tests.py`. The generator creates an isolated simulator bundle and seeds only that QA app's announcement opt-out. It does not use the real app's account or change production consent. Android regression: `BackNavigationTest`, `CalendarGestureTest`, `SheetAppearanceTest`.
+
+Validation for this follow-up: the isolated iPhone 18 Pro / iOS 27.2 XCTest suite passed both real-input tests (86 seconds). It exercised keyboard-first Back, account-step Back, General/Support/Privacy nested Back, both swipe directions in Saints/Novenas Day/Week/Month compared with arrow results, vertical scrolling without date changes, and Search tap/edge return. Android API 35 passed all five Back/calendar/sheet runtime tests, 55 unit tests, DEV builds and UAT/production Kotlin compilation. Nine edge policy, ten calendar policy and eight keyboard geometry cases passed. The iOS pipeline now runs the native gesture suite for app-level iOS changes, in addition to its policy checks. This is simulator evidence for the listed routes, not certification of every physical device or every OS-owned gesture.
+
+Final configuration checks: DEV XCTest build and UAT/production-scheme simulator builds pass with the final shared gesture sources. An initial production build used a nonexistent `Debug-Prod` configuration and failed copying package bundles; rerunning the actual production `Debug` configuration passed. Shared appearance/artwork guards and whitespace checks also pass.
