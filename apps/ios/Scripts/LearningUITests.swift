@@ -54,8 +54,16 @@ __LEARNING_FIXTURES__
 
 final class LearningUITests: XCTestCase {
     @MainActor private func tap(_ element: XCUIElement, in app:XCUIApplication) {
-        XCTAssertTrue(element.waitForExistence(timeout:8))
-        for _ in 0..<6 {if !element.isHittable {app.swipeUp()}}
+        XCTAssertTrue(element.waitForExistence(timeout:8), app.debugDescription)
+        // A partially visible Home card can be hittable while its center is
+        // covered by the bottom navigation. Scroll the whole target into view.
+        let window = app.windows.firstMatch.frame
+        for _ in 0..<6 {
+            let frame = element.frame
+            if element.isHittable && frame.minY > window.minY && frame.maxY < window.maxY - window.height * 0.15 { break }
+            if frame.midY < window.midY { app.swipeDown() } else { app.swipeUp() }
+        }
+        XCTAssertTrue(element.isHittable, app.debugDescription)
         element.tap()
     }
     @MainActor private func back(_ app:XCUIApplication) {
@@ -72,6 +80,8 @@ final class LearningUITests: XCTestCase {
         app.launchEnvironment["SANCTUARY_API_BASE_URL"]="http://127.0.0.1:\(port)"
         app.launchArguments=["-AppleLanguages","(en)","-AppleLocale","en_US","-sanctuary.announcements","NO","-sanctuary.announcements.invitation-version","__APP_VERSION__"]
         app.launch()
+        XCTAssertTrue(app.buttons["sanctuary.tab.home"].waitForExistence(timeout:8))
+        app.buttons["sanctuary.tab.home"].tap()
         tap(app.buttons["sanctuary.home.learn"],in:app)
         capture(app,"learning-onboarding")
         for audience in ["family","explore","deepen"] {
