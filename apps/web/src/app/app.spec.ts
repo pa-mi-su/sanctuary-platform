@@ -6,6 +6,7 @@ import { App } from './app';
 import { SANCTUARY_API_BASE_URL } from './core/api/sanctuary-api.config';
 import { SANCTUARY_AUTH_CONFIG } from './core/auth/sanctuary-auth.config';
 import { AppShellFacade } from './core/state/app-shell.facade';
+import { HomePageComponent } from './pages/home-page.component';
 import { AuthPageComponent } from './pages/auth-page.component';
 
 describe('App', () => {
@@ -35,6 +36,21 @@ describe('App', () => {
 
   afterEach(() => {
     window.history.replaceState({}, '', '/');
+  });
+
+  it('opens learning from the actual Home card', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const home = fixture.debugElement.query(By.directive(HomePageComponent));
+    expect(home).not.toBeNull();
+    const button = Array.from(home.nativeElement.querySelectorAll('button')).find(
+      (element) => (element as HTMLButtonElement).textContent?.includes('Learn Your Faith'),
+    ) as HTMLButtonElement;
+    expect(button).toBeTruthy();
+    button.click();
+    fixture.detectChanges();
+    expect((fixture.componentInstance as unknown as { overlay: () => string }).overlay()).toBe('learn');
   });
 
   it('restarts a completed novena at day one and blocks duplicate starts while saving', () => {

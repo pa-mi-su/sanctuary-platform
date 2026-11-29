@@ -405,3 +405,10 @@
 .nav-text span { color: var(--sanctuary-text-muted); }
 .nav-icon { background: var(--sanctuary-surface-raised); color: var(--sanctuary-primary); }
 .nav-card .nav-icon { color: var(--sanctuary-primary); }
+
+.nav-card.learning-card {
+  grid-column: 1 / -1;
+  min-height: 120px;
+  align-items: center;
+}
+.learning-card .nav-card__content { max-width: calc(100% - 44px); }

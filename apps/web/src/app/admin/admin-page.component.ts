@@ -1,3 +1,4 @@
+import { AdminLearningComponent } from '../learning/admin-learning.component';
 import {
   Component,
   ElementRef,
@@ -26,7 +27,7 @@ export const ADMIN_IDLE_MS = 8 * 60 * 60_000;
 @Component({
   selector: 'app-admin-page',
   standalone: true,
-  imports: [FormsModule, DatePipe, AdminInputComponent, AdminMessagesComponent],
+  imports: [FormsModule, DatePipe, AdminInputComponent, AdminMessagesComponent, AdminLearningComponent],
   templateUrl: './admin-page.component.html',
   styleUrl: './admin-page.component.scss',
 })
@@ -118,6 +119,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     ['intentions', 'Intentions'],
     ['patronages', 'Patronages'],
   ];
+  @ViewChild(AdminLearningComponent) learningEditor?: AdminLearningComponent;
   @ViewChild(AdminMessagesComponent) messagesComposer?: AdminMessagesComponent;
   @ViewChild('editorHeading') editorHeading?: ElementRef<HTMLElement>;
   @ViewChild('dialogPanel') set dialogElement(value: ElementRef<HTMLElement> | undefined) {
@@ -456,6 +458,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     );
   }
   isDirty() {
+    if (this.section === 'learning') return this.learningEditor?.hasDraft() ?? false;
     if (this.section === 'messages') return this.messagesComposer?.hasDraft() ?? false;
     return !!this.values && this.original !== this.snapshot();
   }
@@ -530,7 +533,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   }
   private async load(refresh = false) {
     const generation = this.generation;
-    if (this.section === 'messages') return;
+    if (this.section === 'messages' || this.section === 'learning') return;
     if (this.section === 'content') {
       const [result, fields, dayFields] = await Promise.all([
         this.api(

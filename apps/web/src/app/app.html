@@ -132,7 +132,11 @@
         (logout)="facade.logout()"
       />
 
-      @if (overlay() === 'announcements') {
+      @if (overlay() === 'learn') {
+        @defer (on immediate) {
+          <app-learning-page [accountKey]="facade.userProfile()?.userId || ''" (close)="overlay.set(null)" (signIn)="overlay.set(null); facade.openAuth()" />
+        } @placeholder { <p role="status">Opening Learn Your Faith…</p> }
+      } @else if (overlay() === 'announcements') {
         <app-announcements-page
           [requestedId]="requestedAnnouncement"
           [language]="facade.language()"
@@ -172,6 +176,7 @@
       } @else {
         @if (facade.currentTab() === 'home') {
           <app-home-page
+            (openLearn)="overlay.set('learn')"
             [isEnglish]="facade.isEnglish()"
             [currentLanguage]="facade.language()"
             (openPrayers)="facade.openPrayersList()"

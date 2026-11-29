@@ -571,6 +571,9 @@ class SessionRepository(
         }
     }
 
+    internal suspend fun <T> learningCall(protected:Boolean, block:suspend (SanctuaryApiService)->T):T =
+        if (protected) authenticatedCall(block=block) else runApiCall { block(api) }
+
     private suspend fun <T> authenticatedCall(
         session: StoredSession? = loadSession(),
         block: suspend (SanctuaryApiService) -> T

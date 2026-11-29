@@ -9,6 +9,7 @@ on:
       - main
     paths:
       - "apps/api/**"
+      - "contracts/learning/**"
       - "!apps/api/**/*.md"
       - ".github/scripts/test-workflow-path-isolation.rb"
       - ".github/workflows/api-prod-deploy.yml"

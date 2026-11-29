@@ -6,6 +6,8 @@ struct HomeView: View {
     @State private var heroIsVisible = true
     @EnvironmentObject private var localization: LocalizationManager
 
+    @EnvironmentObject private var learningAccount: AccountSessionStore
+    @State private var showLearning = false
     @State private var showPrayersSearch = false
     @State private var showRosarySearch = false
     @State private var showIntentionsSearch = false
@@ -72,7 +74,7 @@ struct HomeView: View {
                     VStack(spacing: 0) {
                         HomeFeaturedCarousel(
                             actions: primaryActions,
-                            isObscured: isObscured || showPrayersSearch || showRosarySearch
+                            isObscured: isObscured || showLearning || showPrayersSearch || showRosarySearch
                                 || showIntentionsSearch || showPatronageSearch || showDailyReadings
                         )
                         .background {
@@ -138,6 +140,13 @@ struct HomeView: View {
                             .padding(.horizontal, 32)
                             .padding(.vertical, 8)
 
+                            Button {showLearning=true} label: {
+                                VStack(alignment:.leading,spacing:8) {
+                                    Label("Learn Your Faith",systemImage:"graduationcap.fill").font(.title2.bold())
+                                    Text("Lessons, flashcards & daily challenges · English")
+                                }.foregroundStyle(AppTheme.homeInk).frame(maxWidth:.infinity,alignment:.leading).padding(20).background(AppTheme.cardBackground,in:RoundedRectangle(cornerRadius:20))
+                            }.buttonStyle(.plain).padding(.horizontal,24).accessibilityIdentifier("sanctuary.home.learn")
+
                             HomeDailyPrayerList(
                                 title: localization.t("home.explore"),
                                 actions: primaryActions.filter { [.daily, .prayers, .rosary].contains($0.id) }
@@ -164,6 +173,7 @@ struct HomeView: View {
             .task(id: localization.language) {
                 await loadDailyReadingsURL()
             }
+            .fullScreenCover(isPresented: $showLearning) {LearningView(environment:environment,accounts:learningAccount)}
             .fullScreenCover(isPresented: $showPrayersSearch) {
                 PrayersSearchView(environment: environment)
             }

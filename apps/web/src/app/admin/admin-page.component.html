@@ -206,13 +206,16 @@
           >
             Announcements
           </button>
+          <button [class.selected]="section === 'learning'" (click)="navigate('learning')" [disabled]="busy()">Learning library</button>
           <div class="sidebar-note">
             <span class="status-dot"></span>Secure workspace
             <p>8-hour idle timeout<br />24-hour session maximum</p>
           </div>
         </nav>
         <section class="workspace" [attr.aria-busy]="busy()">
-          @if (section === 'messages') {
+          @if (section === 'learning') {
+            <admin-learning (sessionExpired)="logout('Your session expired. Please sign in again.')" />
+          } @else if (section === 'messages') {
             <admin-messages
               (sessionExpired)="logout('Your session expired. Please sign in again.')"
             />

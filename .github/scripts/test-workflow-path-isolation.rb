@@ -165,7 +165,13 @@ class WorkflowPathIsolationTest < Minitest::Test
     assert triggers?('ios-pipeline.yml', 'pull_request', '.github/workflows/ios-pipeline.yml')
     refute triggers?('ios-pipeline.yml', 'push', '.github/workflows/ios-pipeline.yml')
     detect = workflow('ios-pipeline.yml').fetch('jobs').fetch('validate').fetch('steps').find { |step| step['id'] == 'changes' }.fetch('run')
-    assert_includes detect, 'git diff --quiet FETCH_HEAD...HEAD -- apps/ios .github/workflows/ios-pipeline.yml'
+    assert_includes detect, 'git diff --quiet FETCH_HEAD...HEAD -- apps/ios contracts/learning .github/workflows/ios-pipeline.yml'
   end
 
+  def test_learning_contract_changes_validate_without_push_deployments
+    %w[ios-pipeline.yml android-pipeline.yml api-dev-deploy.yml api-prod-deploy.yml].each do |name|
+      assert triggers?(name, 'pull_request', 'contracts/learning/v1/examples.json')
+      refute triggers?(name, 'push', 'contracts/learning/v1/examples.json')
+    end
+  end
 end

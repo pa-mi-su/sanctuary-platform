@@ -1,3 +1,4 @@
+import { LearningPageComponent } from './learning/learning-page.component';
 import { AnnouncementsPageComponent } from './pages/announcements-page.component';
 import { AnnouncementInboxService } from './core/state/announcement-inbox.service';
 import { RouterOutlet } from '@angular/router';
@@ -21,6 +22,7 @@ import { AppShellFacade } from './core/state/app-shell.facade';
   standalone: true,
   imports: [
     RouterOutlet,
+    LearningPageComponent,
     HomePageComponent,
     AppHeaderComponent,
     AppFooterComponent,
@@ -47,7 +49,7 @@ export class App {
     const language=this.facade.language(); return labels[section]?.[language === 'es' ? 1 : language === 'pl' ? 2 : 0] || section;
   }
   protected settingsSection = signal<string | null>(null);
-  protected overlay = signal<'settings' | 'announcements' | null>(
+  protected overlay = signal<'settings' | 'announcements' | 'learn' | null>(
     typeof window !== 'undefined' && window.location.pathname.startsWith('/announcements')
       ? 'announcements'
       : null,

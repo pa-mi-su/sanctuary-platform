@@ -11,6 +11,7 @@ on:
       - "apps/ios/**"
       - "!apps/ios/**/*.md"
       - ".github/workflows/ios-pipeline.yml"
+      - "contracts/learning/**"
   push:
     branches:
       - dev
@@ -94,7 +95,7 @@ jobs:
 
           git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
 
-          if git diff --quiet FETCH_HEAD...HEAD -- apps/ios .github/workflows/ios-pipeline.yml; then
+          if git diff --quiet FETCH_HEAD...HEAD -- apps/ios contracts/learning .github/workflows/ios-pipeline.yml; then
             echo "has_ios_app_changes=false" >> "$GITHUB_OUTPUT"
           else
             echo "has_ios_app_changes=true" >> "$GITHUB_OUTPUT"
@@ -171,6 +172,8 @@ jobs:
           "${RUNNER_TEMP}/verify-calendar-swipe"
           xcrun swiftc apps/ios/Sanctuary/UI/EdgeBackPolicy.swift apps/ios/Scripts/verify-edge-back.swift -o "${RUNNER_TEMP}/verify-edge-back"
           "${RUNNER_TEMP}/verify-edge-back"
+          xcrun swiftc apps/ios/Sanctuary/Core/Domain/Learning.swift apps/ios/Scripts/verify-learning-contract.swift -o "${RUNNER_TEMP}/verify-learning-contract"
+          "${RUNNER_TEMP}/verify-learning-contract" contracts/learning/v1/examples.json
 
       - name: Verify iOS platform configuration
         run: |
@@ -214,6 +217,7 @@ jobs:
 
 
       - name: Verify native swipe and Back behavior
+        id: gestures
         if: steps.changes.outputs.has_ios_app_changes == 'true'
         run: |
           python3 apps/ios/Scripts/prepare-gesture-ui-tests.py "${RUNNER_TEMP}/SanctuaryGestureQA"
@@ -227,6 +231,7 @@ jobs:
           print(devices[0]['udid'])
           PYTHON
           )
+          echo "device-id=${device_id}" >> "$GITHUB_OUTPUT"
           xcodebuild \
             -project "${RUNNER_TEMP}/SanctuaryGestureQA/Sanctuary.xcodeproj" \
             -scheme EdgeBackQA -configuration Debug-Dev \
@@ -234,6 +239,30 @@ jobs:
             -derivedDataPath "${RUNNER_TEMP}/SanctuaryGestureDerivedData" \
             -clonedSourcePackagesDirPath "${RUNNER_TEMP}/SanctuarySourcePackages" \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+
+
+      - name: Verify native learning paths and flashcards
+        if: steps.changes.outputs.has_ios_app_changes == 'true'
+        run: |
+          python3 apps/ios/Scripts/prepare-gesture-ui-tests.py "${RUNNER_TEMP}/SanctuaryGestureQA" apps/ios/Scripts/LearningUITests.swift
+          xcodebuild \
+            -project "${RUNNER_TEMP}/SanctuaryGestureQA/Sanctuary.xcodeproj" \
+            -scheme EdgeBackQA -configuration Debug-Dev \
+            -destination "platform=iOS Simulator,id=${{ steps.gestures.outputs.device-id }}" \
+            -derivedDataPath "${RUNNER_TEMP}/SanctuaryGestureDerivedData" \
+            -clonedSourcePackagesDirPath "${RUNNER_TEMP}/SanctuarySourcePackages" \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+
+
+      - name: Preserve simulator test diagnostics
+        if: always() && steps.changes.outputs.has_ios_app_changes == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-test-results
+          path: ${{ runner.temp }}/SanctuaryGestureDerivedData/Logs/Test/*.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
+
 
   upload-dev:
     name: Upload Dev TestFlight Build

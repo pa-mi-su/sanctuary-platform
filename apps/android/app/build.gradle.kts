@@ -209,3 +209,8 @@ dependencies {
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 }
+
+// The same examples are decoded by the API, Swift and Kotlin contract checks.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    systemProperty("sanctuary.contracts", rootProject.projectDir.resolve("../../contracts").canonicalPath)
+}

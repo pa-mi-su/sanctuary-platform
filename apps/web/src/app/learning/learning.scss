@@ -1,0 +1,100 @@
+:host {
+  display: block;
+  color: var(--sanctuary-text);
+}
+.learn {
+  max-width: 64rem;
+  margin: auto;
+  padding: 1.25rem 1.25rem 5rem;
+  overflow-wrap: anywhere;
+}
+header {
+  margin-bottom: 2rem;
+}
+h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+  margin: 0.5rem 0;
+}
+h2 {
+  font-size: 1.5rem;
+}
+.eyebrow {
+  letter-spacing: 0.12em;
+  font-size: 0.8rem;
+  color: var(--sanctuary-text-muted);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.8rem;
+  border: 1px solid var(--sanctuary-border);
+  border-radius: 1.25rem;
+  background: var(--sanctuary-surface-card);
+  padding: 1.5rem;
+  text-align: left;
+  min-width: 0;
+  margin-bottom: 1rem;
+}
+button {
+  cursor: pointer;
+  border: 1px solid var(--sanctuary-border);
+  border-radius: 1rem;
+  background: var(--sanctuary-surface-raised);
+  color: var(--sanctuary-text);
+  padding: 0.8rem 1rem;
+  min-height: 44px;
+  white-space: normal;
+}
+button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+button.card {
+  width: 100%;
+}
+strong {
+  font-size: 1.1rem;
+}
+span,
+p {
+  line-height: 1.6;
+}
+.reading {
+  white-space: pre-line;
+}
+.lesson {
+  width: 100%;
+}
+.choices {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+}
+.toolbar {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+a {
+  display: block;
+  color: var(--sanctuary-primary-strong);
+  margin: 0.75rem 0;
+}
+progress {
+  width: 100%;
+  accent-color: var(--sanctuary-primary);
+}
+.notice {
+  border: 1px solid var(--sanctuary-border);
+  padding: 1rem;
+  border-radius: 1rem;
+  margin: 1rem 0;
+}
