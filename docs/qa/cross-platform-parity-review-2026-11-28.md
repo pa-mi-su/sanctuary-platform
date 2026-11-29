@@ -56,10 +56,10 @@ The legacy iOS parish source, standalone liturgical view implementations, and un
 
 ## Latest validation
 
-- Shared palette: 27 adapter roles, 24 contrast pairs, 18 web/admin stylesheets and three inline style blocks; all pass. All 66 inspected native non-palette source files pass the raw-color check. Three Home illustrations and the native logo match byte-for-byte.
+- Shared palette: 27 adapter roles, 24 contrast pairs, 18 web/admin stylesheets and three inline style blocks; all pass. All 67 inspected native non-palette source files pass the raw-color check. Three Home illustrations and the native logo match byte-for-byte.
 - iOS DEV, UAT and production-configuration simulator builds pass. These are local builds, not releases.
 - iOS: 180 calendar/card/pill size measurements across 320/360/390/430/768-point proposals and three Dynamic Type settings pass; 54 civil-date/time-zone request cases pass; keyboard interaction harness passes all nine checks when run alone. An initial concurrent harness run lost foreground keyboard presentation; it was rerun in isolation and passed.
-- Android: DEV build, 55 unit tests, UAT/production Kotlin compilation and three API-35 runtime tests pass. Runtime bounds include 320/360/400 dp calendar widths and 100%/160% text scale. This does not certify every Android OS version.
+- Android: DEV build, 55 unit tests, UAT/production Kotlin compilation and four API-35 runtime tests pass. Runtime bounds include 320/360/400 dp calendar widths and 100%/160% text scale. This does not certify every Android OS version.
 - Web: production build and all 79 tests pass. Workflow path isolation also passes: 12 checks/204 assertions. Browser inspection covered 92 screen/viewport combinations at 320/390/768/1440 px with no page-width overflow. The first 64 cases covered public empty/error/form states. Another 28 checked loaded DEV Saints/Novenas views and authenticated novena detail after a temporary DEV proxy resolved the preview-origin restriction. DEV API health independently returned HTTP 200.
 
 ## Live DEV account checks
@@ -79,3 +79,11 @@ A screenshot comparison of every native destination on a phone and tablet is sti
 See [the liturgical removal report](liturgical-and-layout-report-2026-11-28.md) for the calendar defects, evidence and removal decision.
 
 Browser evidence: [loaded DEV Saints month view](calendar-2026-11-28/web-live-saints-month.png).
+
+## Follow-up: saint date badge and calendar swipes
+
+- iOS saint detail keeps the localized numeric feast-date badge and removes the second spelled-out `feastLabel` badge. Android detail now uses the API’s canonical feast month/day for a single localized badge; it does not assume every saint being viewed has today’s feast date.
+- The iOS gesture had been narrowed from the calendar container in main to only its inner content. Restored it to the complete calendar container, including viewport-height empty space, while retaining simultaneous recognition for vertical scrolling and taps.
+- Android’s detector was enabled only for Day mode and only around inner content. It now covers the calendar surface in Day, Week and Month modes. Stable pointer handling reads updated callbacks rather than restarting when lambdas change. Both platforms use a 48-point/dp horizontal threshold.
+- Left/right swipes reuse the existing arrow callbacks: one day, one week or one month according to the selected mode. Date rollover remains in the existing date navigation code.
+- Real Android input regression passed: both swipe directions in all three modes across the December/January boundary, no accidental day tap, a working tap, and vertical scrolling without date advancement. Together with the shared-sheet checks, four runtime tests passed. iOS’s ten directional/vertical/threshold policy checks and native builds passed; actual finger input on iOS is not represented as automated test coverage.

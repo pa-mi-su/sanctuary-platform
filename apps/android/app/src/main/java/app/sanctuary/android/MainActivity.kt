@@ -248,17 +248,15 @@ import kotlinx.coroutines.launch
 private fun Modifier.sanctuaryCardShadow(shape: RoundedCornerShape = RoundedCornerShape(24.dp)) =
     this.shadow(3.dp, shape, clip = false)
 
-private fun Modifier.calendarDaySwipe(
-    enabled: Boolean,
+@Composable
+internal fun Modifier.calendarSwipe(
     onPrevious: () -> Unit,
     onNext: () -> Unit
 ): Modifier {
-    if (!enabled) {
-        return this
-    }
-
-    return pointerInput(onPrevious, onNext) {
-        val swipeThreshold = 80.dp.toPx()
+    val previous by androidx.compose.runtime.rememberUpdatedState(onPrevious)
+    val next by androidx.compose.runtime.rememberUpdatedState(onNext)
+    return pointerInput(Unit) {
+        val swipeThreshold = 48.dp.toPx()
         var dragAmountTotal = 0f
         detectHorizontalDragGestures(
             onDragStart = { dragAmountTotal = 0f },
@@ -266,10 +264,11 @@ private fun Modifier.calendarDaySwipe(
                 dragAmountTotal += dragAmount
                 change.consume()
             },
+            onDragCancel = { dragAmountTotal = 0f },
             onDragEnd = {
                 when (calendarSwipeDirection(dragAmountTotal, swipeThreshold)) {
-                    CalendarSwipeDirection.Previous -> onPrevious()
-                    CalendarSwipeDirection.Next -> onNext()
+                    CalendarSwipeDirection.Previous -> previous()
+                    CalendarSwipeDirection.Next -> next()
                     CalendarSwipeDirection.None -> Unit
                 }
             }
@@ -375,7 +374,7 @@ private sealed interface DeferredAccountAction {
     data class StartNovena(val novenaId: String) : DeferredAccountAction
 }
 
-private enum class CalendarMode {
+internal enum class CalendarMode {
     Day,
     Week,
     Month
@@ -3213,12 +3212,15 @@ private fun SaintDetailSheet(
     val isFavorite = progress.favorites.any { it.itemType == FavoriteItemType.Saint && it.itemId == detail.id }
     DetailSheetScaffold(
         title = detail.name,
-        subtitle = detail.feastLabel,
         showHeading = false
     ) {
         if (!detail.imageUrl.isNullOrBlank()) ContentHeroImage(detail.imageUrl, detail.name)
         DetailSectionCard(title = detail.name, prominentTitle = true) {
-            Text(detail.feastLabel, color = SanctuaryTabActive, fontSize = 14.sp)
+            val feastDate = runCatching {
+                java.time.MonthDay.of(detail.feastMonth, detail.feastDay).atYear(2000)
+                    .format(DateTimeFormatter.ofPattern("MMM d", l10n.language.locale))
+            }.getOrDefault(detail.feastLabel)
+            DetailMetaChip(l10n.t("detail.feastDate") + ": " + feastDate)
 
         Button(
             border = BorderStroke(1.dp, SanctuaryCardBorder),
@@ -4587,7 +4589,7 @@ private fun DailyReadingsWebView(url: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun CalendarSurface(
+internal fun CalendarSurface(
     title: String,
     subtitle: String,
     mode: CalendarMode,
@@ -4602,7 +4604,7 @@ private fun CalendarSurface(
 ) {
     val l10n = sanctuaryStrings()
     val context = LocalContext.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
+    Column(Modifier.fillMaxSize().calendarSwipe(onPrevious = onPrev, onNext = onNext).verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             CalendarNavButton("‹", onPrev)
@@ -4627,8 +4629,7 @@ private fun CalendarSurface(
                 FilterChipButton(entry.label(l10n), mode == entry) { onModeChange(entry) }
             }
         }
-        Column(Modifier.fillMaxWidth().calendarDaySwipe(enabled = mode == CalendarMode.Day,
-            onPrevious = onPrev, onNext = onNext), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), content = footer)
     }
 }

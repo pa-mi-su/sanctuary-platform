@@ -713,14 +713,6 @@ private struct CalendarScaffold<Content: View>: View {
                             }
                         }
                         content
-                            .contentShape(Rectangle())
-                            .simultaneousGesture(
-                                DragGesture(minimumDistance: 24).onEnded { value in
-                                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                                    if value.translation.width < -40 { onNext() }
-                                    else if value.translation.width > 40 { onPrev() }
-                                }
-                            )
                         if let searchTitle {
                             CalendarSearchActionButton(title: searchTitle, systemImage: "magnifyingglass", tint: AppTheme.glowBlue, scale: 1) { onSearchTap?() }
                         }
@@ -732,6 +724,17 @@ private struct CalendarScaffold<Content: View>: View {
                     .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 32)
                     .frame(maxWidth: 760)
                     .frame(maxWidth: .infinity)
+                    .frame(minHeight: proxy.size.height, alignment: .top)
+                    .contentShape(Rectangle())
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 24).onEnded { value in
+                            switch calendarSwipeDirection(horizontal: value.translation.width, vertical: value.translation.height) {
+                            case .next: onNext()
+                            case .previous: onPrev()
+                            case .none: break
+                            }
+                        }
+                    )
                 }
             }
         }

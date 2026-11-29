@@ -167,6 +167,8 @@ jobs:
           "${RUNNER_TEMP}/verify-progress-feedback"
           xcrun swiftc apps/ios/Sanctuary/UI/KeyboardNavigationPolicy.swift apps/ios/Scripts/verify-keyboard-navigation.swift -o "${RUNNER_TEMP}/verify-keyboard-navigation"
           "${RUNNER_TEMP}/verify-keyboard-navigation"
+          xcrun swiftc apps/ios/Sanctuary/UI/CalendarSwipePolicy.swift apps/ios/Scripts/verify-calendar-swipe.swift -o "${RUNNER_TEMP}/verify-calendar-swipe"
+          "${RUNNER_TEMP}/verify-calendar-swipe"
 
       - name: Verify iOS platform configuration
         run: |
