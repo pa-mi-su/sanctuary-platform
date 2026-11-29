@@ -21,6 +21,7 @@ struct HomeView: View {
 
     private var primaryActions: [HomeAction] {
         [
+            HomeAction(id: .learn, title: "Learn Your Faith", subtitle: "A little discovery, every day · English", icon: "sparkles") { showLearning = true },
             HomeAction(
                 id: .daily,
                 title: localization.t("home.daily"),
@@ -106,7 +107,7 @@ struct HomeView: View {
 
                         VStack(spacing: 32) {
                             HStack(alignment: .top, spacing: 10) {
-                                ForEach(primaryActions.filter { $0.id != .rosary }) { action in
+                                ForEach(primaryActions.filter { $0.id != .rosary && $0.id != .learn }) { action in
                                     Button(action: action.action) {
                                         VStack(spacing: 9) {
                                             Image(systemName: action.icon)
@@ -140,13 +141,6 @@ struct HomeView: View {
                             .padding(.horizontal, 32)
                             .padding(.vertical, 8)
 
-                            Button {showLearning=true} label: {
-                                VStack(alignment:.leading,spacing:8) {
-                                    Label("Learn Your Faith",systemImage:"graduationcap.fill").font(.title2.bold())
-                                    Text("Lessons, flashcards & daily challenges · English")
-                                }.foregroundStyle(AppTheme.homeInk).frame(maxWidth:.infinity,alignment:.leading).padding(20).background(AppTheme.cardBackground,in:RoundedRectangle(cornerRadius:20))
-                            }.buttonStyle(.plain).padding(.horizontal,24).accessibilityIdentifier("sanctuary.home.learn")
-
                             HomeDailyPrayerList(
                                 title: localization.t("home.explore"),
                                 actions: primaryActions.filter { [.daily, .prayers, .rosary].contains($0.id) }
@@ -156,6 +150,9 @@ struct HomeView: View {
                                 title: localization.t("home.guidance"),
                                 actions: primaryActions.filter { [.patronage, .intentions].contains($0.id) }
                             )
+                            if let learn = primaryActions.first(where: { $0.id == .learn }) {
+                                HomeLearningFeatureCard(action: learn)
+                            }
                         }
                         .padding(.top, 24)
                         .padding(.bottom, 112)
@@ -251,7 +248,7 @@ private struct HomeHeroVisibilityKey: PreferenceKey {
 }
 
 private enum HomeDestination {
-    case daily, prayers, patronage, intentions, rosary
+    case daily, prayers, patronage, intentions, rosary, learn
 }
 
 private struct HomeAction: Identifiable {
@@ -305,6 +302,7 @@ private struct HomeFeaturedCarousel: View {
             .frame(height: heroHeight)
             .simultaneousGesture(DragGesture(minimumDistance: 10).updating($isDragging) { _, state, _ in state = true })
 
+            ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 0) {
                 ForEach(0..<pageCount, id: \.self) { index in
                     Button {
@@ -335,6 +333,8 @@ private struct HomeFeaturedCarousel: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.bottom, 12)
+            }.frame(maxWidth: .infinity)
+            .minimumScaleFactor(0.8)
         }
         .background(AppTheme.heroBase)
         .onAppear { isVisible = true }
@@ -360,6 +360,7 @@ private struct HomeFeaturedCarousel: View {
 private extension HomeAction {
     var editorialAsset: String {
         switch id {
+        case .learn: return "LearningHero"
         case .rosary: return "HomeEditorialRosary"
         case .patronage: return "HomeEditorialWelcome"
         default: return "HomeEditorialScripture"
@@ -540,5 +541,31 @@ private struct HomeFeatureShelf: View {
 struct HomeView_Previews: PreviewProvider {
     static var previews: some View {
         HomeView(environment: .local())
+    }
+}
+
+private struct HomeLearningFeatureCard: View {
+    let action: HomeAction
+    var body: some View {
+        Button(action: action.action) {
+            VStack(alignment: .leading, spacing: 12) {
+                GeometryReader { proxy in
+                    Image("LearningHero").resizable().scaledToFill()
+                        .frame(width: proxy.size.width, height: 190).clipped()
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                }.frame(height: 190).accessibilityHidden(true)
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(action.title).font(.title2.bold())
+                        Text("Discover, play, and grow in faith.").font(.subheadline).foregroundStyle(AppTheme.homeMuted)
+                        Text("For Sanctuary members · English").font(.caption).foregroundStyle(AppTheme.homeMuted)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "arrow.up.right").frame(width: 44, height: 44)
+                        .background(AppTheme.homeSurfaceRaised, in: Circle())
+                }
+            }.foregroundStyle(AppTheme.homeInk).multilineTextAlignment(.leading)
+        }.buttonStyle(.plain).padding(.horizontal, 24).padding(.bottom, 12)
+            .accessibilityIdentifier("sanctuary.home.learn")
     }
 }

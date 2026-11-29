@@ -15,6 +15,8 @@ interface LearningDataSource {
 
     suspend fun daily(audience: String): LearningDaily
 
+    suspend fun reading(body: LearningReadingUpdate): LearningReadingProgress
+
     suspend fun start(body: LearningStart): LearningRun
 
     suspend fun answer(run: String, question: String, selected: Int): LearningRun
@@ -33,15 +35,17 @@ class LearningRepository(private val session: SessionRepository) : LearningDataS
         session.learningCall(true) { it.saveLearningProfile(profile) }
 
     override suspend fun library(audience: String, after: String?, signedIn: Boolean) =
-        session.learningCall(signedIn) {
-            if (signedIn) it.learningMyLibrary(audience, after)
-            else it.learningLibrary(audience, after)
+        session.learningCall(true) {
+            it.learningMyLibrary(audience, after)
         }
 
-    override suspend fun lesson(id: String) = session.learningCall(false) { it.learningLesson(id) }
+    override suspend fun lesson(id: String) = session.learningCall(true) { it.learningLesson(id) }
 
     override suspend fun daily(audience: String) =
-        session.learningCall(false) { it.learningDaily(audience) }
+        session.learningCall(true) { it.learningDaily(audience) }
+
+    override suspend fun reading(body: LearningReadingUpdate) =
+        session.learningCall(true) { it.learningReading(body) }
 
     override suspend fun start(body: LearningStart) =
         session.learningCall(true) { it.startLearning(body) }
@@ -50,7 +54,7 @@ class LearningRepository(private val session: SessionRepository) : LearningDataS
         session.learningCall(true) { it.answerLearning(run, question, LearningAnswer(selected)) }
 
     override suspend fun cards(audience: String, after: String?) =
-        session.learningCall(false) { it.learningCards(audience, after) }
+        session.learningCall(true) { it.learningCards(audience, after) }
 
     override suspend fun due(audience: String) =
         session.learningCall(true) { it.learningDue(audience) }

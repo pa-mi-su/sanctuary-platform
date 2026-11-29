@@ -26,6 +26,7 @@ interface SanctuaryApiService {
     @GET("content/learn/cards") suspend fun learningCards(@Query("audience") audience:String,@Query("after") after:String?=null):LearningPage<LearningCard>
     @GET("me/learn/profile") suspend fun learningProfile():LearningProfile
     @PUT("me/learn/profile") suspend fun saveLearningProfile(@Body body:LearningProfile):LearningProfile
+    @POST("me/learn/reading") suspend fun learningReading(@Body body:LearningReadingUpdate):LearningReadingProgress
     @POST("me/learn/runs") suspend fun startLearning(@Body body:LearningStart):LearningRun
     @GET("me/learn/runs/{id}") suspend fun learningRun(@Path("id") id:String):LearningRun
     @POST("me/learn/runs/{id}/answers/{question}") suspend fun answerLearning(@Path("id") id:String,@Path("question") question:String,@Body body:LearningAnswer):LearningRun

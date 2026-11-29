@@ -9,6 +9,8 @@ import Foundation
   @Published var daily: LearningDaily?
   @Published var lesson: LearningLesson?
   @Published var run: LearningRun?
+  @Published var readingStep = 0
+  private var pendingReadingStep: Int?
   @Published var questionsIndex = 0
   @Published var cards: [LearningCard]?
   @Published var cardsCursor: String?
@@ -29,6 +31,10 @@ import Foundation
   }
   var reviewPending: Bool { pendingReview != nil }
   func retry() {
+    if let pendingReadingStep {
+      goToReadingPage(pendingReadingStep)
+      return
+    }
     if let pendingReview {
       review(pendingReview.remembered)
     } else if let pendingStart {
@@ -50,6 +56,10 @@ import Foundation
     return cards[cardIndex]
   }
   private func perform(_ work: @escaping () async throws -> Void) {
+    guard signedIn else {
+      showSignIn = true
+      return
+    }
     guard !busy else { return }
     busy = true
     error = nil
@@ -90,6 +100,8 @@ import Foundation
     nextCursor = nil
     daily = nil
     lesson = nil
+    readingStep = 0
+    pendingReadingStep = nil
     run = nil
     cards = nil
     pendingStart = nil
@@ -124,16 +136,12 @@ import Foundation
     guard let audience = profile.audience else { return }
     let g = generation
     let query = "?audience=\(audience)" + (append ? nextCursor.map { "&after=\($0)" } ?? "" : "")
-    let page: LearningPage<LearningSummary>
-    if signedIn {
-      page = try await authorized {
-        try await api.learningGet(path: "me/learn/library" + query, token: $0)
-      }
-    } else {
-      page = try await api.learningGet(path: "content/learn/library" + query, token: nil)
+    let page: LearningPage<LearningSummary> = try await authorized {
+      try await api.learningGet(path: "me/learn/library" + query, token: $0)
     }
-    let challenge: LearningDaily = try await api.learningGet(
-      path: "content/learn/daily?audience=\(audience)", token: nil)
+    let challenge: LearningDaily = try await authorized {
+      try await api.learningGet(path: "content/learn/daily?audience=\(audience)", token: $0)
+    }
     guard g == generation else { return }
     library = (append ? library : []) + page.items
     library.sort { $0.position == $1.position ? $0.id < $1.id : $0.position < $1.position }
@@ -146,9 +154,42 @@ import Foundation
   func openLesson(_ id: String) {
     perform { [self] in
       let g = generation
-      let result: LearningLesson = try await api.learningGet(
-        path: "content/learn/lessons/\(id)", token: nil)
-      if g == generation { lesson = result }
+      let result: LearningLesson = try await authorized {
+        try await api.learningGet(path: "content/learn/lessons/\(id)", token: $0)
+      }
+      let _: LearningReadingProgress = try await authorized {
+        try await api.learningSend(
+          path: "me/learn/reading", body: LearningReadingUpdate(lessonId: id, step: 0), token: $0)
+      }
+      if g == generation {
+        readingStep = 0
+        lesson = result
+      }
+
+    }
+  }
+
+  var readingPages: [String] {
+    (lesson?.reading ?? "").replacingOccurrences(of: "\r\n", with: "\n")
+      .replacingOccurrences(of: "\\n\\s*\\n", with: "\u{001e}", options: .regularExpression)
+      .components(separatedBy: "\u{001e}").map {
+        $0.trimmingCharacters(in: .whitespacesAndNewlines)
+      }.filter { !$0.isEmpty }
+  }
+  func goToReadingPage(_ page: Int) {
+    guard let lesson, readingPages.indices.contains(page), !busy else { return }
+    pendingReadingStep = page
+    perform { [self] in
+      let g = generation
+      let _: LearningReadingProgress = try await authorized {
+        try await api.learningSend(
+          path: "me/learn/reading", body: LearningReadingUpdate(lessonId: lesson.id, step: page),
+          token: $0)
+      }
+      if g == generation {
+        readingStep = page
+        pendingReadingStep = nil
+      }
     }
   }
   func start(daily: Bool, lessonId: String? = nil) {
@@ -201,8 +242,10 @@ import Foundation
         }
         result = LearningPage(items: items, nextCursor: nil)
       } else {
-        result = try await api.learningGet(
-          path: "content/learn/cards?audience=\(profile.audience ?? "explore")", token: nil)
+        result = try await authorized {
+          try await api.learningGet(
+            path: "content/learn/cards?audience=\(profile.audience ?? "explore")", token: $0)
+        }
       }
       guard g == generation else { return }
       cards = result.items
@@ -229,9 +272,11 @@ import Foundation
       if cardIndex + 1 < (cards?.count ?? 0) {
         cardIndex += 1
       } else if let cursor = cardsCursor {
-        let page: LearningPage<LearningCard> = try await api.learningGet(
-          path: "content/learn/cards?audience=\(profile.audience ?? "explore")&after=\(cursor)",
-          token: nil)
+        let page: LearningPage<LearningCard> = try await authorized {
+          try await api.learningGet(
+            path: "content/learn/cards?audience=\(profile.audience ?? "explore")&after=\(cursor)",
+            token: $0)
+        }
         guard g == generation else { return }
         cards = page.items
         cardsCursor = page.nextCursor
@@ -251,6 +296,8 @@ import Foundation
   func leaveActivity() {
     cancel()
     lesson = nil
+    readingStep = 0
+    pendingReadingStep = nil
     run = nil
     cards = nil
     pendingStart = nil

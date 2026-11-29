@@ -251,7 +251,7 @@ jobs:
             -destination "platform=iOS Simulator,id=${{ steps.gestures.outputs.device-id }}" \
             -derivedDataPath "${RUNNER_TEMP}/SanctuaryGestureDerivedData" \
             -clonedSourcePackagesDirPath "${RUNNER_TEMP}/SanctuarySourcePackages" \
-            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- test
 
 
       - name: Preserve simulator test diagnostics

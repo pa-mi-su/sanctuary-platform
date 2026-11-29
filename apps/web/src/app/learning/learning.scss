@@ -98,3 +98,461 @@ progress {
   border-radius: 1rem;
   margin: 1rem 0;
 }
+
+/* Shared learning presentation: pictures carry the atmosphere; text stays readable. */
+.journey {
+  max-width: 70rem;
+  padding-inline: clamp(1rem, 4vw, 2rem);
+}
+.journey h1 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+}
+.journey h2 {
+  font-size: clamp(1.3rem, 3vw, 1.7rem);
+  line-height: 1.25;
+  margin: 1.5rem 0 0.8rem;
+}
+.journey p {
+  max-width: 65ch;
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+.journey .muted {
+  color: var(--sanctuary-text-muted);
+}
+.back-link {
+  display: inline-flex;
+  border-radius: 2rem;
+  margin-bottom: 1.5rem;
+  background: var(--sanctuary-surface-card);
+  font-weight: 600;
+}
+.page-panel {
+  animation: learning-enter 220ms ease-out both;
+}
+.learning-cover {
+  overflow: hidden;
+  border-radius: 1.5rem;
+  background: var(--sanctuary-surface-card);
+  border: 1px solid var(--sanctuary-border);
+  margin-bottom: 1.8rem;
+}
+.learning-cover > img {
+  display: block;
+  width: 100%;
+  height: clamp(12rem, 30vw, 19rem);
+  object-fit: cover;
+  object-position: center 44%;
+}
+.learning-cover > div {
+  padding: clamp(1.25rem, 4vw, 2rem);
+}
+.learning-cover h1 {
+  margin-block: 0.5rem 0.8rem;
+}
+.learning-cover p:last-child {
+  margin-bottom: 0;
+  color: var(--sanctuary-text-muted);
+}
+.journey button {
+  font: inherit;
+  overflow-wrap: anywhere;
+  transition:
+    transform 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease;
+}
+.journey button:not(:disabled):hover {
+  transform: translateY(-2px);
+}
+.journey button:focus-visible,
+.journey summary:focus-visible {
+  outline: 3px solid var(--sanctuary-primary-strong);
+  outline-offset: 4px;
+}
+.journey .primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 3.4rem;
+  width: 100%;
+  background: var(--sanctuary-primary);
+  color: var(--sanctuary-on-accent);
+  font-weight: 650;
+  border: 1px solid var(--sanctuary-primary);
+  border-radius: 1rem;
+  padding: 1rem 1.2rem;
+}
+.journey .text-link {
+  border: 0;
+  background: transparent;
+  color: var(--sanctuary-primary-strong);
+  padding-inline: 0;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.path-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  align-items: start;
+  gap: 1.25rem;
+}
+.path-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 1.4rem;
+  overflow: hidden;
+  background: var(--sanctuary-surface-card);
+  text-align: left;
+}
+.path-card > img {
+  width: 100%;
+  height: 11rem;
+  object-fit: cover;
+}
+.path-caption {
+  display: grid;
+  position: relative;
+  gap: 0.7rem;
+  padding: 1.3rem 3.2rem 1.3rem 1.3rem;
+  width: 100%;
+}
+.path-caption strong {
+  font-size: 1.35rem;
+  line-height: 1.3;
+}
+.path-caption > span {
+  color: var(--sanctuary-text-muted);
+  font-size: 1rem;
+}
+.path-arrow {
+  position: absolute;
+  right: 1rem;
+  top: 1.3rem;
+  font-size: 1.6rem !important;
+}
+.level-options {
+  display: grid;
+  gap: 0.8rem;
+  margin-block: 1rem;
+}
+.discovery-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+  width: 100%;
+}
+.discovery-steps > div {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 0.7rem;
+}
+.discovery-steps > div > span {
+  font-size: 1.7rem;
+  color: var(--sanctuary-primary);
+}
+.discovery-steps p {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin: 0;
+  color: var(--sanctuary-text-muted);
+}
+.activity-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-block: 1.25rem;
+}
+.activity-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  width: 100%;
+  gap: 0.8rem;
+  background: var(--sanctuary-surface-card);
+  padding: 1.25rem;
+}
+.activity-card > span:first-child {
+  font-size: 1.7rem;
+}
+.activity-card > span:last-child {
+  font-size: 0.95rem;
+  color: var(--sanctuary-text-muted);
+}
+.daily-discovery {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 1.25rem;
+  text-align: left;
+  gap: 1.25rem;
+  background: var(--sanctuary-surface-card);
+}
+.daily-discovery > span {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+}
+.daily-discovery strong {
+  font-size: 1.35rem;
+}
+.daily-discovery img {
+  width: 6rem;
+  height: 7rem;
+  object-fit: cover;
+  border-radius: 1rem;
+}
+.lesson-journey {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1.2rem;
+}
+.lesson-stop {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) 1rem;
+  align-items: start;
+  width: 100%;
+  gap: 1.2rem;
+  text-align: left;
+  padding: 1.4rem;
+  background: var(--sanctuary-surface-card);
+  border-radius: 1.4rem;
+}
+.lesson-stop > span:nth-child(2) {
+  display: grid;
+  gap: 0.65rem;
+}
+.lesson-stop strong {
+  font-size: 1.3rem;
+  line-height: 1.35;
+}
+.lesson-marker {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--sanctuary-surface-raised);
+  font-weight: 700;
+}
+.lesson-marker.completed {
+  background: var(--sanctuary-primary);
+  color: var(--sanctuary-on-accent);
+}
+.lesson-invitation {
+  font-size: 0.85rem;
+  font-weight: 650;
+  color: var(--sanctuary-primary-strong);
+}
+.lesson-stop .eyebrow {
+  font-size: 0.75rem;
+}
+.reading-art {
+  display: block;
+  width: 100%;
+  height: clamp(10rem, 25vw, 16rem);
+  object-fit: cover;
+  border-radius: 1.4rem;
+}
+.progress-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-block: 1rem 0.7rem;
+}
+.progress-label span {
+  color: var(--sanctuary-text-muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.journey progress {
+  display: block;
+  height: 0.5rem;
+  border: 0;
+  border-radius: 1rem;
+  overflow: hidden;
+  margin-bottom: 1.5rem;
+  background: var(--sanctuary-surface-raised);
+}
+.journey progress::-webkit-progress-bar {
+  background: var(--sanctuary-surface-raised);
+}
+.journey progress::-webkit-progress-value {
+  background: var(--sanctuary-primary);
+  border-radius: 1rem;
+  transition: width 240ms ease;
+}
+.reading-page {
+  padding: clamp(1.4rem, 4vw, 2.5rem);
+  background: var(--sanctuary-surface-card);
+  border-radius: 1.4rem;
+  border: 1px solid var(--sanctuary-border);
+  margin-block: 1.5rem;
+}
+.reading-page > p:last-child {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.25rem, 3vw, 1.7rem);
+  line-height: 1.8;
+  max-width: 50ch;
+  white-space: pre-line;
+  margin-bottom: 0;
+}
+.journey details {
+  margin-block: 1rem;
+  color: var(--sanctuary-text-muted);
+}
+.journey summary {
+  min-height: 2.8rem;
+  cursor: pointer;
+  padding-block: 0.6rem;
+  color: var(--sanctuary-primary-strong);
+}
+.journey details a {
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+.question-art {
+  width: 100%;
+  height: 8rem;
+  object-fit: cover;
+  border-radius: 1.2rem;
+}
+.journey .question-title {
+  font-family: inherit;
+  font-size: clamp(1.5rem, 3.5vw, 2.2rem);
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+}
+.answer-option {
+  display: grid;
+  grid-template-columns: 2.2rem minmax(0, 1fr) auto;
+  gap: 1rem;
+  text-align: left;
+  align-items: center;
+  padding: 1.2rem;
+  background: var(--sanctuary-surface-card);
+}
+.answer-letter {
+  display: grid;
+  place-items: center;
+  border-radius: 0.6rem;
+  background: var(--sanctuary-surface-raised);
+  width: 2.2rem;
+  min-height: 2.2rem;
+  font-weight: 650;
+}
+.answer-option:disabled {
+  opacity: 1;
+}
+.answer-option.selected-answer {
+  box-shadow: inset 0 0 0 1px var(--sanctuary-border-strong);
+}
+.answer-option.correct-answer {
+  border-color: var(--sanctuary-primary);
+}
+.answer-check {
+  color: var(--sanctuary-primary-strong);
+  font-weight: 800;
+}
+.feedback-card {
+  margin-top: 1.4rem;
+  padding: 1.6rem;
+  border: 1px solid var(--sanctuary-border);
+  border-radius: 1.4rem;
+  background: var(--sanctuary-surface-card);
+  animation: learning-celebrate 280ms ease-out both;
+}
+.feedback-card h2 {
+  margin-top: 0.6rem;
+}
+.feedback-symbol {
+  display: inline-block;
+  font-size: 2rem;
+  color: var(--sanctuary-primary);
+}
+.flashcard {
+  border: 1px solid var(--sanctuary-border);
+  border-radius: 1.5rem;
+  overflow: hidden;
+  background: var(--sanctuary-surface-card);
+  margin-top: 1rem;
+}
+.flashcard > img {
+  width: 100%;
+  height: 9rem;
+  object-fit: cover;
+  display: block;
+}
+.flashcard-body {
+  padding: clamp(1.5rem, 4vw, 2.4rem);
+}
+.flashcard h2 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.6rem, 4vw, 2.5rem);
+  margin-block: 1rem 1.5rem;
+}
+.card-explanation {
+  animation: learning-enter 220ms ease-out;
+}
+.flashcard.revealed {
+  animation: learning-celebrate 280ms ease-out;
+}
+.saving {
+  color: var(--sanctuary-text-muted);
+  font-size: 0.9rem !important;
+}
+@keyframes learning-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes learning-celebrate {
+  from {
+    opacity: 0.5;
+    transform: scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (max-width: 380px) {
+  .discovery-steps {
+    gap: 0.6rem;
+  }
+  .activity-grid {
+    gap: 0.65rem;
+  }
+  .activity-card {
+    padding: 1rem;
+  }
+  .lesson-stop {
+    gap: 0.8rem;
+    padding: 1.1rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .journey *,
+  .journey *::before,
+  .journey *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

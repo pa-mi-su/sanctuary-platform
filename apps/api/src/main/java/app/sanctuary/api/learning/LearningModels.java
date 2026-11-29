@@ -66,6 +66,11 @@ public final class LearningModels {
       boolean daily,
       @NotBlank @Pattern(regexp = "family|explore|deepen") String audience) {}
 
+  public record ReadingUpdate(@NotNull UUID lessonId, @Min(0) int step) {}
+
+  public record ReadingProgress(
+      UUID lessonId, int highestStep, int totalSteps, OffsetDateTime lastViewedAt) {}
+
   public record Answer(@Min(0) @Max(3) int selected) {}
 
   public record Review(@NotNull UUID eventId, @NotNull UUID questionId, boolean remembered) {}

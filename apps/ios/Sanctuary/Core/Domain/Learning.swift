@@ -83,3 +83,14 @@ struct LearningReviewState: Decodable {
   let stage: Int
   let dueAt: String
 }
+
+struct LearningReadingUpdate: Encodable {
+  let lessonId: String
+  let step: Int
+}
+struct LearningReadingProgress: Decodable {
+  let lessonId: String
+  let highestStep: Int
+  let totalSteps: Int
+  let lastViewedAt: String
+}

@@ -26,6 +26,11 @@ class LearningViewModel(private val repository: LearningDataSource) : ViewModel(
     var run by mutableStateOf<LearningRun?>(null)
         private set
 
+    var readingStep by mutableIntStateOf(0)
+        private set
+
+    private var pendingReadingStep: Int? = null
+
     var questionIndex by mutableIntStateOf(0)
         private set
 
@@ -58,6 +63,10 @@ class LearningViewModel(private val repository: LearningDataSource) : ViewModel(
         get() = pendingReview != null
 
     fun retry() {
+        pendingReadingStep?.let {
+            goToReadingPage(it)
+            return
+        }
         val pendingCard = pendingReview
         val pendingRun = pendingStart
         if (pendingCard != null) review(pendingCard.remembered)
@@ -78,7 +87,7 @@ class LearningViewModel(private val repository: LearningDataSource) : ViewModel(
         get() = cards?.getOrNull(cardIndex)
 
     private fun perform(work: suspend () -> Unit) {
-        if (busy) return
+        if (!signedIn || busy) return
         val g = generation
         busy = true
         error = null
@@ -105,6 +114,8 @@ class LearningViewModel(private val repository: LearningDataSource) : ViewModel(
         nextCursor = null
         daily = null
         lesson = null
+        readingStep = 0
+        pendingReadingStep = null
         run = null
         cards = null
         pendingStart = null
@@ -168,7 +179,30 @@ class LearningViewModel(private val repository: LearningDataSource) : ViewModel(
         perform {
             val g = generation
             val value = repository.lesson(id)
-            if (g == generation) lesson = value
+            repository.reading(LearningReadingUpdate(id, 0))
+            if (g == generation) {
+                readingStep = 0
+                lesson = value
+            }
+        }
+    }
+
+    val readingPages
+        get() =
+            lesson?.reading?.trim()?.split(Regex("\\n\\s*\\n"))?.filter { it.isNotBlank() }
+                ?: emptyList()
+
+    fun goToReadingPage(index: Int) {
+        val value = lesson ?: return
+        if (busy || index !in readingPages.indices) return
+        pendingReadingStep = index
+        perform {
+            val g = generation
+            repository.reading(LearningReadingUpdate(value.id, index))
+            if (g == generation) {
+                readingStep = index
+                pendingReadingStep = null
+            }
         }
     }
 
@@ -261,6 +295,8 @@ class LearningViewModel(private val repository: LearningDataSource) : ViewModel(
     fun leaveActivity() {
         cancel()
         lesson = null
+        readingStep = 0
+        pendingReadingStep = null
         run = null
         cards = null
         pendingStart = null

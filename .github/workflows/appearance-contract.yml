@@ -9,6 +9,8 @@ on:
       - 'design/tokens/**'
       - 'scripts/*color-contract*'
       - 'scripts/verify-mobile-theme.py'
+      - 'scripts/verify-learning-artwork.py'
+      - 'docs/learning/artwork.json'
       - '.github/workflows/appearance-contract.yml'
   push:
     branches: [dev, uat, main]
@@ -19,6 +21,8 @@ on:
       - 'design/tokens/**'
       - 'scripts/*color-contract*'
       - 'scripts/verify-mobile-theme.py'
+      - 'scripts/verify-learning-artwork.py'
+      - 'docs/learning/artwork.json'
       - '.github/workflows/appearance-contract.yml'
 
 permissions:
@@ -36,3 +40,5 @@ jobs:
         run: python3 scripts/verify-color-contract.py
       - name: Verify native contrast and identity assets
         run: python3 scripts/verify-mobile-theme.py
+      - name: Verify shared learning artwork
+        run: python3 scripts/verify-learning-artwork.py

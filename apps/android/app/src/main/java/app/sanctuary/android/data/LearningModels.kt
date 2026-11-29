@@ -71,3 +71,12 @@ data class LearningReview(val eventId: String, val questionId: String, val remem
 data class LearningAnswer(val selected: Int)
 
 data class LearningReviewState(val questionId: String, val stage: Int, val dueAt: String)
+
+data class LearningReadingUpdate(val lessonId: String, val step: Int)
+
+data class LearningReadingProgress(
+    val lessonId: String,
+    val highestStep: Int,
+    val totalSteps: Int,
+    val lastViewedAt: String,
+)
