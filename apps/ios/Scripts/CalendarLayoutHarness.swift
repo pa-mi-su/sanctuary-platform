@@ -17,7 +17,13 @@ import UIKit
                     let day = UIHostingController(rootView: DayCard(title: "28", subtitle: name, imageURL: URL(string: "fixture://portrait"), onTap: {}).environmentObject(LocalizationManager()).environment(\.dynamicTypeSize, type))
                     let daySize = day.sizeThatFits(in: CGSize(width: width - 40, height: 1600))
                     if daySize.width > width - 39 || daySize.height < 144 || daySize.height > 1400 { failures.append("Day \(width)/\(type): \(daySize)") }
-                    count += 2
+                    let primary = UIHostingController(rootView: AnyView(Button(name) {}.buttonStyle(PrimaryPillButtonStyle()).environment(\.dynamicTypeSize, type)))
+                    let secondary = UIHostingController(rootView: AnyView(Button(name) {}.buttonStyle(SecondaryPillButtonStyle()).environment(\.dynamicTypeSize, type)))
+                    for (label, controller) in [("Primary", primary), ("Secondary", secondary)] {
+                        let size = controller.sizeThatFits(in: CGSize(width: width - 40, height: 1200))
+                        if size.width > width - 39 || size.height < 44 || size.height > 1000 { failures.append("\(label) \(width)/\(type): \(size)") }
+                    }
+                    count += 4
                 }
             }
         }

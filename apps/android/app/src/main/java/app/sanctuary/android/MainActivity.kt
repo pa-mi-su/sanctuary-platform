@@ -164,6 +164,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -1735,7 +1736,7 @@ private fun TextFieldBlock(
 }
 
 @Composable
-private fun PrimaryButton(
+internal fun PrimaryButton(
     title: String,
     isBusy: Boolean,
     enabled: Boolean = true,
@@ -1745,8 +1746,8 @@ private fun PrimaryButton(
         border = BorderStroke(1.dp, SanctuaryCardBorder),
         onClick = onClick,
         enabled = enabled && !isBusy,
-        colors = ButtonDefaults.buttonColors(containerColor = SanctuaryBlue),
-        shape = RoundedCornerShape(18.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = SanctuaryBlue, contentColor = SanctuaryOnAccent, disabledContainerColor = SanctuaryCardSoft, disabledContentColor = SanctuaryMuted),
+        shape = RoundedCornerShape(50),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -1766,7 +1767,7 @@ private fun PrimaryButton(
 }
 
 @Composable
-private fun SecondaryButton(
+internal fun SecondaryButton(
     title: String,
     isBusy: Boolean,
     enabled: Boolean = true,
@@ -1778,9 +1779,11 @@ private fun SecondaryButton(
         enabled = enabled && !isBusy,
         colors = ButtonDefaults.buttonColors(
             containerColor = SanctuaryCardSoft,
-            contentColor = SanctuaryTabActive
+            contentColor = SanctuaryText,
+            disabledContainerColor = SanctuaryCardSoft,
+            disabledContentColor = SanctuaryMuted
         ),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(50),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -1985,7 +1988,7 @@ private fun MeScreen(
                         modifier = Modifier
                             .size(64.dp)
                             .clip(RoundedCornerShape(22.dp))
-                            .background(Color.White.copy(alpha = 0.08f)),
+                            .background(SanctuaryCardSoft),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -2712,8 +2715,8 @@ private fun BrandLogoMark(
                 .background(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0x38E8C56A),
-                            Color(0x12E8C56A),
+                            SanctuaryChristmas.copy(alpha = 0.22f),
+                            SanctuaryChristmas.copy(alpha = 0.07f),
                             Color.Transparent
                         )
                     ),
@@ -2769,7 +2772,7 @@ private fun NavigationCardAction(title: String, icon: ImageVector, onClick: () -
 }
 
 @Composable
-private fun CalendarSearchButton(
+internal fun CalendarSearchButton(
     label: String,
     onClick: () -> Unit
 ) {
@@ -2779,26 +2782,15 @@ private fun CalendarSearchButton(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .height(58.dp)
+            .heightIn(min = 58.dp)
             .shadow(4.dp, shape, clip = false),
         contentPadding = PaddingValues(0.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+        colors = ButtonDefaults.buttonColors(containerColor = SanctuaryCardSoft),
         shape = shape
     ) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .clip(shape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            SanctuaryCardSoft,
-                            SanctuaryCardSoft,
-                            SanctuaryCardSoft
-                        )
-                    )
-                )
-                .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
+                .fillMaxWidth().padding(vertical = 12.dp)
                 .padding(horizontal = 18.dp),
             contentAlignment = Alignment.CenterStart
         ) {
@@ -2810,7 +2802,7 @@ private fun CalendarSearchButton(
                 Box(
                     modifier = Modifier
                         .size(34.dp)
-                        .background(Color.White.copy(alpha = 0.14f), CircleShape),
+                        .background(SanctuaryCard, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -3522,7 +3514,7 @@ private fun NovenaDetailSheet(
                 border = BorderStroke(1.dp, SanctuaryCardBorder),
                 onClick = { onCompleteDay(detail.id, detail.durationDays) },
                 enabled = detail.id !in progress.pendingNovenaCompletions,
-                colors = ButtonDefaults.buttonColors(containerColor = SanctuaryBlue),
+                colors = ButtonDefaults.buttonColors(containerColor = SanctuaryBlue, contentColor = SanctuaryOnAccent, disabledContainerColor = SanctuaryCardSoft, disabledContentColor = SanctuaryMuted),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -4543,7 +4535,7 @@ private fun DailyReadingsWebView(url: String, modifier: Modifier = Modifier) {
                 .fillMaxSize(),
             factory = { context ->
                 WebView(context).apply {
-                    setBackgroundColor(android.graphics.Color.parseColor("#D8E3D9"))
+                    setBackgroundColor(SanctuaryHomeSurface.toArgb())
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView, finishedUrl: String) {
                             super.onPageFinished(view, finishedUrl)

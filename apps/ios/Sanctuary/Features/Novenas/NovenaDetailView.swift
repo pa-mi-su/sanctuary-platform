@@ -273,7 +273,7 @@ struct NovenaDetailView: View {
                     }
 
                     Divider()
-                        .background(Color.white.opacity(0.35))
+                        .background(AppTheme.border)
                         .padding(.top, 6)
 
                     DetailCard(title: "\(localization.t("novena.dayLabel")) \(selectedDay)") {

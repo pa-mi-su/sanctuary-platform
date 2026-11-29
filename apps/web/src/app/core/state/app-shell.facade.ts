@@ -611,7 +611,13 @@ export class AppShellFacade {
     { initialValue: [] },
   );
 
-  readonly weekdayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  get weekdayLabels(): string[] {
+    switch (this.language()) {
+      case 'es': return ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+      case 'pl': return ['Nd', 'Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb'];
+      default: return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    }
+  }
 
   setTab(tab: AppTab): void {
     if (tab === 'liturgical') tab = 'home';

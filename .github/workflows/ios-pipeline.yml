@@ -165,6 +165,8 @@ jobs:
           "${RUNNER_TEMP}/verify-reminder-clock"
           xcrun swiftc apps/ios/Sanctuary/Core/Domain/Entities.swift apps/ios/Sanctuary/Core/Domain/RepositoryProtocols.swift apps/ios/Sanctuary/Core/Application/UserProgressStore.swift apps/ios/Scripts/verify-progress-feedback.swift -o "${RUNNER_TEMP}/verify-progress-feedback"
           "${RUNNER_TEMP}/verify-progress-feedback"
+          xcrun swiftc apps/ios/Sanctuary/UI/KeyboardNavigationPolicy.swift apps/ios/Scripts/verify-keyboard-navigation.swift -o "${RUNNER_TEMP}/verify-keyboard-navigation"
+          "${RUNNER_TEMP}/verify-keyboard-navigation"
 
       - name: Verify iOS platform configuration
         run: |

@@ -30,6 +30,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
@@ -41,6 +43,37 @@ import org.junit.Test
 
 class SheetAppearanceTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun largeTextSearchAndAccountActionsStayBoundedAndRespectBusyState() {
+        val busy = mutableStateOf(true)
+        val label = "Wyszukaj świętych i rozpocznij kolejną modlitwę"
+        var searches = 0
+        var submissions = 0
+        compose.setContent {
+            SanctuaryTheme {
+                val density = LocalDensity.current.density
+                CompositionLocalProvider(LocalDensity provides Density(density, 1.6f)) {
+                    Column(Modifier.width(320.dp).statusBarsPadding().padding(12.dp).testTag("actions")) {
+                        CalendarSearchButton(label) { searches++ }
+                        PrimaryButton("Sign in", busy.value) { submissions++ }
+                        SecondaryButton("Go back", busy.value) { submissions++ }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Sign in").assertIsNotEnabled()
+        compose.onNodeWithText("Go back").assertIsNotEnabled()
+        compose.onNodeWithText(label).performClick()
+        compose.runOnIdle { assertEquals(1, searches); assertEquals(0, submissions); busy.value = false }
+        compose.onNodeWithText("Sign in").assertIsEnabled().performClick()
+        compose.onNodeWithText("Go back").assertIsEnabled().performClick()
+        val parent = compose.onNodeWithTag("actions", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        for (text in listOf(label, "Sign in", "Go back")) {
+            val bounds = compose.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue("Action exceeds container", bounds.left >= parent.left && bounds.right <= parent.right && bounds.bottom <= parent.bottom)
+        }
+        compose.runOnIdle { assertEquals(2, submissions) }
+    }
 
     @Test fun longCalendarNamesStayInsideTilesAndDayCardsAtLargeFontSizes() {
         val width = mutableStateOf(320)

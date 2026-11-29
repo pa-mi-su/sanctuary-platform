@@ -159,31 +159,33 @@ struct PrimaryPillButtonStyle: ButtonStyle {
                     .opacity(configuration.isPressed ? 0.82 : 1.0)
             }
             .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(Color.white.opacity(0.16), lineWidth: 1)
+                Capsule()
+                    .strokeBorder(AppTheme.border, lineWidth: 1)
             )
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .clipShape(Capsule())
             .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
             .shadow(color: AppTheme.glowBlue.opacity(configuration.isPressed ? 0.12 : 0.28), radius: 14, x: 0, y: 10)
     }
 }
 
 struct SecondaryPillButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(AppTheme.rounded(16, weight: .semibold))
-            .foregroundStyle(AppTheme.cardText)
+            .foregroundStyle(isEnabled ? AppTheme.cardText : AppTheme.subtitleText)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
             .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                Capsule()
                     .fill(AppTheme.cardBackgroundSoft.opacity(configuration.isPressed ? 0.9 : 1.0))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .stroke(AppTheme.purpleOutline.opacity(0.6), lineWidth: 1)
+                        Capsule()
+                            .strokeBorder(AppTheme.border, lineWidth: 1)
                     )
             )
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .clipShape(Capsule())
             .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
     }
 }

@@ -54,9 +54,9 @@ type AppLanguage = 'en' | 'es' | 'pl';
             <p>
               {{
                 t(
-                  'Sanctuary includes Catholic prayers, novenas, saint reflections, liturgical calendar content, and optional reminders to support prayer throughout the day.',
-                  'Sanctuary incluye oraciones católicas, novenas, reflexiones de santos, contenido del calendario litúrgico y recordatorios opcionales para acompañar la oración durante el día.',
-                  'Sanctuary zawiera modlitwy katolickie, nowenny, rozwazania o swietych, tresci kalendarza liturgicznego oraz opcjonalne przypomnienia wspierajace modlitwe przez caly dzien.'
+                  'Sanctuary includes Catholic prayers, novenas, saint reflections, daily readings, and optional reminders to support prayer throughout the day.',
+                  'Sanctuary incluye oraciones católicas, novenas, reflexiones de santos, lecturas diarias y recordatorios opcionales para acompañar la oración durante el día.',
+                  'Sanctuary zawiera modlitwy katolickie, nowenny, rozwazania o swietych, czytania dnia oraz opcjonalne przypomnienia wspierajace modlitwe przez caly dzien.'
                 )
               }}
             </p>
