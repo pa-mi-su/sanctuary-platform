@@ -3,7 +3,9 @@ import UserNotifications
 
 struct MeView: View {
     let environment: AppEnvironment
-    @Environment(\.dismiss) private var dismiss
+    // The root stack owns this pop. A dismiss environment on this navigation
+    // destination builder causes a render cycle on older iOS releases.
+    var closeSettings: (() -> Void)? = nil
     var settingsMode = false
     @State private var showSettings = false
     @State private var settingsSection: String?
@@ -26,12 +28,12 @@ struct MeView: View {
         else {
             NavigationStack {
                 page
-                    .navigationDestination(isPresented: $showSettings) {
-                        MeView(environment: environment, settingsMode: true).toolbar(.hidden, for: .tabBar).toolbar(.hidden, for: .navigationBar)
+                    .navigationDestination(isPresented: $showSettings) { [environment, showSettings = $showSettings] in
+                        MeView(environment: environment, closeSettings: { showSettings.wrappedValue = false }, settingsMode: true).toolbar(.hidden, for: .tabBar).toolbar(.hidden, for: .navigationBar)
                     }
-                    .navigationDestination(isPresented: $showInbox) {
+                    .navigationDestination(isPresented: $showInbox) { [environment, inbox, showInbox = $showInbox] in
                         AnnouncementInboxView(environment: environment, store: inbox) { url in
-                            showInbox = false
+                            showInbox.wrappedValue = false
                             PushNotifications.shared.destination = url
                         }.toolbar(.hidden, for: .tabBar).toolbar(.hidden, for: .navigationBar)
                     }
@@ -94,7 +96,7 @@ struct MeView: View {
                         SanctuaryHaloAvatar().frame(width: 112, height: 112).frame(maxWidth: .infinity).padding(.vertical, 12)
                     }
                     if settingsMode {
-                        Button { if settingsSection != nil { settingsSection = nil } else { dismiss() } } label: {
+                        Button { if settingsSection != nil { settingsSection = nil } else { closeSettings?() } } label: {
                             Image(systemName: "arrow.left").font(.system(size: 20, weight: .medium))
                                 .foregroundStyle(AppTheme.cardText).frame(width: 42, height: 42)
                                 .background(AppTheme.cardBackground).clipShape(Circle())
@@ -161,7 +163,7 @@ struct MeView: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .leftEdgeSwipeBack(enabled: settingsMode) {
-            if settingsSection != nil { settingsSection = nil } else { dismiss() }
+            if settingsSection != nil { settingsSection = nil } else { closeSettings?() }
         }
         .sheet(isPresented: $showLanguagePicker) {
             LanguagePickerSheet()

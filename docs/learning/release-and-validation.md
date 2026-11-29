@@ -23,7 +23,7 @@ Audience is `family`, `explore` or `deepen`. Public pagination uses bounded keys
 | API | Full Maven package: 132 tests, zero failures/errors, one skipped; 17 learning tests including real PostgreSQL transactions and HTTP security/contract checks |
 | Web | 91 tests passing, including admin conflicts, account switching, retry identity, and actual Home card wiring; production build |
 | Android | 56 unit tests; eight emulator UI tests including learning, Back, calendar gestures and sheet appearance; DEV build and UAT/production compilation |
-| iOS | DEV, UAT and production simulator builds; iPhone simulator UI test traversing all three paths, reading, flashcard reveal and left-edge Back; sixteen shared fixtures decoded using production models |
+| iOS | DEV, UAT and production simulator builds; iPhone SE (iOS 18.2) and iPhone 18 Pro (iOS 27.2) UI tests traversing all three paths, reading, flashcard reveal and left-edge Back; sixteen shared fixtures decoded using production models |
 | Responsive web | Reader and revealed flashcard inspected; document width stayed within 320, 390, 768 and 1440 pixel viewports |
 | Workflow isolation | 13 tests, 212 assertions; contract changes select validation without push deployments |
 | Appearance | Shared color contract and contrast checks |
@@ -46,3 +46,9 @@ Publication is an editorial action. Shipping the code does not constitute conten
 - [Web phone flashcard](qa/web-phone-flashcard.png)
 
 Screenshots show isolated test content, not approved published content.
+
+## Navigation regression found during extended QA
+
+The compact iOS 18.2 regression run exposed a settings/privacy navigation render loop: the main thread repeatedly rebuilt SwiftUI navigation views, making the app unresponsive to automation. Destination builders captured the parent view containing the dismissal environment. Settings now pops through its parent-owned presentation binding, and destination closures capture only their dependencies. The same forms/settings/privacy one-level Back test then passed in 28 seconds. No screen, gesture threshold or account data was removed to make the test pass. This also addresses an older-OS issue outside the learning screens.
+
+The learning UI test explicitly brings a whole target into view before tapping it; a partially visible Home card can otherwise have its center obscured by bottom navigation. CI now retains simulator test results and screenshots for diagnosis rather than losing failure evidence.
