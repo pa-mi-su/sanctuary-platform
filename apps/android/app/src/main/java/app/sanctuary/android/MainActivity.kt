@@ -946,6 +946,7 @@ private fun AuthenticatedShell(
 ) {
     val l10n = sanctuaryStrings()
     val context = LocalContext.current
+    var showLearning by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var settingsSection by rememberSaveable { mutableStateOf<String?>(null) }
     var showInbox by rememberSaveable { mutableStateOf(false) }
@@ -1120,7 +1121,7 @@ private fun AuthenticatedShell(
             when (selectedTab) {
                 AppTab.Home -> {
                     item {
-                        HomeLanding(isObscured = showPrayerSearch || showRosarySearch || showIntentionsSearch
+                        HomeLanding(onLearn={showLearning=true}, isObscured = showLearning || showPrayerSearch || showRosarySearch || showIntentionsSearch
                             || showPatronageSearch || dailyReadingsUrl != null || isLoadingDailyReadings
                             || showSettings || showInbox) { action ->
                             when (action) {
@@ -1562,6 +1563,16 @@ private fun AuthenticatedShell(
                         onDismiss = onClosePrayerDetail
                     )
                 }
+            }
+        }
+
+        if (showLearning) {
+            val learningFactory=remember(onAction) { object:androidx.lifecycle.ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST") override fun <T:androidx.lifecycle.ViewModel> create(modelClass:Class<T>):T = LearningViewModel(onAction.learningRepository) as T
+            }}
+            val learning:LearningViewModel=androidx.lifecycle.viewmodel.compose.viewModel(key="learning",factory=learningFactory)
+            SanctuaryModalSheet(onDismissRequest={showLearning=false},scrollContent=false) {
+                LearningScreen(learning,session.profile?.userId,onBack={showLearning=false},onSignIn={showLearning=false;openAccountAccess(AuthStep.Login)})
             }
         }
 
@@ -2306,7 +2317,7 @@ private val homeFeaturedActions = listOf(
 )
 
 @Composable
-private fun HomeLanding(isObscured: Boolean, onOpen: (HomeAction) -> Unit) {
+private fun HomeLanding(onLearn: () -> Unit, isObscured: Boolean, onOpen: (HomeAction) -> Unit) {
     val l10n = sanctuaryStrings()
     val pageCount = homeFeaturedActions.size + 1
     // Start on a welcome page near the midpoint, leaving room to swipe either way.
@@ -2430,6 +2441,9 @@ private fun HomeLanding(isObscured: Boolean, onOpen: (HomeAction) -> Unit) {
                     Text("MATTHEW 11:28", color = SanctuaryHomeMuted, fontSize = 12.sp, letterSpacing = 1.2.sp)
                     Text(l10n.t("home.verse"), color = SanctuaryHomeInk, fontSize = 24.sp, lineHeight = 32.sp,
                         fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, textAlign = TextAlign.Center)
+                }
+                OutlinedButton(onClick=onLearn,modifier=Modifier.fillMaxWidth().padding(horizontal=24.dp).heightIn(min=80.dp),shape=RoundedCornerShape(20.dp)) {
+                    Column {Text("Learn Your Faith",fontSize=22.sp,fontWeight=FontWeight.Bold,color=SanctuaryHomeInk);Text("Lessons, flashcards & daily challenges · English",color=SanctuaryHomeMuted)}
                 }
                 HomeDailyPrayerList(l10n.t("home.explore"), listOf(HomeAction.Daily, HomeAction.Prayers, HomeAction.Rosary), onOpen)
                 HomeFeatureShelf(l10n.t("home.guidance"), listOf(HomeAction.Patronage, HomeAction.Intentions), onOpen)

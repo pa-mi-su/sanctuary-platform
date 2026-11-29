@@ -700,6 +700,13 @@ actor SanctuaryAPIClient {
         }
     }
 
+    func learningGet<Response: Decodable>(path: String, token: String?) async throws -> Response {
+        try await performRequest(path: path, method: "GET", body: Optional<APIAuthRefreshRequest>.none, token: token)
+    }
+    func learningSend<Response: Decodable, Body: Encodable>(path: String, method: String = "POST", body: Body, token: String) async throws -> Response {
+        try await performRequest(path: path, method: method, body: body, token: token)
+    }
+
     private func performRequest<Response: Decodable, Body: Encodable>(
         path: String,
         queryItems: [URLQueryItem] = [],

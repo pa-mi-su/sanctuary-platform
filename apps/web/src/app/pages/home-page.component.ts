@@ -26,6 +26,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
       </section>
 
       <section class="quick-links">
+        <button class="nav-card action-card learning-card" type="button" (click)="openLearn.emit()"><div class="nav-card__content"><span class="nav-icon">✦</span><div class="nav-text"><strong>Learn Your Faith</strong><span>Lessons, flashcards &amp; daily challenges · English</span></div></div><span class="nav-arrow">↗</span></button>
         <button class="nav-card action-card daily-card" type="button" (click)="openDaily.emit()">
           <span class="card-illustration" aria-hidden="true">
             <img src="home-cards/daily-readings.svg" alt="" />
@@ -100,6 +101,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
   `,
 })
 export class HomePageComponent {
+  readonly openLearn = output<void>();
   readonly isEnglish = input<boolean>(true);
   readonly currentLanguage = input<AppLanguage>('en');
 

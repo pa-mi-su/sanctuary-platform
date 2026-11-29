@@ -162,6 +162,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _session.value.session?.idToken ?: _session.value.session?.accessToken
         }
     )
+    val learningRepository = app.sanctuary.android.data.LearningRepository(repository)
     private val pendingFavoriteToggles = mutableSetOf<String>()
     private val pendingNovenaStarts = mutableSetOf<String>()
     private val pendingNovenaStops = mutableSetOf<String>()

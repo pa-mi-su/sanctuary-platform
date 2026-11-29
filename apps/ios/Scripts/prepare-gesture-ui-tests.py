@@ -38,7 +38,12 @@ for key in o[app['buildConfigurationList']]['buildConfigurations']:
     settings['INFOPLIST_KEY_CFBundleDisplayName'] = 'Sanctuary Edge QA'
 assert version, 'App marketing version is required to seed isolated QA consent.'
 test_source = out / 'EdgeBackUITests.swift'
-test_source.write_text((source / 'Scripts/GestureUITests.swift').read_text().replace('__APP_VERSION__', str(version)))
+suite = pathlib.Path(sys.argv[2]).resolve() if len(sys.argv)>2 else source / 'Scripts/GestureUITests.swift'
+test_text = suite.read_text().replace('__APP_VERSION__', str(version))
+if '__LEARNING_FIXTURES__' in test_text:
+    fixtures = source.parent.parent / 'contracts/learning/v1/examples.json'
+    test_text = test_text.replace('__LEARNING_FIXTURES__', fixtures.read_text())
+test_source.write_text(test_text)
 def add(isa, **fields):
     key = uuid.uuid4().hex[:24].upper()
     o[key] = dict(isa=isa, **fields)
