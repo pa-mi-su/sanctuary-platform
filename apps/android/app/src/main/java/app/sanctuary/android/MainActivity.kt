@@ -1027,7 +1027,7 @@ private fun AuthenticatedShell(
                 is DeferredAccountAction.StartNovena -> {
                     val alreadyStarted = novenaProgress.commitments.any {
                         it.novenaId == action.novenaId &&
-                            (it.status == CommitmentStatus.Active || it.status == CommitmentStatus.Completed)
+                            it.status == CommitmentStatus.Active
                     }
                     if (!alreadyStarted) {
                         onStartNovena(action.novenaId)
@@ -2072,11 +2072,6 @@ private fun MeScreen(
             }
         }
 
-        MeSectionCard(title=l10n.t("me.completed")) {
-            val completed=progress.commitments.filter { it.status == CommitmentStatus.Completed }
-            if(completed.isEmpty())Text(l10n.t("me.noCompleted"),color=Color.LightGray)
-            completed.forEach { item -> LinkedMeRow(title=progress.novenaTitles[item.novenaId] ?: item.novenaId,subtitle=null,onClick={onOpenNovena(item.novenaId)}) }
-        }
         MeSectionCard(title = l10n.t("me.favoriteSaints")) {
             if (favoriteSaints.isEmpty()) {
                 Text(l10n.t("me.noneFavoriteSaints"), color = SanctuaryMuted)
@@ -3308,9 +3303,6 @@ private fun NovenaDetailSheet(
     }
     val isStarting = detail.id in progress.pendingNovenaStarts
     val isFavorite = progress.favorites.any { it.itemType == FavoriteItemType.Novena && it.itemId == detail.id }
-    val latestCommitment = progress.commitments
-        .filter { it.novenaId == detail.id }
-        .maxByOrNull { it.updatedAt }
     val orderedDays = detail.days.sortedBy { it.dayNumber }
     var selectedDay by rememberSaveable(detail.id) {
         mutableStateOf(activeCommitment?.currentDay?.coerceIn(1, maxOf(1, detail.durationDays)) ?: orderedDays.firstOrNull()?.dayNumber ?: 1)
@@ -3318,10 +3310,8 @@ private fun NovenaDetailSheet(
     val selectedDayDetail = orderedDays.firstOrNull { it.dayNumber == selectedDay }
     val canStart = session.status == SessionStatus.Authenticated &&
         !isStarting &&
-        activeCommitment == null &&
-        latestCommitment?.status != CommitmentStatus.Completed
+        activeCommitment == null && detail.id !in progress.pendingNovenaCompletions
     val completionLabel = when {
-        latestCommitment?.status == CommitmentStatus.Completed -> l10n.t("detail.completed")
         activeCommitment != null -> "${l10n.t("detail.completeDay")} ${activeCommitment.currentDay}"
         else -> "${l10n.t("detail.completeDay")} 1"
     }
@@ -3501,11 +3491,11 @@ private fun NovenaDetailSheet(
             }
         }
 
-        if (session.status == SessionStatus.Authenticated && (activeCommitment != null || latestCommitment?.status == CommitmentStatus.Completed)) {
+        if (session.status == SessionStatus.Authenticated && activeCommitment != null) {
             Button(
                 border = BorderStroke(1.dp, SanctuaryCardBorder),
                 onClick = { onCompleteDay(detail.id, detail.durationDays) },
-                enabled = latestCommitment?.status != CommitmentStatus.Completed && detail.id !in progress.pendingNovenaCompletions,
+                enabled = detail.id !in progress.pendingNovenaCompletions,
                 colors = ButtonDefaults.buttonColors(containerColor = SanctuaryBlue),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()

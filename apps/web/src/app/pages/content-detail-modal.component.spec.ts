@@ -26,6 +26,19 @@ describe('ContentDetailModalComponent', () => {
     days: [],
   } as unknown as NovenaDetail;
 
+  it('offers Start Novena for an existing completed run', () => {
+    const fixture = TestBed.createComponent(ContentDetailModalComponent);
+    fixture.componentRef.setInput('novenaDetail', novena);
+    fixture.componentRef.setInput('isAuthenticated', true);
+    fixture.componentRef.setInput('novenaProgress', { status: 'completed', currentDay: 9, completedDays: [1,2,3,4,5,6,7,8,9] });
+    const start = vi.spyOn(fixture.componentInstance.startNovena, 'emit');
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('.primary-action') as HTMLButtonElement;
+    expect(button.textContent).toContain('Start Novena');
+    button.click();
+    expect(start).toHaveBeenCalledOnce();
+  });
+
   it('shows the favorite action and requests an account when signed out', () => {
     const fixture = TestBed.createComponent(ContentDetailModalComponent);
     fixture.componentRef.setInput('saintDetail', saint);
