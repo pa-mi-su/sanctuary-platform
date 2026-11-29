@@ -102,14 +102,15 @@ type AppLanguage = 'en' | 'es' | 'pl';
 
       @if (novenaDetail()) {
         <div class="detail-stack">
+          @if (novenaSaveError()) { <p role="alert">{{ t('Could not save progress. Please try again.', 'No se pudo guardar el progreso. Inténtalo de nuevo.', 'Nie udało się zapisać postępu. Spróbuj ponownie.') }}</p> }
           <div class="detail-actions">
             <button class="favorite-button" [class.active]="isNovenaFavorite()" type="button" (click)="requestProtectedAction('favorite-novena', toggleNovenaFavorite)">
               {{ isNovenaFavorite() ? t('Saved to Favorites', 'Guardado en favoritos', 'Zapisano w ulubionych') : t('Add to Favorites', 'Agregar a favoritos', 'Dodaj do ulubionych') }}
             </button>
-            @if (!novenaProgress()) {
-              <button class="primary-action" type="button" (click)="requestProtectedAction('start-novena', startNovena)">{{ t('Start Novena', 'Comenzar novena', 'Rozpocznij nowennę') }}</button>
+            @if (!novenaProgress() || novenaProgress()!.status === 'completed') {
+              <button class="primary-action" type="button" [disabled]="novenaSavePending()" (click)="requestProtectedAction('start-novena', startNovena)">{{ t('Start Novena', 'Comenzar novena', 'Rozpocznij nowennę') }}</button>
             } @else if (novenaProgress()!.status === 'active' || novenaProgress()!.status === 'paused') {
-              <button class="danger-action" type="button" (click)="stopNovena.emit()">{{ t('Stop Novena', 'Detener novena', 'Zatrzymaj nowennę') }}</button>
+              <button class="danger-action" type="button" [disabled]="novenaSavePending()" (click)="stopNovena.emit()">{{ t('Stop Novena', 'Detener novena', 'Zatrzymaj nowennę') }}</button>
             }
           </div>
           <div class="detail-hero">
@@ -172,7 +173,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
                   <p class="detail-copy"><strong>Prayer:</strong> {{ selectedNovenaDay()!.prayer }}</p>
                 }
                 @if (novenaProgress() && !isDayCompleted(selectedNovenaDay()!.dayNumber)) {
-                  <button class="primary-action" type="button" (click)="completeNovenaDay.emit()">
+                  <button class="primary-action" type="button" [disabled]="novenaSavePending()" (click)="completeNovenaDay.emit()">
                     Mark Day {{ selectedNovenaDay()!.dayNumber }} Complete
                   </button>
                 } @else if (novenaProgress()) {
@@ -203,6 +204,8 @@ export class ContentDetailModalComponent {
   readonly close = output<void>();
   readonly selectNovenaDay = output<number>();
   readonly startNovena = output<void>();
+  readonly novenaSavePending = input(false);
+  readonly novenaSaveError = input(false);
   readonly stopNovena = output<void>();
   readonly accountRequired = output<ProtectedAccountAction>();
 

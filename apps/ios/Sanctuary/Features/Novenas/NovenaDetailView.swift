@@ -85,25 +85,15 @@ struct NovenaDetailView: View {
         progressStore.activeCommitment(for: effectiveNovena.id)
     }
 
-    private var latestCommitment: UserNovenaCommitment? {
-        progressStore.commitments
-            .filter { $0.novenaID == effectiveNovena.id }
-            .sorted { $0.updatedAt > $1.updatedAt }
-            .first
-    }
-
     private var completionButtonTitle: String {
         if let active = currentCommitment {
             return "\(localization.t("novena.completeDay")) \(active.currentDay)"
-        }
-        if latestCommitment?.status == .completed {
-            return localization.t("novena.completed")
         }
         return "\(localization.t("novena.completeDay")) 1"
     }
 
     private var canStartNovena: Bool {
-        progressStore.isAuthenticated && currentCommitment == nil && latestCommitment?.status != .completed
+        progressStore.isAuthenticated && currentCommitment == nil && !progressStore.completingDays.contains(effectiveNovena.id)
     }
 
     private var hasActiveNovena: Bool {
@@ -331,7 +321,7 @@ struct NovenaDetailView: View {
                         }
                     }
 
-                    if progressStore.isAuthenticated && (currentCommitment != nil || latestCommitment?.status == .completed) {
+                    if progressStore.isAuthenticated && currentCommitment != nil {
                         Button(completionButtonTitle) {
                             Task {
                                 guard let active = currentCommitment else { return }
@@ -353,7 +343,7 @@ struct NovenaDetailView: View {
                             }
                         }
                         .buttonStyle(PrimaryPillButtonStyle())
-                        .disabled(latestCommitment?.status == .completed || progressStore.completingDays.contains(effectiveNovena.id))
+                        .disabled(progressStore.completingDays.contains(effectiveNovena.id))
                         .padding(.top, 4)
                     }
                 }
