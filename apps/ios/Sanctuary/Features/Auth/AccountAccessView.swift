@@ -99,7 +99,7 @@ struct AccountAccessView: View {
                         )
                     ) {
                         step = .login
-                    }
+                    }.accessibilityIdentifier("sanctuary.auth.login-choice")
 
                     authChoiceButton(
                         eyebrow: copy("New to Sanctuary", "Nuevo en Sanctuary", "Nowe konto Sanctuary"),
@@ -131,6 +131,7 @@ struct AccountAccessView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
         .appGlassCard(cornerRadius: 28)
+        .leftEdgeSwipeBack(enabled: step != .landing) { if !isBusy { goBack() } }
         .onReceive(accountStore.$pendingConfirmationEmail) { newValue in
             if newValue != nil {
                 step = .confirm
@@ -744,6 +745,7 @@ struct AccountAccessView: View {
                 .foregroundStyle(AppTheme.cardText)
             HStack(spacing: 8) {
                 TextField("", text: text)
+                    .accessibilityLabel(title)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(keyboardType)
@@ -806,6 +808,7 @@ struct AccountAccessView: View {
                             .task { await restorePasswordFocus(focus) }
                     }
                 }
+                .accessibilityLabel(title)
                 .focused($focusedField, equals: focus)
                 .submitLabel(submitLabel)
                 .onSubmit(onSubmit)
@@ -981,6 +984,10 @@ private struct AccountRequiredModifier: ViewModifier {
                             .padding(16)
                     }
                     .accessibilityLabel(localization.t("common.close"))
+                }
+                .leftEdgeSwipeBack {
+                    isShowingAccountAccess = false
+                    onDismiss()
                 }
             }
             .onChange(of: accountStore.isAuthenticated) { authenticated in

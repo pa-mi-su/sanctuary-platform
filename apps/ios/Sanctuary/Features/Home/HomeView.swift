@@ -231,6 +231,7 @@ struct LanguagePickerSheet: View {
                 }.padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 24)
             }
         }
+        .leftEdgeSwipeBack(dismiss.callAsFunction)
     }
 }
 

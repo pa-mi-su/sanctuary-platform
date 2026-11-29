@@ -101,8 +101,7 @@ struct NovenaDetailView: View {
     }
 
     private func handleBack() {
-        dismiss()
-        onClose?()
+        if let onClose { onClose() } else { dismiss() }
     }
 
     var body: some View {
@@ -273,7 +272,7 @@ struct NovenaDetailView: View {
                     }
 
                     Divider()
-                        .background(Color.white.opacity(0.35))
+                        .background(AppTheme.border)
                         .padding(.top, 6)
 
                     DetailCard(title: "\(localization.t("novena.dayLabel")) \(selectedDay)") {

@@ -33,22 +33,14 @@ struct NovenasCalendarView: View {
     @State private var novenaIDByDay: [Int: String] = [:]
     @State private var novenaTitleByDay: [Int: String] = [:]
     @State private var novenaImageURLByDay: [Int: URL] = [:]
-    @State private var seasonByDay: [Int: LiturgicalSeason] = [:]
 
-    private var displayedSeason: LiturgicalSeason {
-        seasonByDay[selectedDay] ?? .ordinary
-    }
+
 
     private var displayedSeasonBorderColor: Color {
-        AppTheme.liturgicalBorderColor(for: displayedSeason)
+        AppTheme.border
     }
 
-    private func borderColor(for day: Int) -> Color {
-        guard let season = seasonByDay[day] else {
-            return displayedSeasonBorderColor
-        }
-        return AppTheme.liturgicalBorderColor(for: season)
-    }
+    private func borderColor(for day: Int) -> Color { AppTheme.border }
 
     var body: some View {
         let maxDay = daysInMonth(year: selectedYear, month: selectedMonth)
@@ -114,7 +106,6 @@ struct NovenasCalendarView: View {
             }
         }
         .task(id: "\(selectedYear)-\(selectedMonth)") {
-            await loadSeasonLookups()
             await loadNovenaLookups()
         }
         .fullScreenCover(isPresented: $showSearch) {
@@ -169,7 +160,7 @@ struct NovenasCalendarView: View {
         guard let title = novenaTitleByDay[day] else {
             return "·"
         }
-        return shortLabel(title)
+        return title
     }
 
     private func selectedNovenaImageURLForDay() -> URL? {
@@ -215,31 +206,7 @@ struct NovenasCalendarView: View {
         }
     }
 
-    private func loadSeasonLookups() async {
-        guard let startDate = makeCalendarDate(year: selectedYear, month: selectedMonth, day: 1),
-              let endDate = makeCalendarDate(
-                year: selectedYear,
-                month: selectedMonth,
-                day: daysInMonth(year: selectedYear, month: selectedMonth)
-              ) else {
-            seasonByDay = [:]
-            return
-        }
 
-        do {
-            let days = try await environment.contentRepository.listLiturgicalDays(
-                startDate: startDate,
-                endDate: endDate
-            )
-
-            seasonByDay = days.reduce(into: [:]) { partialResult, day in
-                let dayNumber = liturgicalUICalendar.component(.day, from: day.date)
-                partialResult[dayNumber] = day.season
-            }
-        } catch {
-            seasonByDay = [:]
-        }
-    }
 
     private func selectedDate() -> Date {
         let clampedDay = min(selectedDay, daysInMonth(year: selectedYear, month: selectedMonth))
@@ -292,20 +259,13 @@ struct LiturgicalCalendarView: View {
     @State private var showDatePicker = false
     @State private var liturgicalDayByDay: [Int: LiturgicalDay] = [:]
 
-    private var displayedSeason: LiturgicalSeason {
-        liturgicalDayByDay[selectedDay]?.season ?? .ordinary
-    }
+
 
     private var displayedSeasonBorderColor: Color {
-        AppTheme.liturgicalBorderColor(for: displayedSeason)
+        AppTheme.border
     }
 
-    private func borderColor(for day: Int) -> Color {
-        guard let season = liturgicalDayByDay[day]?.season else {
-            return displayedSeasonBorderColor
-        }
-        return AppTheme.liturgicalBorderColor(for: season)
-    }
+    private func borderColor(for day: Int) -> Color { AppTheme.border }
 
     var body: some View {
         let maxDay = daysInMonth(year: selectedYear, month: selectedMonth)
@@ -484,22 +444,14 @@ struct SaintsCalendarView: View {
     @State private var suppressDayTapUntil: Date = .distantPast
     @State private var saintByDay: [Int: Saint] = [:]
     @State private var showDatePicker = false
-    @State private var seasonByDay: [Int: LiturgicalSeason] = [:]
 
-    private var displayedSeason: LiturgicalSeason {
-        seasonByDay[selectedDay] ?? .ordinary
-    }
+
 
     private var displayedSeasonBorderColor: Color {
-        AppTheme.liturgicalBorderColor(for: displayedSeason)
+        AppTheme.border
     }
 
-    private func borderColor(for day: Int) -> Color {
-        guard let season = seasonByDay[day] else {
-            return displayedSeasonBorderColor
-        }
-        return AppTheme.liturgicalBorderColor(for: season)
-    }
+    private func borderColor(for day: Int) -> Color { AppTheme.border }
 
     var body: some View {
         let monthName = localization.monthName(selectedMonth)
@@ -569,7 +521,6 @@ struct SaintsCalendarView: View {
             }
         }
         .task(id: "\(selectedYear)-\(selectedMonth)") {
-            await loadSeasonLookups()
             await loadSaintLookups()
         }
         .fullScreenCover(isPresented: $showSearch) {
@@ -627,7 +578,7 @@ struct SaintsCalendarView: View {
         guard let name = saintByDay[day]?.displayName(locale: localization.language.contentLocale) else {
             return "·"
         }
-        return shortLabel(name)
+        return name
     }
 
     private func selectedSaintImageURLForDay() -> URL? {
@@ -666,31 +617,7 @@ struct SaintsCalendarView: View {
         }
     }
 
-    private func loadSeasonLookups() async {
-        guard let startDate = makeCalendarDate(year: selectedYear, month: selectedMonth, day: 1),
-              let endDate = makeCalendarDate(
-                year: selectedYear,
-                month: selectedMonth,
-                day: daysInMonth(year: selectedYear, month: selectedMonth)
-              ) else {
-            seasonByDay = [:]
-            return
-        }
 
-        do {
-            let days = try await environment.contentRepository.listLiturgicalDays(
-                startDate: startDate,
-                endDate: endDate
-            )
-
-            seasonByDay = days.reduce(into: [:]) { partialResult, day in
-                let dayNumber = liturgicalUICalendar.component(.day, from: day.date)
-                partialResult[dayNumber] = day.season
-            }
-        } catch {
-            seasonByDay = [:]
-        }
-    }
 
     private func selectedDate() -> Date {
         let clampedDay = min(selectedDay, daysInMonth(year: selectedYear, month: selectedMonth))
@@ -766,7 +693,7 @@ private struct CalendarScaffold<Content: View>: View {
                                     .foregroundStyle(AppTheme.cardText)
                                 }
                                 .frame(maxWidth: .infinity)
-                            }.buttonStyle(.plain)
+                            }.buttonStyle(.plain).accessibilityIdentifier("sanctuary.calendar.date-picker")
                             dateArrow("chevron.right", action: onNext)
                         }
                         HStack(spacing: 12) {
@@ -786,31 +713,20 @@ private struct CalendarScaffold<Content: View>: View {
                             }
                         }
                         content
-                            .contentShape(Rectangle())
-                            .simultaneousGesture(
-                                DragGesture(minimumDistance: 24).onEnded { value in
-                                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                                    if value.translation.width < -40 { onNext() }
-                                    else if value.translation.width > 40 { onPrev() }
-                                }
-                            )
                         if let searchTitle {
                             CalendarSearchActionButton(title: searchTitle, systemImage: "magnifyingglass", tint: AppTheme.glowBlue, scale: 1) { onSearchTap?() }
                         }
                         if let secondarySearchTitle {
                             CalendarSearchActionButton(title: secondarySearchTitle, systemImage: "magnifyingglass", tint: AppTheme.glowGold, scale: 1) { onSecondarySearchTap?() }
                         }
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), alignment: .leading)], alignment: .leading, spacing: 10) {
-                            legendItems
-                        }
-                        .font(.caption).foregroundStyle(AppTheme.subtitleText)
-                        .padding(12)
-                        .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16))
-                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(AppTheme.border, lineWidth: 1))
+
                     }
                     .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 32)
                     .frame(maxWidth: 760)
                     .frame(maxWidth: .infinity)
+                    .frame(minHeight: proxy.size.height, alignment: .top)
+                    .contentShape(Rectangle())
+                    .background(CalendarSwipeGesture(onPrevious: onPrev, onNext: onNext))
                 }
             }
         }
@@ -822,21 +738,11 @@ private struct CalendarScaffold<Content: View>: View {
                 .foregroundStyle(AppTheme.cardText)
                 .frame(width: 44, height: 44).background(AppTheme.cardBackground, in: Circle())
         }.buttonStyle(.plain)
+            .accessibilityLabel(icon == "chevron.left" ? "Previous" : "Next")
+            .accessibilityIdentifier(icon == "chevron.left" ? "sanctuary.calendar.previous" : "sanctuary.calendar.next")
     }
 
-    @ViewBuilder private var legendItems: some View {
-        seasonDot(color: AppTheme.advent, text: localization.t("season.advent"))
-        seasonDot(color: AppTheme.christmas, text: localization.t("season.christmas"))
-        seasonDot(color: AppTheme.lent, text: localization.t("season.lent"))
-        seasonDot(color: AppTheme.easter, text: localization.t("season.easter"))
-        seasonDot(color: AppTheme.ordinary, text: localization.t("season.ordinary"))
-    }
-    private func seasonDot(color: Color, text: String) -> some View {
-        HStack(spacing: 4) {
-            Circle().fill(color).overlay(Circle().stroke(AppTheme.homeInk.opacity(0.15), lineWidth: 0.5)).frame(width: 7, height: 7)
-            Text(text)
-        }
-    }
+
 }
 
 private struct CalendarSearchActionButton: View {
@@ -928,9 +834,9 @@ private struct DayCard: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         Text(title).font(.system(.largeTitle, design: .serif, weight: .semibold))
-                        if let borderColor { Circle().fill(borderColor).frame(width: 7, height: 7) }
                     }
-                    Text(subtitle).font(.headline).fixedSize(horizontal: false, vertical: true)
+                    Text(subtitle).font(.headline).lineLimit(3).truncationMode(.tail)
+                        .fixedSize(horizontal: false, vertical: true)
                     if showsAction {
                         Text(actionLabel ?? localization.t("calendar.openDetails"))
                             .font(.subheadline).foregroundStyle(AppTheme.glowBlue)
@@ -942,7 +848,7 @@ private struct DayCard: View {
             .foregroundStyle(AppTheme.cardText)
             .padding(18).frame(maxWidth: .infinity, minHeight: 144, alignment: .leading)
             .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(borderColor ?? AppTheme.border, lineWidth: 2))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(AppTheme.border, lineWidth: 2))
         }
         .buttonStyle(.plain).disabled(!showsAction)
     }
@@ -1122,15 +1028,18 @@ private struct CalendarDateCell: View {
             VStack(spacing: 8) {
                 Text("\(day)").font(.body.weight(selected ? .bold : .medium))
                     .foregroundStyle(selected ? AppTheme.onAccent : AppTheme.cardText)
-                Text(label).font(.system(size: 10, weight: .medium))
+                Text(label).font(.caption2.weight(.medium))
                     .foregroundStyle(selected ? AppTheme.onAccent : AppTheme.subtitleText)
-                    .multilineTextAlignment(.center).lineLimit(2)
+                    .multilineTextAlignment(.center).lineLimit(2, reservesSpace: true).truncationMode(.tail)
+                    .frame(maxWidth: .infinity)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(6).frame(maxWidth: .infinity).frame(height: 72)
+            .padding(8).frame(maxWidth: .infinity, minHeight: 72)
             .background(selected ? AppTheme.glowBlue : AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(isToday ? AppTheme.todayHighlight : season, lineWidth: isToday ? 3 : 2))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(AppTheme.border, lineWidth: 0.5))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(isToday ? AppTheme.glowBlue : AppTheme.border, lineWidth: isToday ? 3 : 2))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
         }.buttonStyle(.plain)
+            .accessibilityIdentifier("sanctuary.calendar.day.\(day)")
             .accessibilityLabel("\(day), \(label)")
             .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -1240,6 +1149,7 @@ private struct CalendarDatePickerSheet: View {
         }
         .environment(\.locale, localization.language.locale)
         .presentationDetents([.medium, .large])
+        .leftEdgeSwipeBack(dismiss.callAsFunction)
     }
 }
 
@@ -1276,6 +1186,7 @@ struct DailyReadingsView: View {
             }
             .tint(AppTheme.homeInk)
         }.preferredColorScheme(.light)
+            .leftEdgeSwipeBack(dismiss.callAsFunction)
     }
 }
 

@@ -279,10 +279,12 @@ actor SanctuaryAPIClient {
     private let decoder: JSONDecoder
     private let encoder: JSONEncoder
     private let queryDateFormatter: DateFormatter
+    private let calendarTimeZone: @Sendable () -> TimeZone
 
-    init(baseURL: URL, session: URLSession = .shared) {
+    init(baseURL: URL, session: URLSession = .shared, calendarTimeZone: @escaping @Sendable () -> TimeZone = { .autoupdatingCurrent }) {
         self.baseURL = baseURL
         self.session = session
+        self.calendarTimeZone = calendarTimeZone
 
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -295,7 +297,7 @@ actor SanctuaryAPIClient {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.timeZone = calendarTimeZone()
         formatter.dateFormat = "yyyy-MM-dd"
         self.queryDateFormatter = formatter
     }
@@ -450,8 +452,8 @@ actor SanctuaryAPIClient {
     ) async throws -> [APIContentSaintRangeDateResponse] {
         let queryItems = [
             URLQueryItem(name: "lang", value: locale.rawValue),
-            URLQueryItem(name: "start", value: queryDateFormatter.string(from: startDate)),
-            URLQueryItem(name: "end", value: queryDateFormatter.string(from: endDate)),
+            URLQueryItem(name: "start", value: queryDate(startDate)),
+            URLQueryItem(name: "end", value: queryDate(endDate)),
         ]
 
         return try await performRequest(
@@ -546,8 +548,8 @@ actor SanctuaryAPIClient {
     ) async throws -> [APIContentNovenaCalendarDateResponse] {
         let queryItems = [
             URLQueryItem(name: "lang", value: locale.rawValue),
-            URLQueryItem(name: "start", value: queryDateFormatter.string(from: startDate)),
-            URLQueryItem(name: "end", value: queryDateFormatter.string(from: endDate))
+            URLQueryItem(name: "start", value: queryDate(startDate)),
+            URLQueryItem(name: "end", value: queryDate(endDate))
         ]
 
         return try await performRequest(
@@ -578,9 +580,16 @@ actor SanctuaryAPIClient {
         )
     }
 
+    private func queryDate(_ date: Date) -> String {
+        // These endpoints accept civil dates, not UTC instants. Refresh the zone
+        // for a long-lived client when the user travels or changes phone settings.
+        queryDateFormatter.timeZone = calendarTimeZone()
+        return queryDateFormatter.string(from: date)
+    }
+
     func fetchLiturgicalDay(date: Date) async throws -> APILiturgicalDayResponse {
         try await performRequest(
-            path: "/calendar/day/\(queryDateFormatter.string(from: date))",
+            path: "/calendar/day/\(queryDate(date))",
             method: "GET",
             body: Optional<String>.none,
             token: nil
@@ -592,8 +601,8 @@ actor SanctuaryAPIClient {
         endDate: Date
     ) async throws -> [APILiturgicalDayResponse] {
         let queryItems = [
-            URLQueryItem(name: "start", value: queryDateFormatter.string(from: startDate)),
-            URLQueryItem(name: "end", value: queryDateFormatter.string(from: endDate))
+            URLQueryItem(name: "start", value: queryDate(startDate)),
+            URLQueryItem(name: "end", value: queryDate(endDate))
         ]
 
         return try await performRequest(

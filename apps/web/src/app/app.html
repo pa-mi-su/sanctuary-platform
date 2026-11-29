@@ -328,41 +328,6 @@
           />
         }
 
-        @if (facade.currentTab() === 'liturgical') {
-          <app-liturgical-page
-            [currentLanguage]="facade.language()"
-            [selectedDate]="facade.selectedDate()"
-            [todayDate]="facade.todayDate()"
-            [selectedDateLabel]="facade.selectedDateLabel()"
-            [selectedDateSeasonLabel]="facade.selectedDateSeasonLabel()"
-            [liturgicalView]="facade.liturgicalView()"
-            [weekdayLabels]="facade.weekdayLabels"
-            [calendarDays]="
-              facade.calendarDaysWithLabels(
-                facade.liturgicalCalendarDays(),
-                facade.shortLiturgicalLabel.bind(facade)
-              )
-            "
-            [seasonLegend]="facade.seasonLegend()"
-            [liturgicalLoadFailed]="facade.liturgicalLoadFailed()"
-            [apiErrorCopy]="facade.localizedApiErrorCopy('liturgical')"
-            [todayLiturgical]="facade.previewLiturgical(facade.todayDate())"
-            [selectedLiturgical]="facade.previewLiturgical(facade.selectedDate())"
-            [todaySeasonKey]="facade.seasonKeyForDate(facade.todayDate())"
-            [selectedSeasonKey]="facade.seasonKeyForDate(facade.selectedDate())"
-            [todayPreviewLabel]="facade.previewDateLabel(facade.todayDate())"
-            [selectedPreviewLabel]="facade.previewDateLabel(facade.selectedDate())"
-            [previewTodayTitle]="facade.localizedPreviewTitle('today')"
-            [previewSelectedTitle]="facade.localizedPreviewTitle('selected')"
-            [noLiturgicalCopy]="facade.localizedNoLiturgicalCopy()"
-            [selectedSameAsTodayCopy]="facade.localizedSelectedSameAsTodayCopy()"
-            (shiftDate)="facade.shiftLiturgicalDate($event)"
-            (resetDate)="facade.resetSelectedDate()"
-            (changeView)="facade.setLiturgicalView($event)"
-            (pickDate)="facade.selectDateFromGrid($event)"
-          />
-        }
-
         @if (facade.currentTab() === 'saints') {
           <app-saints-page
             [isEnglish]="facade.isEnglish()"

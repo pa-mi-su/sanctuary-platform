@@ -127,6 +127,7 @@ export class AppShellFacade {
       toObservable(this.novenasView),
     ]).pipe(
       switchMap(([date, currentTab, liturgicalView, saintsView, novenasView]) => {
+        if (currentTab !== 'liturgical') return of<LiturgicalDayResponse[]>([]);
         const view =
           currentTab === 'liturgical'
             ? liturgicalView
@@ -610,9 +611,16 @@ export class AppShellFacade {
     { initialValue: [] },
   );
 
-  readonly weekdayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  get weekdayLabels(): string[] {
+    switch (this.language()) {
+      case 'es': return ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+      case 'pl': return ['Nd', 'Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb'];
+      default: return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    }
+  }
 
   setTab(tab: AppTab): void {
+    if (tab === 'liturgical') tab = 'home';
     if (tab !== this.currentTab() || tab === 'intentions' || tab === 'patronage') {
       this.clearSelectedTerm();
       this.termLoadFailed.set(false);
@@ -1183,8 +1191,10 @@ export class AppShellFacade {
       return;
     }
 
-    this.setTab('liturgical');
-    this.resetViewportToTop();
+    if (typeof window !== 'undefined') {
+      const [year, month, day] = this.todayDateValue.split('-');
+      window.open(`https://bible.usccb.org/bible/readings/${month}${day}${year.slice(-2)}.cfm`, '_blank', 'noopener,noreferrer');
+    }
   }
 
   openIntentions(): void {
@@ -1475,7 +1485,7 @@ export class AppShellFacade {
 
   shortSaintLabel(date: string): string {
     const saint = this.saintsByDate().get(date)?.saints[0];
-    return saint ? this.truncateLabel(saint.name, 16) : '—';
+    return saint ? saint.name : '—';
   }
 
   shortLiturgicalLabel(date: string): string {
@@ -1485,7 +1495,7 @@ export class AppShellFacade {
 
   shortNovenaLabel(date: string): string {
     const novena = this.novenasByDate().get(date)?.startingNovena ?? null;
-    return novena ? this.truncateLabel(novena.title, 16) : '—';
+    return novena ? novena.title : '—';
   }
 
   previewDateLabel(date: string): string {

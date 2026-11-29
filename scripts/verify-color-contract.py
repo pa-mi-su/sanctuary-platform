@@ -39,3 +39,14 @@ reader_b=(ROOT/'apps/android/app/src/main/assets/readings-theme.js').read_text()
 assert reader_a==reader_b,'iOS and Android reading themes differ'
 print(f'{len(paths)} web/admin stylesheets and {len(inline_paths)} inline style blocks use defined semantic colors.')
 print('SwiftUI, Compose, web/admin and Android XML adapters match all 27 contract colors.')
+
+# Inspect every native screen, not just the generated palette adapters. A new
+# screen is automatically covered; custom RGB/hex values belong in the contract.
+native_paths = [p for p in (ROOT/'apps/ios/Sanctuary').rglob('*.swift') if p.name != 'AppTheme.swift']
+native_paths += [p for p in (ROOT/'apps/android/app/src/main/java').rglob('*.kt')
+                 if '/ui/theme/' not in p.as_posix()]
+raw_color = re.compile(r'\b(?:Color|UIColor)\(\s*(?:0x|hex:|red:)|(?:parseColor|colorFromHex)\(\s*"#')
+for path in native_paths:
+    for line_number, line in enumerate(path.read_text().splitlines(), 1):
+        assert not raw_color.search(line), f'Native color outside contract: {path}:{line_number}'
+print(f'{len(native_paths)} native feature/data sources use shared roles for RGB/hex colors.')

@@ -55,3 +55,12 @@ for density, size in {'mdpi':48, 'hdpi':72, 'xhdpi':96, 'xxhdpi':144, 'xxxhdpi':
 for name in ['ic_launcher','ic_launcher_round']:
     assert 'ic_launcher_monochrome' in (res/f'mipmap-anydpi-v26/{name}.xml').read_text()
 print('Native icon dimensions, App Store opacity, and Android themed-icon references passed.')
+
+# Brand and Home art must not drift independently between native clients.
+assets = ROOT / 'apps/ios/Sanctuary/Assets.xcassets'
+for name, catalog in [('welcome', 'Welcome'), ('scripture', 'Scripture'), ('rosary', 'Rosary')]:
+    swift = assets / f'HomeEditorial{catalog}.imageset/{name}.png'
+    kotlin = ROOT / f'apps/android/app/src/main/assets/home_editorial/{name}.png'
+    assert swift.read_bytes() == kotlin.read_bytes(), f'Native Home artwork differs: {name}'
+assert (assets/'BrandLogo.imageset/brand-logo.png').read_bytes() == (res/'drawable/brand_logo.png').read_bytes(), 'Native brand artwork differs'
+print('iOS/Android brand and all Home editorial artwork match byte-for-byte.')

@@ -55,7 +55,6 @@ struct AboutView: View {
             }
 
             AboutCard(title: localization.t("about.whatsInApp")) {
-              Text(localization.t("about.item.liturgical"))
               Text(localization.t("about.item.saints"))
               Text(localization.t("about.item.novenas"))
             }
@@ -177,11 +176,8 @@ private struct AboutActionStyle: ButtonStyle {
       .background {
         if secondary { AppTheme.cardBackgroundSoft } else { AppTheme.primaryButtonGradient }
       }
-      .clipShape(RoundedRectangle(cornerRadius: 20))
-      .overlay(
-        RoundedRectangle(cornerRadius: 20).stroke(
-          secondary ? AppTheme.purpleOutline.opacity(0.6) : Color.white.opacity(0.16), lineWidth: 1)
-      )
+      .clipShape(Capsule())
+      .overlay(Capsule().strokeBorder(AppTheme.border, lineWidth: 1))
       .opacity(configuration.isPressed ? 0.82 : 1)
   }
 }
@@ -227,6 +223,7 @@ struct AboutDocumentView: View {
         .padding(.leading, 18).padding(.top, 12)
     }
     .toolbar(.hidden, for: .navigationBar)
+    .leftEdgeSwipeBack(dismiss.callAsFunction)
   }
 
   private var title: String {

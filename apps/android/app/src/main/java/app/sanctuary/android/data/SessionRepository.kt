@@ -157,6 +157,8 @@ class SessionRepository(
                     slug = it.slug,
                     name = it.name,
                     feastLabel = it.feastLabel,
+                    feastMonth = it.feastMonth,
+                    feastDay = it.feastDay,
                     summary = it.summary,
                     biography = it.biography,
                     imageUrl = it.imageUrl,

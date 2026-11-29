@@ -101,6 +101,111 @@ describe('App', () => {
     expect(facade.novenaSaveError()).toBe(true);
   });
 
+  it('does not reopen the retired liturgical calendar', () => {
+    const facade = TestBed.inject(AppShellFacade);
+    facade.setTab('liturgical');
+    expect(facade.currentTab()).toBe('home');
+    vi.spyOn(facade, 'todayLiturgicalDay').mockReturnValue(null);
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    facade.showDailyTab();
+    expect(open).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/bible\.usccb\.org\/bible\/readings\/\d{6}\.cfm$/), '_blank', 'noopener,noreferrer');
+    expect(facade.currentTab()).toBe('home');
+    open.mockRestore();
+  });
+
+  it('does not render seasonal legends in Saints or Novenas', async () => {
+    const fixture = TestBed.createComponent(App);
+    const facade = TestBed.inject(AppShellFacade);
+    for (const tab of ['saints', 'novenas'] as const) {
+      facade.setTab(tab);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.season-legend')).toBeNull();
+      expect(fixture.nativeElement.querySelector('app-liturgical-page')).toBeNull();
+    }
+  });
+
+  it('shows prayer search but keeps the Rosary catalog free of an unnecessary search field', async () => {
+    const fixture = TestBed.createComponent(App);
+    const facade = TestBed.inject(AppShellFacade);
+    facade.openPrayersList();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-prayers-page input')).not.toBeNull();
+    facade.openRosariesList();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-prayers-page')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-prayers-page input')).toBeNull();
+  });
+
+  it('uses the same localized seven weekday labels as the native calendars', () => {
+    const facade = TestBed.inject(AppShellFacade);
+    for (const [language, expected] of [
+      ['en', ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']],
+      ['es', ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']],
+      ['pl', ['Nd', 'Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb']],
+    ] as const) {
+      facade.setLanguage(language);
+      expect(facade.weekdayLabels).toEqual(expected);
+    }
+  });
+
+  it('renders every public screen family in every supported language', async () => {
+    const fixture = TestBed.createComponent(App);
+    const facade = TestBed.inject(AppShellFacade);
+    const routes = [
+      ['home', 'app-home-page'], ['saints', 'app-saints-page'],
+      ['novenas', 'app-novenas-page'], ['prayers', 'app-prayers-page'],
+      ['rosaries', 'app-prayers-page'], ['intentions', 'app-term-search-page'],
+      ['patronage', 'app-term-search-page'], ['auth', 'app-auth-page'],
+      ['about', 'app-about-page'], ['me', 'app-me-page'],
+    ] as const;
+    for (const language of ['en', 'es', 'pl'] as const) {
+      facade.setLanguage(language);
+      for (const [tab, selector] of routes) {
+        facade.setTab(tab);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector(selector), `${language}/${tab}`).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('app-liturgical-page')).toBeNull();
+      }
+      for (const document of ['support', 'privacy'] as const) {
+        facade.openLegalDocument(document);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('app-legal-document-page')).not.toBeNull();
+        facade.closeLegalDocument();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('app-about-page')).not.toBeNull();
+      }
+    }
+  });
+
+  it('keeps calendar view changes, search, and return navigation wired through rendered screens', async () => {
+    const fixture = TestBed.createComponent(App);
+    const facade = TestBed.inject(AppShellFacade);
+    for (const tab of ['saints', 'novenas'] as const) {
+      facade.setTab(tab);
+      for (const view of ['day', 'week', 'month'] as const) {
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const page = fixture.debugElement.query(By.css(`app-${tab}-page`));
+        page.triggerEventHandler('changeView', view);
+        fixture.detectChanges();
+        expect(tab === 'saints' ? facade.saintsView() : facade.novenasView()).toBe(view);
+        expect(fixture.nativeElement.querySelector('.season-legend')).toBeNull();
+      }
+      const page = fixture.debugElement.query(By.css(`app-${tab}-page`));
+      page.triggerEventHandler('openSearch');
+      fixture.detectChanges();
+      expect(tab === 'saints' ? facade.saintsMode() : facade.novenasMode()).toBe('list');
+      page.triggerEventHandler('goHome');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-home-page')).not.toBeNull();
+    }
+  });
+
   it('should create the app', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;

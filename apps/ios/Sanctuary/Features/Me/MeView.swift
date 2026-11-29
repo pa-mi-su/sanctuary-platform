@@ -160,6 +160,9 @@ struct MeView: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
+        .leftEdgeSwipeBack(enabled: settingsMode) {
+            if settingsSection != nil { settingsSection = nil } else { dismiss() }
+        }
         .sheet(isPresented: $showLanguagePicker) {
             LanguagePickerSheet()
                 .presentationDetents([.height(370), .large])
@@ -302,7 +305,7 @@ struct MeView: View {
                         RoundedRectangle(cornerRadius: 22, style: .continuous)
                             .fill(
                                 LinearGradient(
-                                    colors: [Color.white.opacity(0.12), Color.white.opacity(0.02)],
+                                    colors: [AppTheme.cardBackgroundSoft, AppTheme.cardBackground],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
@@ -506,7 +509,7 @@ struct MeView: View {
                 .labelsHidden()
                 .toggleStyle(NotificationSwitchStyle())
                 .accessibilityLabel(title)
-                .tint(Color(red: 0.16, green: 0.65, blue: 0.56))
+                .tint(AppTheme.tabActive)
 
         }
         .padding(.vertical, 12)
@@ -518,7 +521,7 @@ struct MeView: View {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .fill(
                             LinearGradient(
-                                colors: active ? [Color.white.opacity(0.08), AppTheme.tabActive.opacity(0.02)] : [Color.clear, Color.clear],
+                                colors: active ? [AppTheme.cardBackground.opacity(0.08), AppTheme.tabActive.opacity(0.02)] : [Color.clear, Color.clear],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
@@ -527,7 +530,7 @@ struct MeView: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(active ? Color.white.opacity(0.4) : Color.white.opacity(0.24), lineWidth: 1)
+                .stroke(active ? AppTheme.tabActive : AppTheme.border, lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .animation(.spring(response: 0.24, dampingFraction: 0.82), value: active)
@@ -835,7 +838,7 @@ private struct DestructivePillButtonStyle: ButtonStyle {
             .padding(.horizontal, 16)
             .background(
                 Capsule()
-                    .fill(Color(red: 0.62, green: 0.14, blue: 0.18).opacity(configuration.isPressed ? 0.78 : 0.92))
+                    .fill(AppTheme.errorText.opacity(configuration.isPressed ? 0.78 : 0.92))
             )
             .overlay(
                 Capsule()
@@ -884,9 +887,9 @@ private struct NotificationSwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
             ZStack(alignment: configuration.isOn ? .trailing : .leading) {
-                Capsule().fill(configuration.isOn ? Color(red: 0.16, green: 0.65, blue: 0.56) : Color(red: 0.31, green: 0.40, blue: 0.46))
+                Capsule().fill(configuration.isOn ? AppTheme.tabActive : AppTheme.cardBackgroundSoft)
                 Capsule().stroke(AppTheme.cardText.opacity(0.5), lineWidth: 1)
-                Circle().fill(.white).padding(4).shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+                Circle().fill(AppTheme.onAccent).padding(4).shadow(color: AppTheme.cardText.opacity(0.25), radius: 2, y: 1)
                     .frame(width: 32, height: 32)
             }
             .frame(width: 54, height: 32)

@@ -53,12 +53,6 @@ struct SaintDetailView: View {
         currentSaint.prayersByLocale[locale] ?? currentSaint.prayersByLocale[.en] ?? []
     }
 
-    private var feastLabel: String {
-        currentSaint.feastLabelByLocale[locale]
-            ?? currentSaint.feastLabelByLocale[.en]
-            ?? ""
-    }
-
     private var feastDateString: String {
         let year = displayYear ?? Calendar.current.component(.year, from: Date())
         let month = currentSaint.feastMonth
@@ -67,8 +61,7 @@ struct SaintDetailView: View {
     }
 
     private func handleBack() {
-        dismiss()
-        onClose?()
+        if let onClose { onClose() } else { dismiss() }
     }
 
     var body: some View {
@@ -140,9 +133,6 @@ struct SaintDetailView: View {
 
                         VStack(alignment: .leading, spacing: 10) {
                             detailMetaChip(icon: "calendar", text: "\(localization.t("detail.feastDate")): \(feastDateString)")
-                            if !feastLabel.isEmpty {
-                                detailMetaChip(icon: "sparkles", text: feastLabel)
-                            }
                         }
                     }
                     .padding(20)

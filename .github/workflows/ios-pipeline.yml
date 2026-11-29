@@ -165,6 +165,12 @@ jobs:
           "${RUNNER_TEMP}/verify-reminder-clock"
           xcrun swiftc apps/ios/Sanctuary/Core/Domain/Entities.swift apps/ios/Sanctuary/Core/Domain/RepositoryProtocols.swift apps/ios/Sanctuary/Core/Application/UserProgressStore.swift apps/ios/Scripts/verify-progress-feedback.swift -o "${RUNNER_TEMP}/verify-progress-feedback"
           "${RUNNER_TEMP}/verify-progress-feedback"
+          xcrun swiftc apps/ios/Sanctuary/UI/KeyboardNavigationPolicy.swift apps/ios/Scripts/verify-keyboard-navigation.swift -o "${RUNNER_TEMP}/verify-keyboard-navigation"
+          "${RUNNER_TEMP}/verify-keyboard-navigation"
+          xcrun swiftc apps/ios/Sanctuary/UI/CalendarSwipePolicy.swift apps/ios/Scripts/verify-calendar-swipe.swift -o "${RUNNER_TEMP}/verify-calendar-swipe"
+          "${RUNNER_TEMP}/verify-calendar-swipe"
+          xcrun swiftc apps/ios/Sanctuary/UI/EdgeBackPolicy.swift apps/ios/Scripts/verify-edge-back.swift -o "${RUNNER_TEMP}/verify-edge-back"
+          "${RUNNER_TEMP}/verify-edge-back"
 
       - name: Verify iOS platform configuration
         run: |
@@ -205,6 +211,29 @@ jobs:
             echo "iOS simulator build failed, retrying after package download backoff..."
             sleep 20
           done
+
+
+      - name: Verify native swipe and Back behavior
+        if: steps.changes.outputs.has_ios_app_changes == 'true'
+        run: |
+          python3 apps/ios/Scripts/prepare-gesture-ui-tests.py "${RUNNER_TEMP}/SanctuaryGestureQA"
+          xcrun simctl list devices available --json > "${RUNNER_TEMP}/gesture-devices.json"
+          device_id=$(python3 - "${RUNNER_TEMP}/gesture-devices.json" <<'PYTHON'
+          import json, sys
+          devices = [d for group in json.load(open(sys.argv[1]))['devices'].values()
+                     for d in group if 'iPhone' in d['name']]
+          assert devices, 'An available iPhone simulator is required for gesture validation.'
+          devices.sort(key=lambda d: ('Pro Max' not in d['name'], d['name']))
+          print(devices[0]['udid'])
+          PYTHON
+          )
+          xcodebuild \
+            -project "${RUNNER_TEMP}/SanctuaryGestureQA/Sanctuary.xcodeproj" \
+            -scheme EdgeBackQA -configuration Debug-Dev \
+            -destination "platform=iOS Simulator,id=${device_id}" \
+            -derivedDataPath "${RUNNER_TEMP}/SanctuaryGestureDerivedData" \
+            -clonedSourcePackagesDirPath "${RUNNER_TEMP}/SanctuarySourcePackages" \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
 
   upload-dev:
     name: Upload Dev TestFlight Build

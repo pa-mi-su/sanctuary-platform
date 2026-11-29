@@ -1,5 +1,7 @@
 # Native calendar regression audit — November 27, 2026
 
+Superseded for season indicators and legends by [the November 28 retirement and layout report](../qa/liturgical-and-layout-report-2026-11-28.md). Calendar date views, search, and navigation remain.
+
 Compared `origin/main`, `origin/dev`, and `codex/home-feature-carousel`. This follows the web-only correction and specifically restores native calendar regressions now reported on Android and iOS.
 
 ## Confirmed regressions and fixes

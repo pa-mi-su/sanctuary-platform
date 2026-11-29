@@ -232,7 +232,7 @@ struct AnnouncementInboxView: View {
           .background(AppTheme.cardBackground).clipShape(Circle())
           .overlay(Circle().stroke(AppTheme.tabBorder, lineWidth: 1))
       }.accessibilityLabel(localization.t("common.close")).padding(.leading, 18).padding(.top, 12)
-    }.task {
+    }.leftEdgeSwipeBack(dismiss.callAsFunction).task {
       await store.load(api: environment.apiClient, token: await account.authorizationToken())
       if let id = initialID, UUID(uuidString: id) != nil {
         do {

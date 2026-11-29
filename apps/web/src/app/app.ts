@@ -6,7 +6,6 @@ import { HomePageComponent } from './pages/home-page.component';
 import { AppHeaderComponent } from './pages/app-header.component';
 import { AppFooterComponent } from './pages/app-footer.component';
 import { SaintsPageComponent } from './pages/saints-page.component';
-import { LiturgicalPageComponent } from './pages/liturgical-page.component';
 import { NovenasPageComponent } from './pages/novenas-page.component';
 import { PrayersPageComponent } from './pages/prayers-page.component';
 import { MePageComponent } from './pages/me-page.component';
@@ -27,7 +26,6 @@ import { AppShellFacade } from './core/state/app-shell.facade';
     AppFooterComponent,
     AnnouncementsPageComponent,
     SaintsPageComponent,
-    LiturgicalPageComponent,
     NovenasPageComponent,
     PrayersPageComponent,
     AuthPageComponent,

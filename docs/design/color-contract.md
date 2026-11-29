@@ -1,6 +1,6 @@
 # Sanctuary color contract
 
-Version 1 · Light appearance · 24 November 2026
+Version 2 · Light appearance · 28 November 2026
 
 This contract applies to the public web app, admin panel, iOS and Android. The machine-readable authority is [`design/tokens/colors.json`](../../design/tokens/colors.json). Colors have semantic roles; do not select a shade separately for each screen.
 
@@ -31,19 +31,11 @@ This contract applies to the public web app, admin panel, iOS and Android. The m
 
 Warning and gold were darkened slightly during the cross-platform audit to meet normal-text contrast on raised sage.
 
-## Season and functional colors
+## Retired seasonal UI and functional colors
 
-| Role | Hex | Use |
-| --- | --- | --- |
-| `advent` | `#7858B9` | Advent calendar marker and matching legend dot |
-| `christmas` | `#DCB969` | Christmas marker; decorative bright gold on dark artwork |
-| `lent` | `#9B5087` | Lent marker |
-| `easter` | `#F5F5FA` | Easter marker, with a subtle outline where needed |
-| `ordinary` | `#3C9B5F` | Ordinary Time marker |
-| `today` | `#F2CF63` | Optional decorative today indicator; never the only selected-state cue |
-| `qr-canvas` | `#FFFFFF` | QR-code canvas only |
+The liturgical calendar, seasonal borders/dots, and season legend are retired on iOS, Android, and web. Retained season tokens are compatibility/content values, not permission to restore calendar indicators. Date cards use `border`; selected dates use `primary` with `on-accent`; today uses a teal outline. Do not use Christmas gold for today.
 
-Markers and legends must use the same season mapping. Season hues are informational markers, not replacements for accessible body-text roles. Selected dates use filled `primary` with `on-accent`; an outline can mark today when it is not selected.
+`qr-canvas` (`#FFFFFF`) is reserved for QR readability. Editorial artwork retains its original color, and `christmas` may provide decorative gold around the brand artwork. These exceptions do not apply to ordinary cards or controls.
 
 ## Component and state rules
 
