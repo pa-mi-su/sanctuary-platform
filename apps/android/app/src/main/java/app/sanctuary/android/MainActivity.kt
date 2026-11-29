@@ -84,6 +84,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsNone
@@ -386,6 +387,7 @@ private enum class AboutDocument {
 }
 
 private enum class HomeAction(val titleKey: String, val subtitleKey: String, val icon: ImageVector) {
+    Learn("home.learn", "home.learnSubtitle", Icons.Filled.School),
     Daily("home.daily", "home.dailySubtitle", Icons.Filled.WbSunny),
     Prayers("home.prayers", "home.prayersSubtitle", Icons.Filled.SelfImprovement),
     Patronage("home.patronage", "home.patronageSubtitle", Icons.Filled.People),
@@ -947,6 +949,7 @@ private fun AuthenticatedShell(
     val l10n = sanctuaryStrings()
     val context = LocalContext.current
     var showLearning by rememberSaveable { mutableStateOf(false) }
+    var resumeLearningAfterAuth by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var settingsSection by rememberSaveable { mutableStateOf<String?>(null) }
     var showInbox by rememberSaveable { mutableStateOf(false) }
@@ -1052,6 +1055,14 @@ private fun AuthenticatedShell(
         onTabSelected(AppTab.Me)
     }
 
+    LaunchedEffect(session.profile?.userId) {
+        if(session.profile?.userId != null && resumeLearningAfterAuth) {
+            resumeLearningAfterAuth=false
+            requestedAuthStep=null
+            onTabSelected(AppTab.Home)
+            showLearning=true
+        }
+    }
     LaunchedEffect(selectedTab) {
         if (selectedTab == AppTab.Liturgical) onTabSelected(AppTab.Home)
     }
@@ -1076,7 +1087,7 @@ private fun AuthenticatedShell(
                             NavigationBarItem(
                                 modifier = Modifier.weight(1f),
                                 selected = selectedTab == tab,
-                                onClick = { onTabSelected(tab) },
+                                onClick = { resumeLearningAfterAuth = false; onTabSelected(tab) },
                                 label = {
                                     Text(
                                         tab.label(l10n),
@@ -1125,6 +1136,7 @@ private fun AuthenticatedShell(
                             || showPatronageSearch || dailyReadingsUrl != null || isLoadingDailyReadings
                             || showSettings || showInbox) { action ->
                             when (action) {
+                                HomeAction.Learn -> { showLearning = true }
                                 HomeAction.Daily -> {
                                     isLoadingDailyReadings = true
                                     scope.launch {
@@ -1572,7 +1584,7 @@ private fun AuthenticatedShell(
             }}
             val learning:LearningViewModel=androidx.lifecycle.viewmodel.compose.viewModel(key="learning",factory=learningFactory)
             SanctuaryModalSheet(onDismissRequest={showLearning=false},scrollContent=false) {
-                LearningScreen(learning,session.profile?.userId,onBack={showLearning=false},onSignIn={showLearning=false;openAccountAccess(AuthStep.Login)})
+                LearningScreen(learning,session.profile?.userId,onBack={showLearning=false},onSignIn={resumeLearningAfterAuth=true;showLearning=false;openAccountAccess(AuthStep.Login)})
             }
         }
 
@@ -2312,7 +2324,7 @@ private fun initialsFor(name: String): String {
 }
 
 private val homeFeaturedActions = listOf(
-    HomeAction.Daily, HomeAction.Prayers, HomeAction.Patronage,
+    HomeAction.Learn, HomeAction.Daily, HomeAction.Prayers, HomeAction.Patronage,
     HomeAction.Intentions, HomeAction.Rosary
 )
 
@@ -2392,7 +2404,7 @@ private fun HomeLanding(onLearn: () -> Unit, isObscured: Boolean, onOpen: (HomeA
                             Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)))
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.Center,
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically) {
                     repeat(pageCount) { index ->
                         val isSelected = selectedPage == index
@@ -2424,7 +2436,7 @@ private fun HomeLanding(onLearn: () -> Unit, isObscured: Boolean, onOpen: (HomeA
                 listOf(SanctuaryHeroBase, SanctuaryHomeSurface))))
             Column(Modifier.background(SanctuaryHomeSurface).padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    homeFeaturedActions.filter { it != HomeAction.Rosary }.forEach { action ->
+                    homeFeaturedActions.filter { it != HomeAction.Rosary && it != HomeAction.Learn }.forEach { action ->
                         Column(Modifier.weight(1f).clickable(role = Role.Button) { onOpen(action) },
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             Box(Modifier.fillMaxWidth().height(62.dp).background(SanctuaryHomeSurfaceRaised, RoundedCornerShape(16.dp)),
@@ -2442,17 +2454,26 @@ private fun HomeLanding(onLearn: () -> Unit, isObscured: Boolean, onOpen: (HomeA
                     Text(l10n.t("home.verse"), color = SanctuaryHomeInk, fontSize = 24.sp, lineHeight = 32.sp,
                         fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, textAlign = TextAlign.Center)
                 }
-                OutlinedButton(onClick=onLearn,modifier=Modifier.fillMaxWidth().padding(horizontal=24.dp).heightIn(min=80.dp),shape=RoundedCornerShape(20.dp)) {
-                    Column {Text("Learn Your Faith",fontSize=22.sp,fontWeight=FontWeight.Bold,color=SanctuaryHomeInk);Text("Lessons, flashcards & daily challenges · English",color=SanctuaryHomeMuted)}
-                }
                 HomeDailyPrayerList(l10n.t("home.explore"), listOf(HomeAction.Daily, HomeAction.Prayers, HomeAction.Rosary), onOpen)
                 HomeFeatureShelf(l10n.t("home.guidance"), listOf(HomeAction.Patronage, HomeAction.Intentions), onOpen)
+                Column(Modifier.fillMaxWidth().padding(horizontal=24.dp).clickable(role=Role.Button,onClick=onLearn).semantics { contentDescription="Learn Your Faith. Discover, play, and grow in faith." },verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    LearningArtwork("hero",Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(16.dp)))
+                    Row(verticalAlignment=Alignment.Top) {
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                            Text("Learn Your Faith",color=SanctuaryHomeInk,fontSize=24.sp,fontWeight=FontWeight.Bold)
+                            Text("Discover, play, and grow in faith.",color=SanctuaryHomeMuted)
+                            Text("For Sanctuary members · English",color=SanctuaryHomeMuted,fontSize=12.sp)
+                        }
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward,null,tint=SanctuaryHomeInk,modifier=Modifier.size(44.dp).background(SanctuaryHomeSurfaceRaised,CircleShape).padding(12.dp))
+                    }
+                }
             }
         }
     }
 }
 
 private fun HomeAction.editorialAsset(): String = when (this) {
+    HomeAction.Learn -> "learning"
     HomeAction.Rosary -> "rosary"
     HomeAction.Patronage -> "welcome"
     else -> "scripture"
@@ -2460,7 +2481,7 @@ private fun HomeAction.editorialAsset(): String = when (this) {
 
 @Composable
 private fun HomeEditorialArtwork(asset: String, modifier: Modifier = Modifier) {
-    AsyncImage(model = "file:///android_asset/home_editorial/$asset.png", contentDescription = null,
+    AsyncImage(model = if(asset=="learning") "file:///android_asset/learning/hero.jpg" else "file:///android_asset/home_editorial/$asset.png", contentDescription = null,
         contentScale = ContentScale.Crop, modifier = modifier)
 }
 

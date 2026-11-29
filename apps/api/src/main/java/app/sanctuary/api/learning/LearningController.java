@@ -23,33 +23,38 @@ public class LearningController {
     if (authentication == null
         || !(authentication.getPrincipal() instanceof org.springframework.security.oauth2.jwt.Jwt))
       throw new org.springframework.web.server.ResponseStatusException(
-          org.springframework.http.HttpStatus.UNAUTHORIZED, "Sign in to save learning progress.");
+          org.springframework.http.HttpStatus.UNAUTHORIZED, "Sign in to Learn Your Faith.");
     return accounts.ensureAccount(CurrentUser.from(authentication)).id();
   }
 
   @GetMapping("/content/learn/library")
   public Page<Summary> library(
+      Authentication auth,
       @RequestParam String audience,
       @RequestParam(required = false) UUID after,
       @RequestParam(defaultValue = "20") int limit) {
-    return service.library(audience, after, limit, null);
+    return service.library(audience, after, limit, user(auth));
   }
 
   @GetMapping("/content/learn/lessons/{id}")
-  public Lesson lesson(@PathVariable UUID id) {
+  public Lesson lesson(Authentication auth, @PathVariable UUID id) {
+    user(auth);
     return service.read(id);
   }
 
   @GetMapping("/content/learn/daily")
-  public Daily daily(@RequestParam String audience) {
+  public Daily daily(Authentication auth, @RequestParam String audience) {
+    user(auth);
     return service.daily(audience);
   }
 
   @GetMapping("/content/learn/cards")
   public Page<Card> cards(
+      Authentication auth,
       @RequestParam String audience,
       @RequestParam(required = false) UUID after,
       @RequestParam(defaultValue = "20") int limit) {
+    user(auth);
     return service.cards(audience, after, limit);
   }
 
@@ -60,6 +65,11 @@ public class LearningController {
       @RequestParam(required = false) UUID after,
       @RequestParam(defaultValue = "20") int limit) {
     return service.library(audience, after, limit, user(auth));
+  }
+
+  @PostMapping("/me/learn/reading")
+  public ReadingProgress reading(Authentication auth, @Valid @RequestBody ReadingUpdate body) {
+    return service.recordReading(user(auth), body);
   }
 
   @GetMapping("/me/learn/profile")

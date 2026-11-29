@@ -1,0 +1,46 @@
+{
+  "generation": "Built-in imagegen tool; original artwork generated November 29, 2026",
+  "packaging": "sips JPEG quality 86; original composition preserved; native/web crop at render time",
+  "assets": [
+    {
+      "key": "hero",
+      "prompt": "Use case: illustration-story. Create an ORIGINAL premium editorial illustration for Sanctuary's Catholic learning feature, matching a warm hand-painted storybook fresco aesthetic: textured brushwork, luminous amber and muted gold, deep forest teal, olive and soft sage, cream highlights. Portrait 2:3 composition that also crops beautifully to a landscape card. Scene: a welcoming cloister library opening onto a sunlit garden. An open illustrated learning book rests on a low carved stone reading desk in the middle, its pages lifting gently like wings; a winding trail of golden light leads from the book through a Gothic arch into the garden toward a small distant chapel cross. Olive branches frame the upper corners, a small lantern glows beside the desk, tiny floating golden dust motes suggest discovery and joy. Professionally composed, richly detailed but clear at thumbnail size, beautiful light and inviting sense of curiosity for children and adults. Dominant subject centered in middle 65%, generous deep teal shadow at bottom for interface text. NOT a mockup, no UI, no lettering, no words, no logos, no watermark. Avoid photorealism, flat vector art, cartoon faces, clutter, graduation caps, neon colors. This is a new illustration, do not reproduce any existing image.",
+      "paths": [
+        "apps/web/public/learning/hero.jpg",
+        "apps/android/app/src/main/assets/learning/hero.jpg",
+        "apps/ios/Sanctuary/Assets.xcassets/LearningHero.imageset/hero.jpg"
+      ],
+      "sha256": "88e4b4b44ad278814bf39baccf355193c83513728e6f50c41580bbb4ae0d6d8b"
+    },
+    {
+      "key": "family",
+      "prompt": "Use case: illustration-story. ORIGINAL premium hand-painted editorial art for Sanctuary Catholic learning. Warm textured brushwork, luminous muted gold and amber, deep forest teal, olive and soft sage, creamy sunlight, storybook fresco realism, professional and inviting to all ages. Landscape 3:2 composition, clear centered subject and generous breathing room, crops safely into a wide card. No lettering, no text, no UI, no logos, no watermark. Avoid flat vector art, cartoon faces, neon, clutter. A parent and child seen gently from behind, seated side by side at a sunlit wooden table in a cozy garden courtyard, discovering an open illustrated book together. Modest timeless clothing, no identifiable faces. A small wooden cross and olive leaves by a stone wall, golden afternoon light. Emphasize shared curiosity, warmth, and learning together.",
+      "paths": [
+        "apps/web/public/learning/family.jpg",
+        "apps/android/app/src/main/assets/learning/family.jpg",
+        "apps/ios/Sanctuary/Assets.xcassets/LearningFamily.imageset/family.jpg"
+      ],
+      "sha256": "946585eaa0f3af905c719c04992664cdf8d4178cfec20f675d30d04fcb73a598"
+    },
+    {
+      "key": "explore",
+      "prompt": "Use case: illustration-story. ORIGINAL premium hand-painted editorial art for Sanctuary Catholic learning. Warm textured brushwork, luminous muted gold and amber, deep forest teal, olive and soft sage, creamy sunlight, storybook fresco realism, professional and inviting to all ages. Landscape 3:2 composition, clear centered subject and generous breathing room, crops safely into a wide card. No lettering, no text, no UI, no logos, no watermark. Avoid flat vector art, cartoon faces, neon, clutter. A beautiful winding stone path through a lush olive garden toward an open Gothic chapel doorway filled with warm light. A small closed book rests on a low stone wall in foreground, wildflowers and cypress, dawn blue-green shadows, an inviting sense of beginning a journey. No people.",
+      "paths": [
+        "apps/web/public/learning/explore.jpg",
+        "apps/android/app/src/main/assets/learning/explore.jpg",
+        "apps/ios/Sanctuary/Assets.xcassets/LearningExplore.imageset/explore.jpg"
+      ],
+      "sha256": "4667c0f1d5d780d526e13333f7ab85eda66db31c5be436d28e074886416a5d76"
+    },
+    {
+      "key": "deepen",
+      "prompt": "Use case: illustration-story. ORIGINAL premium hand-painted editorial art for Sanctuary Catholic learning. Warm textured brushwork, luminous muted gold and amber, deep forest teal, olive and soft sage, creamy sunlight, storybook fresco realism, professional and inviting to all ages. Landscape 3:2 composition, clear centered subject and generous breathing room, crops safely into a wide card. No lettering, no text, no UI, no logos, no watermark. Avoid flat vector art, cartoon faces, neon, clutter. An intimate candlelit study in a historic cloister: an open illuminated book, writing quill and small brass lantern on a wooden desk, an arched stained-glass window showing a tranquil evening garden. Rich forest-green shadows and amber light, contemplative discovery, sophisticated and calm. No people.",
+      "paths": [
+        "apps/web/public/learning/deepen.jpg",
+        "apps/android/app/src/main/assets/learning/deepen.jpg",
+        "apps/ios/Sanctuary/Assets.xcassets/LearningDeepen.imageset/deepen.jpg"
+      ],
+      "sha256": "c538b0a906bb1882f86b73735761eefb56e0a16678b008c287a3647a9c62f2b7"
+    }
+  ]
+}

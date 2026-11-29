@@ -74,6 +74,9 @@ class LearningScreenTest {
                 listOf(prompt),
             )
 
+        override suspend fun reading(body: LearningReadingUpdate) =
+            LearningReadingProgress(body.lessonId, body.step, 1, "2026-11-29T12:00:00Z")
+
         override suspend fun daily(audience: String) =
             LearningDaily("2026-11-29", "2026-11-30T00:00:00Z", emptyList())
 
@@ -118,21 +121,14 @@ class LearningScreenTest {
     }
 
     @Test
-    fun familyOnboardingAndGuestCardsDoNotRequireChildIdentity() {
-        val fixture = Fixture()
-        val vm = LearningViewModel(fixture)
-        compose.setContent { SanctuaryTheme { LearningScreen(vm, null, {}, {}) } }
-        compose.onNodeWithText("Children & family").performScrollTo().performClick()
-        compose.onNodeWithText("Start with the basics").performScrollTo().performClick()
-        compose.waitUntil(5000) { vm.profile.audience == "family" && !vm.busy }
-        compose.onNodeWithText("Flashcards — explore and remember").performScrollTo().performClick()
-        compose.waitUntil(5000) { vm.cards != null && !vm.busy }
-        compose.onNodeWithText(fixture.card.explanation).assertDoesNotExist()
-        compose.onNodeWithText("Reveal answer").performScrollTo().performClick()
-        compose.onNodeWithText(fixture.card.explanation).assertExists()
-        compose.onNodeWithText("Got it").performScrollTo().performClick()
-        compose.waitUntil(5000) { vm.cards?.isEmpty() == true }
-        assertTrue(fixture.reviewEvents.isEmpty())
+    fun guestsSeeAccountGateWithoutLearningContent() {
+        val vm = LearningViewModel(Fixture())
+        var signIns = 0
+        compose.setContent { SanctuaryTheme { LearningScreen(vm, null, {}, { signIns++ }) } }
+        compose.onNodeWithText("Sign in or create an account").performScrollTo().performClick()
+        assertEquals(1, signIns)
+        assertTrue(vm.library.isEmpty())
+        compose.onNodeWithText("Children & family").assertDoesNotExist()
     }
 
     @Test
@@ -148,7 +144,7 @@ class LearningScreenTest {
         compose.waitUntil(5000) { vm.current != null && !vm.busy }
         compose.onNodeWithText("Moses").performScrollTo().performClick()
         compose.waitUntil(5000) { vm.feedback != null && !vm.busy }
-        compose.onNodeWithText("Let’s learn this together").assertExists()
+        compose.onNodeWithText("Here’s something to take with you").assertExists()
         compose.onNodeWithText(fixture.card.explanation).assertExists()
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitUntil(5000) { !vm.active && !vm.busy }

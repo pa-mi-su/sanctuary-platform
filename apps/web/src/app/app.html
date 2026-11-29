@@ -124,7 +124,7 @@
         [isEnglish]="facade.isEnglish()"
         [currentLanguage]="facade.language()"
         [isAuthenticated]="facade.isAuthenticated()"
-        (navigate)="overlay.set(null); facade.handlePrimaryNavigate($event)"
+        (navigate)="clearPendingLearning(); overlay.set(null); facade.handlePrimaryNavigate($event)"
         (openSettings)="settingsSection.set(null); overlay.set('settings')"
         (openInbox)="requestedAnnouncement = ''; overlay.set('announcements')"
         [unread]="inbox.unread()"
@@ -134,8 +134,14 @@
 
       @if (overlay() === 'learn') {
         @defer (on immediate) {
-          <app-learning-page [accountKey]="facade.userProfile()?.userId || ''" (close)="overlay.set(null)" (signIn)="overlay.set(null); facade.openAuth()" />
-        } @placeholder { <p role="status">Opening Learn Your Faith…</p> }
+          <app-learning-page
+            [accountKey]="facade.userProfile()?.userId || ''"
+            (close)="overlay.set(null)"
+            (signIn)="signInForLearning()"
+          />
+        } @placeholder {
+          <p role="status">Opening Learn Your Faith…</p>
+        }
       } @else if (overlay() === 'announcements') {
         <app-announcements-page
           [requestedId]="requestedAnnouncement"
@@ -144,34 +150,80 @@
       } @else if (overlay() === 'settings') {
         <section class="screen-card glass-card">
           <h2>{{ settingsLabel(settingsSection() || 'Settings') }}</h2>
-          @if (settingsSection()) { <button type="button" (click)="settingsSection.set(null)">← {{ settingsLabel('Settings') }}</button> }
-          @else {
-            @for (section of ['Account', 'General', 'Notifications', 'Contact & Support', 'Legal']; track section) {
-              <button class="settings-nav" type="button" (click)="settingsSection.set(section)">{{ settingsLabel(section) }} →</button>
+          @if (settingsSection()) {
+            <button type="button" (click)="settingsSection.set(null)">
+              ← {{ settingsLabel('Settings') }}
+            </button>
+          } @else {
+            @for (
+              section of ['Account', 'General', 'Notifications', 'Contact & Support', 'Legal'];
+              track section
+            ) {
+              <button class="settings-nav" type="button" (click)="settingsSection.set(section)">
+                {{ settingsLabel(section) }} →
+              </button>
             }
           }
           @if (settingsSection() === 'General') {
-            <label>Language / Idioma / Język <select [value]="facade.language()" (change)="facade.setLanguage($any($event.target).value)"><option value="en">English</option><option value="es">Español</option><option value="pl">Polski</option></select></label>
+            <label
+              >Language / Idioma / Język
+              <select
+                [value]="facade.language()"
+                (change)="facade.setLanguage($any($event.target).value)"
+              >
+                <option value="en">English</option>
+                <option value="es">Español</option>
+                <option value="pl">Polski</option>
+              </select></label
+            >
           }
-          @if (settingsSection() === 'Notifications') { <p>{{ settingsText('Phone notification permissions and announcement preferences are available in the mobile app’s Settings.', 'Los permisos y las preferencias de notificaciones están en los ajustes de la app móvil.', 'Uprawnienia i preferencje powiadomień znajdziesz w ustawieniach aplikacji mobilnej.') }}</p> }
-          @if (settingsSection() === 'Contact & Support') { <a href="mailto:info@mydailysanctuary.com">{{ settingsText('Contact Sanctuary', 'Contactar con Sanctuary', 'Kontakt z Sanctuary') }}</a> }
-          @if (settingsSection() === 'Legal') { <a href="/privacy">{{ settingsText('Privacy policy', 'Política de privacidad', 'Polityka prywatności') }}</a> }
+          @if (settingsSection() === 'Notifications') {
+            <p>
+              {{
+                settingsText(
+                  'Phone notification permissions and announcement preferences are available in the mobile app’s Settings.',
+                  'Los permisos y las preferencias de notificaciones están en los ajustes de la app móvil.',
+                  'Uprawnienia i preferencje powiadomień znajdziesz w ustawieniach aplikacji mobilnej.'
+                )
+              }}
+            </p>
+          }
+          @if (settingsSection() === 'Contact & Support') {
+            <a href="mailto:info@mydailysanctuary.com">{{
+              settingsText('Contact Sanctuary', 'Contactar con Sanctuary', 'Kontakt z Sanctuary')
+            }}</a>
+          }
+          @if (settingsSection() === 'Legal') {
+            <a href="/privacy">{{
+              settingsText('Privacy policy', 'Política de privacidad', 'Polityka prywatności')
+            }}</a>
+          }
         </section>
         @if (settingsSection() === 'Account') {
-        @if (!facade.isAuthenticated()) { <button type="button" (click)="overlay.set(null); facade.openAuth()">{{ settingsText('Sign up or log in', 'Regístrate o inicia sesión', 'Zarejestruj się lub zaloguj') }}</button> }
-        @if (facade.isAuthenticated()) {
-          <app-me-page
-            [settingsMode]="true"
-            [currentLanguage]="facade.language()"
-            [userName]="facade.currentUserName()"
-            [profile]="facade.userProfile()"
-            [deleteAccountPending]="facade.deleteAccountPending()"
-            [deleteAccountMessage]="facade.deleteAccountMessage()"
-            [deleteAccountError]="facade.deleteAccountError()"
-            (logout)="facade.logout()"
-            (deleteAccount)="facade.deleteAccount()"
-          />
-        }
+          @if (!facade.isAuthenticated()) {
+            <button type="button" (click)="overlay.set(null); facade.openAuth()">
+              {{
+                settingsText(
+                  'Sign up or log in',
+                  'Regístrate o inicia sesión',
+                  'Zarejestruj się lub zaloguj'
+                )
+              }}
+            </button>
+          }
+          @if (facade.isAuthenticated()) {
+            <app-me-page
+              [settingsMode]="true"
+              [currentLanguage]="facade.language()"
+              [userName]="facade.currentUserName()"
+              [profile]="facade.userProfile()"
+              [deleteAccountPending]="facade.deleteAccountPending()"
+              [deleteAccountMessage]="facade.deleteAccountMessage()"
+              [deleteAccountError]="facade.deleteAccountError()"
+              (logout)="facade.logout()"
+              (deleteAccount)="facade.deleteAccount()"
+            />
+          }
         }
       } @else {
         @if (facade.currentTab() === 'home') {

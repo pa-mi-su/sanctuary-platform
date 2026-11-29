@@ -70,19 +70,26 @@ describe('Learning lifecycle', () => {
     await settle();
     await flushLibrary('family', true);
   }
-  it('offers all three audiences and makes guest self-assessment an advisory choice', async () => {
-    expect(fixture.nativeElement.textContent).toContain('Children & family');
-    expect(fixture.nativeElement.textContent).toContain('Exploring Catholicism');
-    expect(fixture.nativeElement.textContent).toContain('Growing in my faith');
-    component.choose('family');
-    component.assessing.set(true);
+  it('gates the entire learning library for guests without requesting content', async () => {
+    expect(fixture.nativeElement.textContent).toContain('Sign in or create an account');
+    expect(fixture.nativeElement.textContent).not.toContain('Who are you learning with?');
+    let requested = 0;
+    component.signIn.subscribe(() => requested++);
+    await component.openLesson('lesson-one');
+    await component.loadCards(false);
+    expect(requested).toBe(2);
+    expect(component.lesson()).toBeNull();
+  });
+  it('offers all three illustrated paths after authentication', async () => {
+    fixture.componentRef.setInput('accountKey', 'owner-one');
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('not a test');
-    const save = component.saveProfile(1);
-    await flushLibrary();
-    await save;
-    expect(component.profile()).toEqual({ audience: 'family', level: 1 });
-    expect(fixture.nativeElement.textContent).toContain('trusted adult');
+    TestBed.tick();
+    http.expectOne(base + '/me/learn/profile').flush({});
+    await settle();
+    fixture.detectChanges();
+    for (const title of ['Children & family', 'Exploring Catholicism', 'Growing in my faith'])
+      expect(fixture.nativeElement.textContent).toContain(title);
+    expect(fixture.nativeElement.querySelectorAll('.path-card img').length).toBe(3);
   });
   it('saves a changed path without deleting completion history', async () => {
     await signedIn();
@@ -137,11 +144,11 @@ describe('Learning lifecycle', () => {
     });
     await save;
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Let’s learn this together');
+    expect(fixture.nativeElement.textContent).toContain('Here’s something to take with you');
     expect(fixture.nativeElement.textContent).toContain('Jesus taught this prayer.');
     component.next();
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Well done');
+    expect(fixture.nativeElement.textContent).toContain('discovery');
   });
   it('ignores an earlier account’s delayed response', async () => {
     fixture.componentRef.setInput('accountKey', 'owner-one');
@@ -187,32 +194,31 @@ describe('Learning lifecycle', () => {
     expect(component.reviewPending()).toBe(false);
     expect(component.cards()?.items).toEqual([]);
   });
-  it('lets guests reveal flashcards without sending private progress writes', async () => {
-    component.choose('family');
-    const save = component.saveProfile(1);
-    await flushLibrary();
-    await save;
-    const load = component.loadCards(false);
-    http.expectOne(base + '/content/learn/cards?audience=family').flush({
-      items: [
-        {
-          id: 'card-one',
-          prompt: 'Question',
-          answer: 'Answer',
-          explanation: 'Explanation',
-          sources: [],
-        },
-      ],
-      nextCursor: null,
-    });
-    await load;
+  it('records each reading page and exposes practice only on the last page', async () => {
+    await signedIn();
+    const open = component.openLesson('lesson-one');
+    http
+      .expectOne(base + '/content/learn/lessons/lesson-one')
+      .flush({
+        id: 'lesson-one',
+        title: 'A lesson',
+        reading: 'First idea.\n\nSecond idea.',
+        sources: [],
+        questions: [question],
+      });
+    await settle();
+    const first = http.expectOne(base + '/me/learn/reading');
+    expect(first.request.body).toEqual({ lessonId: 'lesson-one', step: 0 });
+    first.flush({ highestStep: 0, totalSteps: 2 });
+    await open;
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).not.toContain('Explanation');
-    component.revealed.set(true);
+    expect(fixture.nativeElement.textContent).not.toContain('Practice this lesson');
+    const next = component.goToReadingPage(1);
+    http.expectOne(base + '/me/learn/reading').flush({ highestStep: 1, totalSteps: 2 });
+    await next;
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Explanation');
-    await component.review(true);
-    expect(component.cards()?.items).toEqual([]);
+    expect(fixture.nativeElement.textContent).toContain('Second idea.');
+    expect(fixture.nativeElement.textContent).toContain('Practice this lesson');
   });
   it('requires sign-in to start saved learning without inventing a guest score', async () => {
     let requested = false;

@@ -7,6 +7,8 @@ Then: xcodebuild -project <output>/Sanctuary.xcodeproj -scheme EdgeBackQA
       CODE_SIGNING_ALLOWED=NO test
 """
 import pathlib
+import re
+import textwrap
 import plistlib
 import shutil
 import subprocess
@@ -42,7 +44,7 @@ suite = pathlib.Path(sys.argv[2]).resolve() if len(sys.argv)>2 else source / 'Sc
 test_text = suite.read_text().replace('__APP_VERSION__', str(version))
 if '__LEARNING_FIXTURES__' in test_text:
     fixtures = source.parent.parent / 'contracts/learning/v1/examples.json'
-    test_text = test_text.replace('__LEARNING_FIXTURES__', fixtures.read_text())
+    test_text = re.sub(r'(?m)^([ \t]*)__LEARNING_FIXTURES__$', lambda match: textwrap.indent(fixtures.read_text(), match[1]), test_text)
 test_source.write_text(test_text)
 def add(isa, **fields):
     key = uuid.uuid4().hex[:24].upper()

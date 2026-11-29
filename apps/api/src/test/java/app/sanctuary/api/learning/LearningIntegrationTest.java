@@ -86,6 +86,75 @@ class LearningIntegrationTest {
   }
 
   @Test
+  void readingProgressIsMonotonicAndReportsAreScopedAndDurable() {
+    var d = LearningRulesTest.draft("test-reading-" + UUID.randomUUID());
+    var twoPages =
+        new LessonDraft(
+            d.slug(),
+            d.title(),
+            d.summary(),
+            d.audience(),
+            d.unitKey(),
+            d.unitTitle(),
+            d.position(),
+            d.level(),
+            "First page.\n\nSecond page.",
+            d.sources(),
+            d.questions());
+    var draft =
+        atomic(
+            () -> service.save("editor", null, new SaveDraft(twoPages, 0, "Create reading test")));
+    created.add(draft.id());
+    var p =
+        atomic(
+            () ->
+                service.publish(
+                    "reviewer",
+                    draft.id(),
+                    new Publish(draft.editVersion(), true, "Review reading test")));
+    var reading = atomic(() -> service.recordReading(user, new ReadingUpdate(p.id(), 0)));
+    assertEquals(2, reading.totalSteps());
+    atomic(() -> service.recordReading(user, new ReadingUpdate(p.id(), 1)));
+    assertEquals(
+        1, atomic(() -> service.recordReading(user, new ReadingUpdate(p.id(), 0))).highestStep());
+    assertThrows(
+        ResponseStatusException.class,
+        () -> atomic(() -> service.recordReading(user, new ReadingUpdate(p.id(), 2))));
+    var run =
+        atomic(() -> service.start(user, new Start(UUID.randomUUID(), p.id(), false, "family")));
+    var reports = new LearningProgressService(db, Clock.fixed(INSTANT, ZoneOffset.UTC));
+    for (var q : run.questions())
+      atomic(() -> service.answer(user, run.id(), q.id(), new Answer(0)));
+    db.update("UPDATE users SET email=? WHERE id=?", "report_" + user + "@example.invalid", user);
+    assertEquals(user, reports.learners("report_" + user, null, 20).items().getFirst().userId());
+    assertTrue(reports.learners("report%" + user, null, 20).items().isEmpty());
+    var account = reports.learner(user);
+    assertEquals(1, account.completedLessons());
+    assertEquals(1, account.lessonAttempts());
+    assertEquals(3, account.answers());
+    assertEquals(1, account.readingLessons());
+    assertEquals(0, reports.learner(other).answers());
+    assertEquals(1, reports.attempts(user, null, 20).items().size());
+    assertTrue(reports.attempts(other, null, 20).items().isEmpty());
+    assertThrows(ResponseStatusException.class, () -> reports.attempts(other, run.id(), 20));
+    assertEquals(1, reports.reading(user, null, 20).items().size());
+    assertEquals(3, reports.reviews(user, null, 20).items().size());
+    assertTrue(reports.overview().answers() >= 3);
+    assertEquals(28, reports.overview().activity().size());
+    reports.auditView("test-admin", user);
+    assertEquals(
+        1,
+        db.queryForObject(
+            "SELECT count(*) FROM admin_content_audit WHERE entity='learning-progress' AND"
+                + " record_id=?",
+            Integer.class,
+            user.toString()));
+    atomic(() -> service.start(user, new Start(UUID.randomUUID(), p.id(), false, "family")));
+    assertEquals(1, reports.learner(user).completedLessons());
+    assertEquals(2, reports.learner(user).lessonAttempts());
+  }
+
+  @Test
   void draftsAreInvisibleAndPublishedRevisionsAreImmutable() {
     var d = draft();
     assertThrows(ResponseStatusException.class, () -> service.read(d.id()));

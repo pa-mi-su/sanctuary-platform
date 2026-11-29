@@ -214,6 +214,37 @@ public class LearningService {
         questions(id).stream().map(this::prompt).toList());
   }
 
+  @Transactional
+  public ReadingProgress recordReading(UUID user, ReadingUpdate body) {
+    lockUser(user);
+    var row = lesson(body.lessonId());
+    if (!row.state().equals("published"))
+      throw error(HttpStatus.NOT_FOUND, "Lesson not available.");
+    int total = Math.max(1, row.lesson().reading().strip().split("\n\\s*\n").length);
+    if (body.step() >= total) throw error(HttpStatus.BAD_REQUEST, "Reading page does not exist.");
+    db.update(
+        "INSERT INTO"
+            + " learning_reading_progress(user_id,lesson_id,highest_step,total_steps,first_viewed_at,last_viewed_at)"
+            + " VALUES (?,?,?,?,?,?) ON CONFLICT(user_id,lesson_id) DO UPDATE SET"
+            + " highest_step=GREATEST(learning_reading_progress.highest_step,excluded.highest_step),last_viewed_at=excluded.last_viewed_at",
+        user,
+        body.lessonId(),
+        body.step(),
+        total,
+        now(),
+        now());
+    return db.queryForObject(
+        "SELECT * FROM learning_reading_progress WHERE user_id=? AND lesson_id=?",
+        (rs, n) ->
+            new ReadingProgress(
+                body.lessonId(),
+                rs.getInt("highest_step"),
+                rs.getInt("total_steps"),
+                rs.getObject("last_viewed_at", OffsetDateTime.class)),
+        user,
+        body.lessonId());
+  }
+
   public Daily daily(String audience) {
     audience(audience);
     var ids =
