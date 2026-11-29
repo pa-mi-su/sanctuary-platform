@@ -43,6 +43,25 @@ class LiturgicalCalendarServiceTest {
     }
 
     @Test
+    void feastRankMustNotOverrideTheDatesSeason() {
+        assertEquals(LiturgicalSeason.EASTER, liturgicalCalendarService.getLiturgicalDay(LocalDate.of(2024, 4, 8)).season());
+        assertEquals(LiturgicalSeason.EASTER, liturgicalCalendarService.getLiturgicalDay(LocalDate.of(2027, 4, 5)).season());
+        assertEquals(LiturgicalSeason.ORDINARY, liturgicalCalendarService.getLiturgicalDay(LocalDate.of(2026, 11, 28)).season());
+        assertEquals(LiturgicalSeason.ADVENT, liturgicalCalendarService.getLiturgicalDay(LocalDate.of(2026, 11, 29)).season());
+        assertEquals(LiturgicalSeason.ADVENT, liturgicalCalendarService.getLiturgicalDay(LocalDate.of(2026, 12, 24)).season());
+        assertEquals(LiturgicalSeason.CHRISTMAS, liturgicalCalendarService.getLiturgicalDay(LocalDate.of(2026, 12, 25)).season());
+        assertEquals(LiturgicalSeason.CHRISTMAS, liturgicalCalendarService.getLiturgicalDay(LocalDate.of(2027, 1, 10)).season());
+        assertEquals(LiturgicalSeason.ORDINARY, liturgicalCalendarService.getLiturgicalDay(LocalDate.of(2027, 1, 11)).season());
+    }
+
+    @Test
+    void publicDaySeasonsAgreeWithTheDateResolverAcrossTwentyOneYears() {
+        for (LocalDate date = LocalDate.of(2020, 1, 1); date.isBefore(LocalDate.of(2041, 1, 1)); date = date.plusDays(1)) {
+            assertEquals(seasonResolver.getSeason(date), liturgicalCalendarService.getLiturgicalDay(date).season(), date.toString());
+        }
+    }
+
+    @Test
     void resolvesSeasonsAcrossBoundaries() {
         assertEquals(LiturgicalSeason.LENT, seasonResolver.getSeason(LocalDate.of(2026, 3, 19)));
         assertEquals(LiturgicalSeason.EASTER, seasonResolver.getSeason(LocalDate.of(2026, 4, 5)));
@@ -141,7 +160,7 @@ class LiturgicalCalendarServiceTest {
             new ExpectedObservance("2027-03-27", "Holy Saturday", LiturgicalSeason.LENT),
             new ExpectedObservance("2027-03-28", "Easter Sunday of the Resurrection of the Lord", LiturgicalSeason.EASTER),
             new ExpectedObservance("2027-04-04", "Second Sunday of Easter (Divine Mercy Sunday)", LiturgicalSeason.EASTER),
-            new ExpectedObservance("2027-04-05", "Annunciation of the Lord", LiturgicalSeason.LENT),
+            new ExpectedObservance("2027-04-05", "Annunciation of the Lord", LiturgicalSeason.EASTER),
             new ExpectedObservance("2027-05-06", "Ascension of the Lord (Thursday)", LiturgicalSeason.EASTER),
             new ExpectedObservance("2027-05-09", "Ascension of the Lord (Transferred to Sunday)", LiturgicalSeason.EASTER),
             new ExpectedObservance("2027-05-16", "Pentecost Sunday", LiturgicalSeason.EASTER),

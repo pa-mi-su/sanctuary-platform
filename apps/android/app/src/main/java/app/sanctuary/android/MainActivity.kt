@@ -988,10 +988,11 @@ private fun AuthenticatedShell(
     val contentScrollState = rememberLazyListState()
     val homeHeroHeight = with(LocalDensity.current) { (470.dp * this.fontScale.coerceAtLeast(1f) + 60.dp).roundToPx() }
     val lightHomeHeader = selectedTab == AppTab.Home && contentScrollState.firstVisibleItemScrollOffset >= homeHeroHeight
+    val sheetIsVisible = visibleSheetCount > 0
     SideEffect {
         (context as? android.app.Activity)?.let { activity ->
             androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-                .isAppearanceLightStatusBars = selectedTab != AppTab.Home || lightHomeHeader
+                .isAppearanceLightStatusBars = sheetIsVisible || selectedTab != AppTab.Home || lightHomeHeader
         }
     }
 
@@ -1050,6 +1051,9 @@ private fun AuthenticatedShell(
         onTabSelected(AppTab.Me)
     }
 
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == AppTab.Liturgical) onTabSelected(AppTab.Home)
+    }
     val keyboardCoversBottom = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     Scaffold(
         containerColor = Color.Transparent,
@@ -1185,18 +1189,8 @@ private fun AuthenticatedShell(
                     }
                 }
 
-                AppTab.Liturgical -> {
-                    item {
-                        Box(modifier = Modifier.fillParentMaxHeight()) {
-                            LiturgicalCalendarScreen(
-                                mode = liturgicalCalendarMode,
-                                onModeChange = { liturgicalCalendarMode = it },
-                                fetchLiturgicalRange = fetchLiturgicalRange,
-                                onOpenReadings = { dailyReadingsUrl = it }
-                            )
-                        }
-                    }
-                }
+                // Retired calendar: stale saved selections cannot reopen it.
+                AppTab.Liturgical -> Unit
 
                 AppTab.Saints -> {
                     item {
@@ -2575,7 +2569,6 @@ private fun AboutOverviewSheet(
         }
 
         AboutInfoCard(title = l10n.t("about.whatsInApp")) {
-            Text("• ${l10n.t("about.whatsInApp.liturgical")}", color = SanctuaryMuted, lineHeight = 21.sp)
             Text("• ${l10n.t("about.whatsInApp.saints")}", color = SanctuaryMuted, lineHeight = 21.sp)
             Text("• ${l10n.t("about.whatsInApp.novenas")}", color = SanctuaryMuted, lineHeight = 21.sp)
         }
@@ -2678,40 +2671,28 @@ private fun AboutInfoCard(
 }
 
 @Composable
-private fun PrimarySheetButton(title: String, onClick: () -> Unit) {
+internal fun PrimarySheetButton(title: String, onClick: () -> Unit) {
     Button(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
         onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(3.dp, RoundedCornerShape(20.dp), clip = false)
-            .background(
-                brush = Brush.linearGradient(
-                    listOf(SanctuaryBlue, SanctuaryBlue)
-                ),
-                shape = RoundedCornerShape(20.dp)
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
+        border = BorderStroke(1.dp, SanctuaryCardBorder),
+        colors = ButtonDefaults.buttonColors(containerColor = SanctuaryBlue, contentColor = SanctuaryOnAccent),
+        shape = RoundedCornerShape(50),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
     ) {
-        Text(title, color = SanctuaryOnAccent, fontWeight = FontWeight.SemiBold)
+        Text(title, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
-private fun SecondarySheetButton(title: String, onClick: () -> Unit) {
+internal fun SecondarySheetButton(title: String, onClick: () -> Unit) {
     Button(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
         onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
-            .border(1.dp, SanctuaryCardBorder.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+        border = BorderStroke(1.dp, SanctuaryCardBorder),
+        colors = ButtonDefaults.buttonColors(containerColor = SanctuaryCardSoft, contentColor = SanctuaryText),
+        shape = RoundedCornerShape(50),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
     ) {
-        Text(title, color = SanctuaryText, fontWeight = FontWeight.SemiBold)
+        Text(title, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -3102,22 +3083,67 @@ private fun DetailSheetScaffold(
     }
 }
 
+// Full-screen dialogs may inherit the activity's system-bar appearance on some
+// Android versions. Keep both windows in sync and restore the prior appearance.
+private var visibleSheetCount by mutableStateOf(0)
+
+private tailrec fun android.content.Context.sheetActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.sheetActivity()
+    else -> null
+}
+
 @Composable
-private fun SanctuaryModalSheet(
+internal fun SanctuaryModalSheet(
     onDismissRequest: () -> Unit,
     heroContent: Boolean = false,
     scrollContent: Boolean = true,
     showBackButton: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val activityWindow = LocalContext.current.sheetActivity()?.window
+    DisposableEffect(activityWindow) {
+        visibleSheetCount++
+        val bars = activityWindow?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView) }
+        val previousStatus = bars?.isAppearanceLightStatusBars
+        val previousNavigation = bars?.isAppearanceLightNavigationBars
+        bars?.isAppearanceLightStatusBars = true
+        bars?.isAppearanceLightNavigationBars = true
+        onDispose {
+            visibleSheetCount = (visibleSheetCount - 1).coerceAtLeast(0)
+            if (visibleSheetCount == 0) {
+                previousStatus?.let { bars?.isAppearanceLightStatusBars = it }
+                previousNavigation?.let { bars?.isAppearanceLightNavigationBars = it }
+            }
+        }
+    }
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             dismissOnBackPress = true,
-            dismissOnClickOutside = false
+            dismissOnClickOutside = false,
+            decorFitsSystemWindows = false
         )
     ) {
+        val dialogWindow = (LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+        SideEffect {
+            dialogWindow?.let { window ->
+                window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+                window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION or android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                window.setDimAmount(0f)
+                window.statusBarColor = android.graphics.Color.TRANSPARENT
+                window.navigationBarColor = android.graphics.Color.TRANSPARENT
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    window.isStatusBarContrastEnforced = false
+                    window.isNavigationBarContrastEnforced = false
+                }
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = true
+                    isAppearanceLightNavigationBars = true
+                }
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -4044,14 +4070,6 @@ private fun SaintsCalendarScreen(
                 onFailure = { CalendarLoadState.Error(it.message ?: l10n.t("search.saintsTitle")) }
             )
     }
-    val seasonByDate by produceState<Map<LocalDate, String>>(
-        initialValue = emptyMap(),
-        month, selectedYear, selectedMonth
-    ) {
-        value = runCatching { fetchLiturgicalRange(month.atDay(1).toString(), month.atEndOfMonth().toString()) }
-            .getOrDefault(emptyList())
-            .associate { LocalDate.parse(it.date) to it.season }
-    }
 
     LaunchedEffect(selectedMonth, selectedYear) {
         selectedDay = selectedDay.coerceIn(1, month.lengthOfMonth())
@@ -4139,7 +4157,7 @@ private fun SaintsCalendarScreen(
                                 subtitle = preview.feastLabel,
                                 imageUrl = preview.imageUrl,
                                 buttonLabel = l10n.t("common.openDetails"),
-                                borderColor = liturgicalBorderColor(seasonByDate[previewDate]),
+                                borderColor = SanctuaryCardBorder,
                                 onClick = { onOpenSaint(preview.slug) }
                             )
                         } else {
@@ -4150,8 +4168,8 @@ private fun SaintsCalendarScreen(
                         CalendarWeekGrid(
                             month = month,
                             selectedDay = selectedDay,
-                            labelForDay = { day -> saintByDate[month.atDay(day)]?.let { shortLabel(sanitizedSaintName(it.name)) } ?: "·" },
-                            borderColorForDay = { day -> liturgicalBorderColor(seasonByDate[month.atDay(day)]) },
+                            labelForDay = { day -> saintByDate[month.atDay(day)]?.let { sanitizedSaintName(it.name) } ?: "·" },
+                            borderColorForDay = { day -> SanctuaryCardBorder },
                             onDaySelected = {
                                 selectedDay = it
                                 onModeChange(CalendarMode.Day)
@@ -4162,8 +4180,8 @@ private fun SaintsCalendarScreen(
                         CalendarMonthGrid(
                             month = month,
                             selectedDay = selectedDay,
-                            labelForDay = { day -> saintByDate[month.atDay(day)]?.let { shortLabel(sanitizedSaintName(it.name)) } ?: "·" },
-                            borderColorForDay = { day -> liturgicalBorderColor(seasonByDate[month.atDay(day)]) },
+                            labelForDay = { day -> saintByDate[month.atDay(day)]?.let { sanitizedSaintName(it.name) } ?: "·" },
+                            borderColorForDay = { day -> SanctuaryCardBorder },
                             onDaySelected = {
                                 selectedDay = it
                                 onModeChange(CalendarMode.Day)
@@ -4202,14 +4220,6 @@ private fun NovenasCalendarScreen(
                 onSuccess = { CalendarLoadState.Ready(it) },
                 onFailure = { CalendarLoadState.Error(it.message ?: l10n.t("search.novenasTitle")) }
             )
-    }
-    val seasonByDate by produceState<Map<LocalDate, String>>(
-        initialValue = emptyMap(),
-        month, selectedYear, selectedMonth
-    ) {
-        value = runCatching { fetchLiturgicalRange(month.atDay(1).toString(), month.atEndOfMonth().toString()) }
-            .getOrDefault(emptyList())
-            .associate { LocalDate.parse(it.date) to it.season }
     }
 
     LaunchedEffect(selectedMonth, selectedYear) {
@@ -4298,7 +4308,7 @@ private fun NovenasCalendarScreen(
                                 subtitle = preview.description,
                                 imageUrl = preview.imageUrl,
                                 buttonLabel = l10n.t("common.openDetails"),
-                                borderColor = liturgicalBorderColor(seasonByDate[previewDate]),
+                                borderColor = SanctuaryCardBorder,
                                 onClick = { onOpenNovena(preview.slug) }
                             )
                         } else {
@@ -4310,7 +4320,7 @@ private fun NovenasCalendarScreen(
                                 buttonLabel = null,
                                 enabled = false,
                                 showImage = false,
-                                borderColor = liturgicalBorderColor(seasonByDate[previewDate]),
+                                borderColor = SanctuaryCardBorder,
                                 onClick = {}
                             )
                         }
@@ -4319,8 +4329,8 @@ private fun NovenasCalendarScreen(
                         CalendarWeekGrid(
                             month = month,
                             selectedDay = selectedDay,
-                            labelForDay = { day -> novenaByDate[month.atDay(day)]?.let { shortLabel(it.title) } ?: "·" },
-                            borderColorForDay = { day -> liturgicalBorderColor(seasonByDate[month.atDay(day)]) },
+                            labelForDay = { day -> novenaByDate[month.atDay(day)]?.let { it.title } ?: "·" },
+                            borderColorForDay = { day -> SanctuaryCardBorder },
                             onDaySelected = {
                                 selectedDay = it
                                 onModeChange(CalendarMode.Day)
@@ -4331,8 +4341,8 @@ private fun NovenasCalendarScreen(
                         CalendarMonthGrid(
                             month = month,
                             selectedDay = selectedDay,
-                            labelForDay = { day -> novenaByDate[month.atDay(day)]?.let { shortLabel(it.title) } ?: "·" },
-                            borderColorForDay = { day -> liturgicalBorderColor(seasonByDate[month.atDay(day)]) },
+                            labelForDay = { day -> novenaByDate[month.atDay(day)]?.let { it.title } ?: "·" },
+                            borderColorForDay = { day -> SanctuaryCardBorder },
                             onDaySelected = {
                                 selectedDay = it
                                 onModeChange(CalendarMode.Day)
@@ -4628,7 +4638,6 @@ private fun CalendarSurface(
         Column(Modifier.fillMaxWidth().calendarDaySwipe(enabled = mode == CalendarMode.Day,
             onPrevious = onPrev, onNext = onNext), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), content = footer)
-        SeasonLegend()
     }
 }
 
@@ -4677,7 +4686,7 @@ private fun FilterChipButton(
 }
 
 @Composable
-private fun DayPreviewCard(
+internal fun DayPreviewCard(
     date: LocalDate,
     title: String,
     subtitle: String,
@@ -4700,9 +4709,9 @@ private fun DayPreviewCard(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(date.dayOfMonth.toString(), color = SanctuaryText, fontSize = 34.sp,
                         fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontWeight = FontWeight.SemiBold)
-                    Box(Modifier.size(7.dp).background(borderColor, CircleShape))
                 }
-                Text(title, color = SanctuaryText, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold)
+                Text(title, color = SanctuaryText, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
                 if (buttonLabel != null) Text(buttonLabel, color = SanctuaryTabActive, fontSize = 13.sp)
                 else if (subtitle.isNotBlank()) Text(subtitle, color = SanctuaryMuted, fontSize = 13.sp)
             }
@@ -4795,7 +4804,7 @@ private fun CalendarMonthGrid(
 }
 
 @Composable
-private fun CalendarEntryCell(
+internal fun CalendarEntryCell(
     day: Int,
     label: String,
     borderColor: Color,
@@ -4805,16 +4814,18 @@ private fun CalendarEntryCell(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Surface(onClick = onClick, modifier = modifier.height(height).border(0.5.dp, SanctuaryCardBorder, RoundedCornerShape(12.dp)).semantics { contentDescription = "$day, $label" },
+    Surface(onClick = onClick, modifier = modifier.heightIn(min = height).border(0.5.dp, SanctuaryCardBorder, RoundedCornerShape(12.dp)).semantics { contentDescription = "$day, $label" },
         color = if (selected) SanctuaryBlue else SanctuaryCard,
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(if (isToday) 3.dp else 2.dp, if (isToday) SanctuaryToday else borderColor)) {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+        border = BorderStroke(if (isToday) 3.dp else 2.dp, if (isToday) SanctuaryBlue else SanctuaryCardBorder)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Text(day.toString(), color = if (selected) SanctuaryOnAccent else SanctuaryText,
-                fontSize = 16.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                fontSize = 16.sp, fontWeight = if (selected || isToday) FontWeight.Bold else FontWeight.Medium)
             Text(label, color = if (selected) SanctuaryOnAccent else SanctuaryMuted,
                 fontSize = 10.sp, lineHeight = 12.sp, maxLines = 2,
+                modifier = Modifier.fillMaxWidth().heightIn(min = with(LocalDensity.current) { 24.sp.toDp() }),
                 overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
     }
@@ -4870,13 +4881,8 @@ private fun LiturgicalDayPreviewCard(
     )
 }
 
-private fun liturgicalBorderColor(season: String?): Color = when (season?.lowercase()) {
-    "advent" -> SanctuaryAdvent
-    "christmas" -> SanctuaryChristmas
-    "lent" -> SanctuaryLent
-    "easter" -> SanctuaryEaster
-    else -> SanctuaryOrdinary
-}
+// Seasonal indicators are retired until the regional calendar source is verified.
+private fun liturgicalBorderColor(season: String?): Color = SanctuaryCardBorder
 
 private fun shortLiturgicalLabel(detail: app.sanctuary.android.data.LiturgicalDay): String {
     val source = detail.observances.firstOrNull()
@@ -4894,48 +4900,6 @@ private fun shortLiturgicalLabel(detail: app.sanctuary.android.data.LiturgicalDa
     val first = shortWord(significantWords[0], max = 7)
     val second = shortWord(significantWords[1], max = 7)
     return "$first\n$second"
-}
-
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun SeasonLegend() {
-    val l10n = sanctuaryStrings()
-    androidx.compose.foundation.layout.FlowRow(
-        modifier = Modifier.fillMaxWidth().background(SanctuaryCard, RoundedCornerShape(16.dp))
-            .border(1.dp, SanctuaryCardBorder, RoundedCornerShape(16.dp)).padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        SeasonDot(l10n.t("season.advent"), SanctuaryAdvent, 12.sp, 9.dp, 8.dp)
-        SeasonDot(l10n.t("season.christmas"), SanctuaryChristmas, 12.sp, 9.dp, 8.dp)
-        SeasonDot(l10n.t("season.lent"), SanctuaryLent, 12.sp, 9.dp, 8.dp)
-        SeasonDot(l10n.t("season.easter"), SanctuaryEaster, 12.sp, 9.dp, 8.dp)
-        SeasonDot(l10n.t("season.ordinary"), SanctuaryOrdinary, 12.sp, 9.dp, 8.dp)
-    }
-}
-
-@Composable
-private fun SeasonDot(
-    label: String,
-    color: Color,
-    fontSize: androidx.compose.ui.unit.TextUnit,
-    dotSize: androidx.compose.ui.unit.Dp,
-    spacing: androidx.compose.ui.unit.Dp
-) {
-    Row(
-        modifier = Modifier,
-        horizontalArrangement = Arrangement.spacedBy(spacing / 2),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(modifier = Modifier.size(dotSize).background(color, CircleShape).border(0.5.dp, SanctuaryMuted, CircleShape))
-        Text(
-            text = label,
-            color = SanctuaryMuted,
-            fontSize = fontSize,
-            maxLines = 2,
-            softWrap = true
-        )
-    }
 }
 
 private sealed interface CalendarLoadState<out T> {

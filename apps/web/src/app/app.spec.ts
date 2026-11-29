@@ -101,6 +101,30 @@ describe('App', () => {
     expect(facade.novenaSaveError()).toBe(true);
   });
 
+  it('does not reopen the retired liturgical calendar', () => {
+    const facade = TestBed.inject(AppShellFacade);
+    facade.setTab('liturgical');
+    expect(facade.currentTab()).toBe('home');
+    vi.spyOn(facade, 'todayLiturgicalDay').mockReturnValue(null);
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    facade.showDailyTab();
+    expect(open).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/bible\.usccb\.org\/bible\/readings\/\d{6}\.cfm$/), '_blank', 'noopener,noreferrer');
+    expect(facade.currentTab()).toBe('home');
+    open.mockRestore();
+  });
+
+  it('does not render seasonal legends in Saints or Novenas', async () => {
+    const fixture = TestBed.createComponent(App);
+    const facade = TestBed.inject(AppShellFacade);
+    for (const tab of ['saints', 'novenas'] as const) {
+      facade.setTab(tab);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.season-legend')).toBeNull();
+      expect(fixture.nativeElement.querySelector('app-liturgical-page')).toBeNull();
+    }
+  });
+
   it('should create the app', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
