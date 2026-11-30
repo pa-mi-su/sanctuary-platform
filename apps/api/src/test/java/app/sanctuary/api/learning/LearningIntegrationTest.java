@@ -489,4 +489,31 @@ class LearningIntegrationTest {
       }
     }
   }
+
+  @Test
+  void resumedStartKeepsItsRequestIdentityAfterAnotherDeviceCompletes() {
+    var l = published();
+    var first = atomic(() -> service.start(user, new Start(UUID.randomUUID(), l.id(), false, "family")));
+    var resume = new Start(UUID.randomUUID(), l.id(), false, "family");
+    assertEquals(first.id(), atomic(() -> service.start(user, resume)).id());
+    for (var q : first.questions()) atomic(() -> service.answer(user, first.id(), q.id(), new Answer(0)));
+    assertEquals(first.id(), atomic(() -> service.start(user, resume)).id());
+    assertTrue(atomic(() -> service.start(user, resume)).completed());
+    assertEquals(1, db.queryForObject("SELECT count(*) FROM learning_runs WHERE user_id=?", Integer.class, user));
+    assertThrows(ResponseStatusException.class,
+        () -> atomic(() -> service.start(user, new Start(resume.requestId(), l.id(), false, "explore"))));
+    assertNotEquals(first.id(), atomic(() -> service.start(user, new Start(UUID.randomUUID(), l.id(), false, "family"))).id());
+    db.update("DELETE FROM users WHERE id=?", user);
+    assertEquals(0, db.queryForObject("SELECT count(*) FROM learning_start_requests WHERE user_id=?", Integer.class, user));
+  }
+  @Test
+  void initialCurriculumSeedsMatchTheReviewedBundleAndRemainDrafts() throws Exception {
+    var mapper = new ObjectMapper();
+    var lessons = mapper.readValue(java.nio.file.Path.of("../../content/learning/initial-curriculum.en.json").toFile(), LessonDraft[].class);
+    for (var lesson : lessons) {
+      var row = db.queryForMap("SELECT body,state FROM learning_lessons WHERE slug=? AND revision=1", lesson.slug());
+      assertEquals("draft", row.get("state"));
+      assertEquals(mapper.valueToTree(lesson), mapper.readTree(row.get("body").toString()));
+    }
+  }
 }

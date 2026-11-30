@@ -266,6 +266,7 @@ internal fun LearningScreen(
                                 muted = true,
                             )
                         if (vm.daily?.questions?.size == 5) {
+                            LearningText("Daily challenges reset at 00:00 UTC.", muted = true)
                             LearningPanel {
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),

@@ -145,7 +145,9 @@ class SheetAppearanceTest {
         }
         val primary = compose.onNodeWithText("Appearance primary")
         val image = primary.captureToImage().toPixelMap()
-        val interior = image[image.width / 4, image.height / 2]
+        // Sample the button surface above the label; large text can cover
+        // the old quarter-width, midline pixel.
+        val interior = image[image.width / 2, image.height / 8]
         assertEquals(SanctuaryBlue.red, interior.red, 0.03f)
         assertEquals(SanctuaryBlue.green, interior.green, 0.03f)
         assertEquals(SanctuaryBlue.blue, interior.blue, 0.03f)

@@ -12,6 +12,9 @@ on:
       - "!apps/ios/**/*.md"
       - ".github/workflows/ios-pipeline.yml"
       - "contracts/learning/**"
+      - "scripts/verify-ios-learning-recovery.sh"
+      - ".github/scripts/ios-*"
+      - ".github/scripts/test-ios-*"
   push:
     branches:
       - dev
@@ -41,7 +44,8 @@ concurrency:
 jobs:
   validate:
     name: Validate iOS Build
-    runs-on: macos-15-intel
+    runs-on: macos-15
+    timeout-minutes: 35
     outputs:
       has_ios_app_changes: ${{ steps.changes.outputs.has_ios_app_changes }}
 
@@ -51,34 +55,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Select latest installed Xcode
+      - name: Select pinned Xcode
         id: xcode
-        shell: bash
         run: |
           set -euo pipefail
-
-          SELECTED_XCODE="$(ruby <<'RUBY'
-          apps = Dir["/Applications/Xcode*.app"]
-          parsed = apps.filter_map do |path|
-            name = File.basename(path)
-            next unless name =~ /^Xcode_(\d+)(?:\.(\d+))?(?:\.(\d+))?\.app$/
-
-            [
-              [
-                Regexp.last_match(1).to_i,
-                Regexp.last_match(2).to_i,
-                Regexp.last_match(3).to_i
-              ],
-              path
-            ]
-          end
-
-          best = parsed.max_by(&:first)
-          puts(best ? best.last : "/Applications/Xcode.app")
-          RUBY
-          )"
-
-          sudo xcode-select -s "${SELECTED_XCODE}"
+          sudo xcode-select -s /Applications/Xcode_26.3.app
           xcodebuild -version
           echo "cache-key=$(xcodebuild -version | tr '\n ' '--' | tr -cd '[:alnum:]._+-')" >> "$GITHUB_OUTPUT"
 
@@ -95,7 +76,7 @@ jobs:
 
           git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
 
-          if git diff --quiet FETCH_HEAD...HEAD -- apps/ios contracts/learning .github/workflows/ios-pipeline.yml; then
+          if git diff --quiet FETCH_HEAD...HEAD -- apps/ios contracts/learning .github/workflows/ios-pipeline.yml .github/scripts scripts/verify-ios-learning-recovery.sh; then
             echo "has_ios_app_changes=false" >> "$GITHUB_OUTPUT"
           else
             echo "has_ios_app_changes=true" >> "$GITHUB_OUTPUT"
@@ -142,19 +123,21 @@ jobs:
           esac
 
       - name: Cache Swift packages
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        id: packages-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: ${{ runner.temp }}/SanctuarySourcePackages
           key: ios-spm-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.cache-key }}-${{ hashFiles('apps/ios/**/Package.resolved') }}
 
       # Xcode invalidates changed sources/project settings; release version bumps retain reusable objects.
       - name: Cache simulator compilation
+        id: simulator-cache
         if: steps.changes.outputs.has_ios_app_changes == 'true'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
-          path: ${{ runner.temp }}/SanctuarySimulatorDerivedData
-          key: ios-simulator-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.cache-key }}-${{ steps.resolve.outputs.scheme }}-${{ hashFiles('apps/ios/**/Package.resolved', 'apps/ios/**/*.xcconfig', 'apps/ios/**/*.xcscheme') }}-${{ github.sha }}
-          restore-keys: ios-simulator-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.cache-key }}-${{ steps.resolve.outputs.scheme }}-${{ hashFiles('apps/ios/**/Package.resolved', 'apps/ios/**/*.xcconfig', 'apps/ios/**/*.xcscheme') }}-
+          path: ${{ runner.temp }}/SanctuaryGestureDerivedData
+          key: ios-ui-v3-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.cache-key }}-${{ steps.resolve.outputs.scheme }}-${{ hashFiles('apps/ios/**/Package.resolved', 'apps/ios/**/*.xcconfig', 'apps/ios/**/*.xcscheme') }}-${{ github.sha }}
+          restore-keys: ios-ui-v3-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.cache-key }}-${{ steps.resolve.outputs.scheme }}-${{ hashFiles('apps/ios/**/Package.resolved', 'apps/ios/**/*.xcconfig', 'apps/ios/**/*.xcscheme') }}-
 
       - name: Verify reminder clock and native calendar behavior
         run: |
@@ -175,6 +158,9 @@ jobs:
           xcrun swiftc apps/ios/Sanctuary/Core/Domain/Learning.swift apps/ios/Scripts/verify-learning-contract.swift -o "${RUNNER_TEMP}/verify-learning-contract"
           "${RUNNER_TEMP}/verify-learning-contract" contracts/learning/v1/examples.json
 
+      - name: Verify learning failure recovery
+        run: bash scripts/verify-ios-learning-recovery.sh
+
       - name: Verify iOS platform configuration
         run: |
           CLANG_MODULE_CACHE_PATH="${RUNNER_TEMP}/swift-module-cache" \
@@ -185,81 +171,89 @@ jobs:
 
           "${RUNNER_TEMP}/verify-platform-configuration"
 
-      - name: Build iOS app for simulator
-        run: |
-          if [[ "${{ steps.changes.outputs.has_ios_app_changes }}" != "true" ]]; then
-            echo "No app-level iOS changes detected for this PR. Validation passes without building."
-            exit 0
-          fi
+      - name: Verify simulator pipeline contracts
+        run: python3 .github/scripts/test-ios-pipeline.py
 
-          for attempt in 1 2 3; do
-            if xcodebuild \
-              -project apps/ios/Sanctuary.xcodeproj \
-              -scheme "${{ steps.resolve.outputs.scheme }}" \
-              -configuration "${{ steps.resolve.outputs.configuration }}" \
-              -destination 'generic/platform=iOS Simulator' \
-              -derivedDataPath "${RUNNER_TEMP}/SanctuarySimulatorDerivedData" \
-              -clonedSourcePackagesDirPath "${RUNNER_TEMP}/SanctuarySourcePackages" \
-              ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES \
-              CODE_SIGNING_ALLOWED=NO \
-              -showBuildTimingSummary \
-              build; then
-              exit 0
-            fi
-
-            if [[ "${attempt}" == "3" ]]; then
-              exit 1
-            fi
-
-            echo "iOS simulator build failed, retrying after package download backoff..."
-            sleep 20
-          done
-
-
-      - name: Verify native swipe and Back behavior
+      - name: Prepare and boot one supported simulator
         id: gestures
         if: steps.changes.outputs.has_ios_app_changes == 'true'
+        timeout-minutes: 6
         run: |
-          python3 apps/ios/Scripts/prepare-gesture-ui-tests.py "${RUNNER_TEMP}/SanctuaryGestureQA"
-          xcrun simctl list devices available --json > "${RUNNER_TEMP}/gesture-devices.json"
-          device_id=$(python3 - "${RUNNER_TEMP}/gesture-devices.json" <<'PYTHON'
-          import json, sys
-          devices = [d for group in json.load(open(sys.argv[1]))['devices'].values()
-                     for d in group if 'iPhone' in d['name']]
-          assert devices, 'An available iPhone simulator is required for gesture validation.'
-          devices.sort(key=lambda d: ('Pro Max' not in d['name'], d['name']))
-          print(devices[0]['udid'])
-          PYTHON
-          )
+          set -euo pipefail
+          python3 apps/ios/Scripts/prepare-gesture-ui-tests.py "${RUNNER_TEMP}/SanctuaryGestureQA" apps/ios/Scripts/GestureUITests.swift apps/ios/Scripts/LearningUITests.swift
+          xcrun simctl list runtimes --json > "${RUNNER_TEMP}/ios-runtimes.json"
+          xcrun simctl list devices available --json > "${RUNNER_TEMP}/ios-devices.json"
+          # Preserve the passing baseline runtime; iOS 26.2 showed multi-minute XCTest launch stalls.
+          device_id=$(python3 .github/scripts/ios-select-simulator.py --runtimes "${RUNNER_TEMP}/ios-runtimes.json" --devices "${RUNNER_TEMP}/ios-devices.json" --sdk "$(xcrun --sdk iphonesimulator --show-sdk-version)" --runtime-version 18.6)
           echo "device-id=${device_id}" >> "$GITHUB_OUTPUT"
-          xcodebuild \
-            -project "${RUNNER_TEMP}/SanctuaryGestureQA/Sanctuary.xcodeproj" \
-            -scheme EdgeBackQA -configuration Debug-Dev \
-            -destination "platform=iOS Simulator,id=${device_id}" \
-            -derivedDataPath "${RUNNER_TEMP}/SanctuaryGestureDerivedData" \
-            -clonedSourcePackagesDirPath "${RUNNER_TEMP}/SanctuarySourcePackages" \
-            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+          state=$(xcrun simctl list devices booted --json | python3 -c 'import json,sys; print(any(d["udid"]==sys.argv[1] for group in json.load(sys.stdin)["devices"].values() for d in group))' "$device_id")
+          if [[ "$state" != True ]]; then xcrun simctl boot "$device_id"; fi
+          bash .github/scripts/ios-run-phase.sh simulator-boot xcrun simctl bootstatus "$device_id" -b
 
-
-      - name: Verify native learning paths and flashcards
+      - name: Build iOS app for simulator
+        id: simulator-build
         if: steps.changes.outputs.has_ios_app_changes == 'true'
+        # A cold build must compile the full dependency graph before a cache exists.
+        timeout-minutes: 15
         run: |
-          python3 apps/ios/Scripts/prepare-gesture-ui-tests.py "${RUNNER_TEMP}/SanctuaryGestureQA" apps/ios/Scripts/LearningUITests.swift
-          xcodebuild \
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/SanctuaryGestureDerivedData/Build/Products"
+          rm -f "${RUNNER_TEMP}/SanctuaryGestureDerivedData/Build/Products/"*.xctestrun
+          bash .github/scripts/ios-run-phase.sh simulator-build xcodebuild \
             -project "${RUNNER_TEMP}/SanctuaryGestureQA/Sanctuary.xcodeproj" \
-            -scheme EdgeBackQA -configuration Debug-Dev \
+            -scheme EdgeBackQA -configuration "${{ steps.resolve.outputs.configuration }}" \
             -destination "platform=iOS Simulator,id=${{ steps.gestures.outputs.device-id }}" \
             -derivedDataPath "${RUNNER_TEMP}/SanctuaryGestureDerivedData" \
             -clonedSourcePackagesDirPath "${RUNNER_TEMP}/SanctuarySourcePackages" \
-            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- test
+            -onlyUsePackageVersionsFromResolvedFile \
+            ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- \
+            -showBuildTimingSummary build-for-testing
 
+      - name: Preserve resolved Swift packages
+        if: steps.simulator-build.outcome == 'success' && steps.packages-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/SanctuarySourcePackages
+          key: ${{ steps.packages-cache.outputs.cache-primary-key }}
+
+      - name: Preserve successful simulator compilation
+        if: steps.simulator-build.outcome == 'success' && steps.simulator-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/SanctuaryGestureDerivedData
+          key: ${{ steps.simulator-cache.outputs.cache-primary-key }}
+
+      - name: Verify all native learning and navigation journeys
+        if: steps.changes.outputs.has_ios_app_changes == 'true'
+        # Account for hosted XCTest launch/finalization separately from the per-test limits.
+        # Keep the full suite bounded without killing progressing tests during runner startup.
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          xctestrun=$(python3 -c 'import pathlib,sys; files=list(pathlib.Path(sys.argv[1]).glob("*.xctestrun")); assert len(files)==1, "Expected exactly one fresh test manifest"; print(files[0])' "${RUNNER_TEMP}/SanctuaryGestureDerivedData/Build/Products")
+          bash .github/scripts/ios-run-phase.sh simulator-tests xcodebuild \
+            test-without-building -xctestrun "$xctestrun" \
+            -destination "platform=iOS Simulator,id=${{ steps.gestures.outputs.device-id }}" \
+            -destination-timeout 120 \
+            -resultBundlePath "${RUNNER_TEMP}/ios-ui-results.xcresult" \
+            -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 480 \
+            -maximum-test-execution-time-allowance 480
+          xcrun xcresulttool get test-results summary --path "${RUNNER_TEMP}/ios-ui-results.xcresult" > "${RUNNER_TEMP}/ios-ui-summary.json"
+          python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["passedTests"] >= 5 and r["failedTests"] == 0 and r["skippedTests"] == 0, r; assert all(c["device"]["osVersion"] == "18.6" for c in r["devicesAndConfigurations"]), r' "${RUNNER_TEMP}/ios-ui-summary.json"
 
       - name: Preserve simulator test diagnostics
         if: always() && steps.changes.outputs.has_ios_app_changes == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ios-simulator-test-results
-          path: ${{ runner.temp }}/SanctuaryGestureDerivedData/Logs/Test/*.xcresult
+          path: |
+            ${{ runner.temp }}/ios-*.log
+            ${{ runner.temp }}/ios-ui-summary.json
+            ${{ runner.temp }}/ios-ui-results.xcresult
+            ${{ runner.temp }}/SanctuaryGestureDerivedData/Logs/Test/*.xcresult
           retention-days: 7
           if-no-files-found: ignore
 

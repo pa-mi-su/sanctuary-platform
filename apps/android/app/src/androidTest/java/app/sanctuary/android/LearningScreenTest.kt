@@ -16,6 +16,8 @@ class LearningScreenTest {
         var profileValue = LearningProfile("family", 1)
         var completed = false
         var failReview = false
+        var paginated = false
+        var failPage = false
         val reviewEvents = mutableListOf<LearningReview>()
         val prompt =
             LearningPrompt("question-one", "Who taught the Our Father?", listOf("Jesus", "Moses"))
@@ -33,7 +35,7 @@ class LearningScreenTest {
                 "lesson",
                 "lesson-one",
                 null,
-                listOf(prompt),
+                (1..5).map { prompt.copy(id = "question-$it") },
                 emptyList(),
                 0,
                 false,
@@ -78,35 +80,23 @@ class LearningScreenTest {
             LearningReadingProgress(body.lessonId, body.step, 1, "2026-11-29T12:00:00Z")
 
         override suspend fun daily(audience: String) =
-            LearningDaily("2026-11-29", "2026-11-30T00:00:00Z", emptyList())
+            LearningDaily("2026-11-29", "2026-11-30T00:00:00Z", current.questions)
 
         override suspend fun start(body: LearningStart): LearningRun {
             return current
         }
 
         override suspend fun answer(run: String, question: String, selected: Int): LearningRun {
-            completed = true
-            current =
-                current.copy(
-                    answers =
-                        listOf(
-                            LearningFeedback(
-                                question,
-                                selected,
-                                0,
-                                selected == 0,
-                                card.explanation,
-                                emptyList(),
-                            ),
-                        ),
-                    score = if (selected == 0) 1 else 0,
-                    completed = true,
-                )
+            val answers = current.answers + LearningFeedback(question, selected, 0, selected == 0, card.explanation, emptyList())
+            completed = answers.size == current.questions.size
+            current = current.copy(answers = answers, score = answers.count { it.correct }, completed = completed)
             return current
         }
 
-        override suspend fun cards(audience: String, after: String?) =
-            LearningPage(listOf(card), null)
+        override suspend fun cards(audience: String, after: String?): LearningPage<LearningCard> {
+            if (after != null && failPage) { failPage = false; throw java.io.IOException("Page outage") }
+            return LearningPage(listOf(if (after == null) card else card.copy(id = "question-two", prompt = "A second discovery")), if (paginated && after == null) "page-two" else null)
+        }
 
         override suspend fun due(audience: String) = listOf(card)
 
@@ -170,4 +160,54 @@ class LearningScreenTest {
         assertEquals(fixture.reviewEvents[0], fixture.reviewEvents[1])
         assertFalse(vm.reviewPending)
     }
+    @Test
+    fun savedReviewPageRetryDoesNotDuplicateReview() {
+        val fixture = Fixture().apply { paginated = true }
+        val vm = LearningViewModel(fixture)
+        compose.setContent { SanctuaryTheme { LearningScreen(vm, "owner", {}, {}) } }
+        compose.waitUntil(5000) { vm.library.isNotEmpty() && !vm.busy }
+        compose.onNodeWithText("Flashcards").performScrollTo().performClick()
+        compose.waitUntil(5000) { vm.card != null && !vm.busy }
+        compose.onNodeWithText("Reveal answer").performScrollTo().performClick()
+        fixture.failPage = true
+        compose.onNodeWithText("Got it").performScrollTo().performClick()
+        compose.waitUntil(5000) { vm.error != null && !vm.busy }
+        compose.onNodeWithText("Try again").performScrollTo().performClick()
+        compose.waitUntil(5000) { vm.card?.id == "question-two" && !vm.busy }
+        compose.onNodeWithText("A second discovery").assertExists()
+        assertEquals(1, fixture.reviewEvents.size)
+        assertFalse(vm.reviewPending)
+    }
+
+    @Test
+    fun allAudiencesCompletePracticeAndDailyWithServerScores() {
+        val fixture = Fixture()
+        val vm = LearningViewModel(fixture)
+        compose.setContent { SanctuaryTheme { LearningScreen(vm, "owner", {}, {}) } }
+        compose.waitUntil(5000) { vm.library.isNotEmpty() && !vm.busy }
+        for (audience in listOf("family", "explore", "deepen")) {
+            compose.runOnIdle { vm.choose(audience, 1) }
+            compose.waitUntil(5000) { vm.profile.audience == audience && !vm.busy }
+            for (daily in listOf(false, true)) {
+                fixture.current = fixture.current.copy(answers = emptyList(), completed = false, score = 0, mode = if (daily) "daily" else "lesson")
+                if (daily) { compose.onNodeWithText("Let’s begin").performScrollTo().performClick() }
+                else {
+                    compose.onNodeWithText("A lesson").performScrollTo().performClick()
+                    compose.waitUntil(5000) { vm.lesson != null && !vm.busy }
+                    compose.onNodeWithText("Practice this lesson").performScrollTo().performClick()
+                }
+                compose.waitUntil(5000) { vm.current != null && !vm.busy }
+                repeat(5) { index ->
+                    compose.onNodeWithText("Jesus").performScrollTo().performClick()
+                    compose.waitUntil(5000) { vm.feedback != null && !vm.busy }
+                    compose.onNodeWithText(if (index == 4) "See results" else "Continue").performScrollTo().performClick()
+                }
+                compose.onNodeWithText("Look how far you’ve come").assertExists()
+                assertEquals(5, vm.run?.score)
+                compose.onNodeWithText("Return to your path").performScrollTo().performClick()
+                compose.waitUntil(5000) { !vm.active && !vm.busy }
+            }
+        }
+    }
+
 }

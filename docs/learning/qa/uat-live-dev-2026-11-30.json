@@ -1,0 +1,21 @@
+{
+  "environment": "DEV",
+  "api": "https://dev-api.mydailysanctuary.com",
+  "checkedAt": "2026-11-30T03:44:36.628878+00:00",
+  "checks": [
+    "API health HTTP 200",
+    "Guest content/progress denied",
+    "Two real member password sign-ins",
+    "Profile isolation across accounts",
+    "Profile persisted across independent sign-ins",
+    "Ordinary member denied admin reports",
+    "family: monotonic reading, grading, completion, cross-session resume, start/answer/review idempotency and run isolation",
+    "family: daily run shared across independent sign-ins",
+    "explore: monotonic reading, grading, completion, cross-session resume, start/answer/review idempotency and run isolation",
+    "explore: daily run shared across independent sign-ins",
+    "deepen: monotonic reading, grading, completion, cross-session resume, start/answer/review idempotency and run isolation",
+    "deepen: daily run shared across independent sign-ins"
+  ],
+  "blocked": [],
+  "cleanup": true
+}

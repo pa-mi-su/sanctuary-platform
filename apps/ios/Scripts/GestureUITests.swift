@@ -47,6 +47,35 @@ final class EdgeBackUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Support & Legal"].firstMatch.exists)
         XCTAssertTrue(app.buttons["Settings"].firstMatch.exists)
     }
+    @MainActor func testPasswordRevealKeepsKeyboardAndDraft() {
+        let app = launch()
+        app.buttons["sanctuary.tab.me"].tap()
+        let login = app.buttons["sanctuary.auth.login-choice"]
+        XCTAssertTrue(login.waitForExistence(timeout: 8))
+        for _ in 0..<3 { if !login.isHittable { app.swipeUp() } }
+        login.tap()
+        let password = app.secureTextFields["Password"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        for _ in 0..<5 {
+            if password.isHittable && password.frame.maxY < app.windows.firstMatch.frame.maxY * 0.8 { break }
+            app.swipeUp()
+        }
+        password.tap()
+        password.typeText("LocalOnly123!")
+        var expected = "LocalOnly123!"
+        for _ in 0..<3 {
+            app.buttons["Show password"].tap()
+            let revealed = app.textFields["Password"]
+            XCTAssertTrue(revealed.waitForExistence(timeout: 5))
+            XCTAssertEqual(revealed.value as? String, expected)
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+            revealed.typeText("x")
+            expected += "x"
+            app.buttons["Hide password"].tap()
+            XCTAssertTrue(password.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        }
+    }
     @MainActor func testSaintAndNovenaCalendarSwipesMatchArrowNavigationInEveryMode() {
         let app = launch()
         for family in ["Saints", "Novenas"] {

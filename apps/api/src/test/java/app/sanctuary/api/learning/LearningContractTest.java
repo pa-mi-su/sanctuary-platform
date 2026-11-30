@@ -37,4 +37,22 @@ class LearningContractTest {
       assertEquals(body, mapper.valueToTree(decoded), key);
     }
   }
+  @Test
+  void initialCurriculumHasTwoValidSourcedLessonsPerAudience() throws Exception {
+    var mapper = new ObjectMapper();
+    var lessons = mapper.readValue(Path.of("../../content/learning/initial-curriculum.en.json").toFile(), LessonDraft[].class);
+    assertEquals(6, lessons.length);
+    try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+      for (var lesson : lessons) {
+        assertTrue(factory.getValidator().validate(lesson).isEmpty(), lesson.slug());
+        LearningRules.validate(lesson);
+        assertEquals(5, lesson.questions().size());
+      }
+    }
+    for (var audience : java.util.List.of("family", "explore", "deepen")) {
+      var path = java.util.Arrays.stream(lessons).filter(l -> l.audience().equals(audience)).toList();
+      assertEquals(2, path.size());
+      assertEquals(java.util.Set.of(1, 2), path.stream().map(LessonDraft::position).collect(java.util.stream.Collectors.toSet()));
+    }
+  }
 }

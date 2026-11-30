@@ -197,15 +197,13 @@ describe('Learning lifecycle', () => {
   it('records each reading page and exposes practice only on the last page', async () => {
     await signedIn();
     const open = component.openLesson('lesson-one');
-    http
-      .expectOne(base + '/content/learn/lessons/lesson-one')
-      .flush({
-        id: 'lesson-one',
-        title: 'A lesson',
-        reading: 'First idea.\n\nSecond idea.',
-        sources: [],
-        questions: [question],
-      });
+    http.expectOne(base + '/content/learn/lessons/lesson-one').flush({
+      id: 'lesson-one',
+      title: 'A lesson',
+      reading: 'First idea.\n\nSecond idea.',
+      sources: [],
+      questions: [question],
+    });
     await settle();
     const first = http.expectOne(base + '/me/learn/reading');
     expect(first.request.body).toEqual({ lessonId: 'lesson-one', step: 0 });
@@ -226,5 +224,96 @@ describe('Learning lifecycle', () => {
     await component.start(true);
     expect(requested).toBe(true);
     expect(component.run()).toBeNull();
+  });
+
+  it('discards a failed review when leaving a deck', async () => {
+    await signedIn();
+    const card = (id: string) => ({
+      id,
+      prompt: id,
+      answer: 'Answer',
+      explanation: 'Explanation',
+      sources: [],
+    });
+    const firstLoad = component.loadCards(false);
+    http
+      .expectOne(base + '/content/learn/cards?audience=family')
+      .flush({ items: [card('old-card')], nextCursor: null });
+    await firstLoad;
+    const failed = component.review(true);
+    http.expectOne(base + '/me/learn/review').flush({}, { status: 503, statusText: 'Offline' });
+    await failed;
+    component.back();
+    const secondLoad = component.loadCards(false);
+    http
+      .expectOne(base + '/content/learn/cards?audience=family')
+      .flush({ items: [card('new-card')], nextCursor: null });
+    await secondLoad;
+    expect(component.reviewPending()).toBe(false);
+    const save = component.review(false);
+    const request = http.expectOne(base + '/me/learn/review');
+    expect(request.request.body.questionId).toBe('new-card');
+    expect(request.request.body.remembered).toBe(false);
+    request.flush({});
+    await save;
+  });
+  it('ignores an in-flight lesson-start response after Back', async () => {
+    await signedIn();
+    component.lesson.set({
+      id: 'lesson-one',
+      title: 'Example',
+      reading: 'Paragraph',
+      sources: [],
+      questions: [question],
+    });
+    const start = component.start(false, 'lesson-one');
+    const request = http.expectOne(base + '/me/learn/runs');
+    component.back();
+    request.flush(run);
+    await start;
+    expect(component.run()).toBeNull();
+    expect(component.busy()).toBe(false);
+  });
+  it('retries a failed next-card page without another review write', async () => {
+    await signedIn();
+    const load = component.loadCards(false);
+    http
+      .expectOne(base + '/content/learn/cards?audience=family')
+      .flush({
+        items: [{ id: 'card-one', prompt: 'Q', answer: 'A', explanation: 'E', sources: [] }],
+        nextCursor: 'page-two',
+      });
+    await load;
+    const review = component.review(true);
+    http.expectOne(base + '/me/learn/review').flush({});
+    await settle();
+    http
+      .expectOne(base + '/content/learn/cards?audience=family&after=page-two')
+      .flush({}, { status: 503, statusText: 'Offline' });
+    await review;
+    component.retry();
+    await settle();
+    http.expectNone(base + '/me/learn/review');
+    http
+      .expectOne(base + '/content/learn/cards?audience=family&after=page-two')
+      .flush({ items: [], nextCursor: null });
+    await settle();
+    expect(component.cards()?.items).toEqual([]);
+    expect(component.reviewPending()).toBe(false);
+  });
+  it('retries the original submitted answer after an uncertain response', async () => {
+    await signedIn();
+    component.run.set(run);
+    const answer = component.answer(1);
+    http
+      .expectOne(base + '/me/learn/runs/run-one/answers/question-one')
+      .flush({}, { status: 503, statusText: 'Offline' });
+    await answer;
+    component.retry();
+    const retried = http.expectOne(base + '/me/learn/runs/run-one/answers/question-one');
+    expect(retried.request.body).toEqual({ selected: 1 });
+    retried.flush(run);
+    await settle();
+    expect(component.error()).toBe('');
   });
 });

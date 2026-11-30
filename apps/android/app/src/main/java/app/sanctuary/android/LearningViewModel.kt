@@ -53,6 +53,8 @@ class LearningViewModel(private val repository: LearningDataSource) : ViewModel(
     private var job: Job? = null
     private var pendingStart: LearningStart? = null
     private var pendingReview: LearningReview? = null
+    private var retryWork: (suspend () -> Unit)? = null
+    private var pendingCardsPage: Pair<String, String>? = null
 
     fun owns(id: String?) = owner == id
 
@@ -60,9 +62,14 @@ class LearningViewModel(private val repository: LearningDataSource) : ViewModel(
         get() = owner != null
 
     val reviewPending
-        get() = pendingReview != null
+        get() = pendingReview != null || pendingCardsPage != null
 
     fun retry() {
+        if (pendingCardsPage != null) {
+            perform { fetchCardsPage() }
+            return
+        }
+        retryWork?.let { perform(it); return }
         pendingReadingStep?.let {
             goToReadingPage(it)
             return
@@ -90,10 +97,12 @@ class LearningViewModel(private val repository: LearningDataSource) : ViewModel(
         if (!signedIn || busy) return
         val g = generation
         busy = true
+        retryWork = work
         error = null
         job = viewModelScope.launch {
             try {
                 work()
+                if (g == generation) retryWork = null
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
@@ -120,6 +129,8 @@ class LearningViewModel(private val repository: LearningDataSource) : ViewModel(
         cards = null
         pendingStart = null
         pendingReview = null
+        pendingCardsPage = null
+        retryWork = null
         error = null
         if (id != null)
             perform {
@@ -135,6 +146,7 @@ class LearningViewModel(private val repository: LearningDataSource) : ViewModel(
     fun cancel() {
         generation++
         job?.cancel()
+        retryWork = null
         busy = false
     }
 
@@ -265,6 +277,10 @@ class LearningViewModel(private val repository: LearningDataSource) : ViewModel(
     }
 
     fun review(remembered: Boolean) {
+        if (pendingCardsPage != null) {
+            perform { fetchCardsPage() }
+            return
+        }
         val card = card ?: return
         perform {
             val g = generation
@@ -279,17 +295,27 @@ class LearningViewModel(private val repository: LearningDataSource) : ViewModel(
             pendingReview = null
             if (cardIndex + 1 < (cards?.size ?: 0)) cardIndex++
             else if (cardsCursor != null) {
-                val page = repository.cards(profile.audience ?: "explore", cardsCursor)
+                pendingCardsPage = (profile.audience ?: "explore") to cardsCursor!!
+                fetchCardsPage()
                 if (g != generation) return@perform
-                cards = page.items
-                cardsCursor = page.nextCursor
-                cardIndex = 0
             } else {
                 cards = emptyList()
                 cardIndex = 0
             }
             revealed = false
         }
+    }
+
+    private suspend fun fetchCardsPage() {
+        val pending = pendingCardsPage ?: return
+        val g = generation
+        val page = repository.cards(pending.first, pending.second)
+        if (g != generation) return
+        cards = page.items
+        cardsCursor = page.nextCursor
+        cardIndex = 0
+        revealed = false
+        pendingCardsPage = null
     }
 
     fun leaveActivity() {
@@ -301,6 +327,8 @@ class LearningViewModel(private val repository: LearningDataSource) : ViewModel(
         cards = null
         pendingStart = null
         pendingReview = null
+        pendingCardsPage = null
+        retryWork = null
         error = null
         loadLibrary()
     }

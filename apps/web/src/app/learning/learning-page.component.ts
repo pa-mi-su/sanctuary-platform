@@ -7,6 +7,7 @@ import {
   signal,
   computed,
   untracked,
+  OnDestroy,
 } from '@angular/core';
 import {
   LearningApi,
@@ -344,6 +345,9 @@ import {
               ><img src="learning/explore.jpg" alt="" />
             </button>
           }
+          @if (daily()?.questions?.length === 5) {
+            <p class="muted">Daily challenges reset at 00:00 UTC.</p>
+          }
           @if (library().items.length) {
             <div class="activity-grid">
               <button
@@ -424,12 +428,14 @@ import {
     }
   </section>`,
 })
-export class LearningPageComponent {
+export class LearningPageComponent implements OnDestroy {
   accountKey = input('');
   close = output<void>();
   signIn = output<void>();
   private api = inject(LearningApi);
   private generation = 0;
+  private retryWork: (() => Promise<void>) | null = null;
+  private pendingCardsPage: { audience: Audience; cursor: string } | null = null;
   readonly busy = signal(false);
   readonly error = signal('');
   readonly profile = signal<LearningProfile>({});
@@ -518,6 +524,8 @@ export class LearningPageComponent {
     this.cards.set(null);
     this.pendingStart = null;
     this.pendingReview = null;
+    this.pendingCardsPage = null;
+    this.retryWork = null;
     this.error.set('');
     this.busy.set(false);
     this.library.set({ items: [], nextCursor: null });
@@ -531,9 +539,11 @@ export class LearningPageComponent {
     if (this.busy()) return;
     const generation = this.generation;
     this.busy.set(true);
+    this.retryWork = work;
     this.error.set('');
     try {
       await work();
+      if (generation === this.generation) this.retryWork = null;
     } catch (e) {
       if (generation === this.generation)
         this.error.set(
@@ -600,6 +610,7 @@ export class LearningPageComponent {
     });
   }
   changePath() {
+    this.abandonActivity();
     this.chosen.set(null);
     this.profile.set({});
     this.assessing.set(false);
@@ -630,6 +641,7 @@ export class LearningPageComponent {
     await this.perform(async () => {
       const generation = this.generation;
       const l = await this.api.request<LearningLesson>('/content/learn/lessons/' + id);
+      if (generation !== this.generation) return;
       await this.api.request('/me/learn/reading', 'POST', { lessonId: id, step: 0 });
       if (generation === this.generation) {
         this.readingStep.set(0);
@@ -714,6 +726,10 @@ export class LearningPageComponent {
     });
   }
   async review(remembered: boolean) {
+    if (this.pendingCardsPage) {
+      await this.perform(() => this.fetchCardsPage());
+      return;
+    }
     const deck = this.cards(),
       card = deck?.items[this.cardIndex()];
     if (!deck || !card) return;
@@ -728,12 +744,9 @@ export class LearningPageComponent {
       this.pendingReview = null;
       if (this.cardIndex() + 1 < deck.items.length) this.cardIndex.update((i) => i + 1);
       else if (deck.nextCursor) {
-        const page = await this.api.request<LearningPage<LearningCard>>(
-          '/content/learn/cards?audience=' + this.profile().audience + '&after=' + deck.nextCursor,
-        );
+        this.pendingCardsPage = { audience: this.profile().audience!, cursor: deck.nextCursor };
+        await this.fetchCardsPage();
         if (generation !== this.generation) return;
-        this.cards.set(page);
-        this.cardIndex.set(0);
       } else {
         this.cards.set({ items: [], nextCursor: null });
         this.cardIndex.set(0);
@@ -741,10 +754,37 @@ export class LearningPageComponent {
       this.revealed.set(false);
     });
   }
+  private async fetchCardsPage() {
+    const pending = this.pendingCardsPage;
+    if (!pending) return;
+    const generation = this.generation;
+    const page = await this.api.request<LearningPage<LearningCard>>(
+      '/content/learn/cards?audience=' + pending.audience + '&after=' + pending.cursor,
+    );
+    if (generation !== this.generation) return;
+    this.cards.set(page);
+    this.cardIndex.set(0);
+    this.revealed.set(false);
+    this.pendingCardsPage = null;
+  }
+  private abandonActivity() {
+    this.generation++;
+    this.busy.set(false);
+    this.error.set('');
+    this.retryWork = null;
+    this.pendingStart = null;
+    this.pendingReview = null;
+    this.pendingReadingStep = null;
+    this.pendingCardsPage = null;
+  }
+  ngOnDestroy() {
+    this.abandonActivity();
+  }
   reviewPending() {
-    return this.pendingReview !== null;
+    return this.pendingReview !== null || this.pendingCardsPage !== null;
   }
   back() {
+    this.abandonActivity();
     if (this.run() || this.lesson() || this.cards()) {
       this.run.set(null);
       this.lesson.set(null);
@@ -756,6 +796,14 @@ export class LearningPageComponent {
     this.revealTop();
   }
   retry() {
+    if (this.pendingCardsPage) {
+      this.perform(() => this.fetchCardsPage());
+      return;
+    }
+    if (this.retryWork) {
+      this.perform(this.retryWork);
+      return;
+    }
     if (this.pendingReadingStep !== null) {
       this.goToReadingPage(this.pendingReadingStep);
       return;

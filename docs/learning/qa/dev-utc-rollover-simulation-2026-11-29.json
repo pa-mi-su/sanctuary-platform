@@ -1,0 +1,63 @@
+{
+  "verificationMode": "simulated UTC rollover",
+  "passed": true,
+  "checkedAtUtc": "2026-11-30T03:22:10.469635+00:00",
+  "productionClockChanged": false,
+  "devClockChanged": false,
+  "testScopedClock": true,
+  "testClockZone": "America/Los_Angeles",
+  "transport": "Spring MockMvc HTTP/security/controller/service stack",
+  "persistence": "isolated local PostgreSQL test database",
+  "testSource": "apps/api/src/test/java/app/sanctuary/api/learning/LearningUtcRolloverHttpIntegrationTest.java",
+  "testSourceSha256": "a3a2d913cdd2e82c1049ae91b34215558cc5464d936d251e1c5b5ec158af803b",
+  "scenarioDates": [
+    "2026-11-30",
+    "2026-12-31",
+    "2028-02-28"
+  ],
+  "boundaryInstants": [
+    "2026-12-01T00:00:00Z",
+    "2027-01-01T00:00:00Z",
+    "2028-02-29T00:00:00Z"
+  ],
+  "audiences": [
+    "family",
+    "explore",
+    "deepen"
+  ],
+  "audienceJourneys": 9,
+  "assertedChecks": [
+    "Current-day scheduled questions and exact next UTC reset before midnight",
+    "Different curated next-day questions and next reset at midnight",
+    "Expired unanswered questions return HTTP 409",
+    "Duplicate answers preserve the first answer and score after expiry",
+    "Old snapshots and start-request aliases remain stable",
+    "Review retries preserve stage and due timestamp",
+    "Reading progress remains monotonic",
+    "New next-day runs are distinct, empty and shared across sessions",
+    "All five next-day answers are graded and completion persists across sessions",
+    "Next-day completion cannot alter the old run",
+    "Other accounts cannot read owned runs and receive independent daily runs",
+    "Account learning profiles remain isolated and unchanged"
+  ],
+  "fullApiSuite": {
+    "tests": 142,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "rolloverSuite": {
+    "tests": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "fixtureRowsRemaining": {
+    "users": 0,
+    "lessons": 0,
+    "dailySets": 0,
+    "audits": 0
+  },
+  "realMidnightObserver": "cancelled at user request before fixture creation or any DEV start request",
+  "step5Started": false
+}

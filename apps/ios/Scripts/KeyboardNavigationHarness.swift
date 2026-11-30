@@ -83,7 +83,7 @@ private struct KeyboardRegressionForm: View {
     }
     private func restoreFocus() async {
         guard restorePassword else { return }
-        await Task.yield()
+        try? await Task.sleep(nanoseconds: 50_000_000)
         guard !Task.isCancelled, restorePassword else { return }
         focus = .password
         restorePassword = false
@@ -96,6 +96,14 @@ private struct KeyboardRegressionForm: View {
                 "keyboard": NSCoder.string(for: keyboard), "focus": String(describing: focus), "covered": covered]
     }
     private func settle() async { try? await Task.sleep(nanoseconds: 1_200_000_000) }
+    private func waitForKeyboard() async {
+        // Simulator cold starts may deliver the first keyboard notification
+        // after the normal animation interval. Assert settled geometry.
+        for _ in 0..<80 {
+            if covered && !keyboard.isEmpty && focusedFieldIsVisible() { return }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+    }
     private func verify() async {
         await settle()
         let baseline = navigation
@@ -104,17 +112,21 @@ private struct KeyboardRegressionForm: View {
         password = "LocalOnly123!"
         focus = .email
         await settle()
+        await waitForKeyboard()
         let emailGeometry = geometry()
         checks["docked email keyboard does not lift navigation"] = covered
         checks["focused email is visible above keyboard"] = focusedFieldIsVisible()
         focus = .password
         await settle()
+        await waitForKeyboard()
         let passwordGeometry = geometry()
         checks["secure password keyboard does not lift navigation"] = covered
         checks["focused password is visible above keyboard"] = focusedFieldIsVisible()
         restorePassword = true
+        focus = nil
         revealed = true
         await settle()
+        await waitForKeyboard()
         let revealGeometry = geometry()
         checks["password reveal retains focus and keyboard"] = focus == .password && covered
         checks["revealed password remains visible"] = focusedFieldIsVisible()

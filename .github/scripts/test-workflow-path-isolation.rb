@@ -131,7 +131,7 @@ class WorkflowPathIsolationTest < Minitest::Test
   def test_ios_caches_separate_sdk_configuration_and_preserve_runners
     jobs = workflow('ios-pipeline.yml').fetch('jobs')
     jobs.each do |name, job|
-      assert_equal 'macos-15-intel', job.fetch('runs-on')
+      assert_equal(name == 'validate' ? 'macos-15' : 'macos-15-intel', job.fetch('runs-on'))
       steps = job.fetch('steps')
       packages = steps.find { |step| step['name'] == 'Cache Swift packages' }.fetch('with')
       assert_includes packages.fetch('key'), 'runner.arch'
@@ -145,12 +145,34 @@ class WorkflowPathIsolationTest < Minitest::Test
     end
   end
 
+  def test_ios_ui_gate_builds_once_and_keeps_all_journeys
+    job = workflow('ios-pipeline.yml').fetch('jobs').fetch('validate')
+    assert_equal 35, job.fetch('timeout-minutes')
+    steps = job.fetch('steps')
+    cache = steps.find { |step| step['name'] == 'Cache simulator compilation' }.fetch('with')
+    assert_includes cache.fetch('path'), 'SanctuaryGestureDerivedData'
+    scripts = steps.map { |step| step.fetch('run', '') }.join("\n")
+    assert_equal 1, scripts.scan('build-for-testing').size
+    assert_equal 1, scripts.scan('test-without-building').size
+    assert_includes scripts, 'apps/ios/Scripts/GestureUITests.swift apps/ios/Scripts/LearningUITests.swift'
+    assert_includes scripts, 'simctl bootstatus'
+    assert_includes scripts, '--runtime-version 18.6'
+    assert_includes scripts, '-test-timeouts-enabled YES'
+    refute_includes scripts, 'for attempt in 1 2 3'
+    refute_includes scripts, '-only-testing:'
+    refute_includes scripts, '-skip-testing:'
+    %w[.github/scripts/ios-run-phase.sh .github/scripts/ios-select-simulator.py .github/scripts/test-ios-pipeline.py].each do |path|
+      assert triggers?('ios-pipeline.yml', 'pull_request', path)
+      refute triggers?('ios-pipeline.yml', 'push', path)
+    end
+  end
+
   def test_only_simulator_validation_restricts_the_architecture
     source = File.read(File.join(__dir__, '..', 'workflows', 'ios-pipeline.yml'))
     assert_equal 1, source.scan('ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES').size
     jobs = workflow('ios-pipeline.yml').fetch('jobs')
     run = jobs.fetch('validate').fetch('steps').find { |step| step['name'] == 'Build iOS app for simulator' }.fetch('run')
-    assert_includes run, 'SanctuarySimulatorDerivedData'
+    assert_includes run, 'SanctuaryGestureDerivedData'
     assert_includes run, 'SanctuarySourcePackages'
     assert_includes run, '-showBuildTimingSummary'
     jobs.reject { |name, _| name == 'validate' }.each_value do |job|
@@ -174,4 +196,13 @@ class WorkflowPathIsolationTest < Minitest::Test
       refute triggers?(name, 'push', 'contracts/learning/v1/examples.json')
     end
   end
+  def test_learning_recovery_and_curriculum_changes_select_validation_only
+    assert triggers?('ios-pipeline.yml', 'pull_request', 'scripts/verify-ios-learning-recovery.sh')
+    refute triggers?('ios-pipeline.yml', 'push', 'scripts/verify-ios-learning-recovery.sh')
+    %w[api-dev-deploy.yml api-prod-deploy.yml].each do |name|
+      assert triggers?(name, 'pull_request', 'content/learning/initial-curriculum.en.json')
+      refute triggers?(name, 'push', 'content/learning/initial-curriculum.en.json')
+    end
+  end
+
 end

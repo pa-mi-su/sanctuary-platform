@@ -833,6 +833,7 @@ struct AccountAccessView: View {
 
                 Button {
                     pendingPasswordFocus = focus
+                    focusedField = nil
                     isRevealed.wrappedValue.toggle()
                 } label: {
                     Image(systemName: isRevealed.wrappedValue ? "eye.slash.fill" : "eye.fill")
@@ -864,7 +865,9 @@ struct AccountAccessView: View {
 
     private func restorePasswordFocus(_ field: AccountAccessField) async {
         guard pendingPasswordFocus == field else { return }
-        await Task.yield()
+        // Let the removed secure/plain field finish resigning before the
+        // replacement claims focus; otherwise its deferred blur can win.
+        try? await Task.sleep(nanoseconds: 50_000_000)
         guard !Task.isCancelled, pendingPasswordFocus == field else { return }
         focusedField = field
         pendingPasswordFocus = nil

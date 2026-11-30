@@ -161,6 +161,7 @@ struct HomeView: View {
                     .frame(maxWidth: contentWidth)
                     .frame(maxWidth: .infinity)
                 }
+                .accessibilityIdentifier("sanctuary.home.scroll")
                 .coordinateSpace(name: "homeScroll")
                 .onPreferenceChange(HomeHeroVisibilityKey.self) { heroIsVisible = $0 > 0 }
                 .background(AppTheme.homeSurface, ignoresSafeAreaEdges: [])

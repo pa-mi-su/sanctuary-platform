@@ -1,0 +1,32 @@
+{
+  "environment": "DEV",
+  "checkedAtUtc": "2026-11-30T02:54:52.138354+00:00",
+  "apiCodeRevision": "27fe111c89850cf5724fd53d461885d86c8b6bf1",
+  "apiDeployment": "https://github.com/pa-mi-su/sanctuary-platform/actions/runs/46342956332",
+  "browser": "Firefox",
+  "liveUiChecks": [
+    "Guest learning sign-in prompt opened the normal account flow",
+    "Normal password sign-in automatically returned to learning without another Home-card click",
+    "The previously selected family path loaded both published lessons and the daily challenge",
+    "The returned browser session opened real lesson text and saved reading state",
+    "The pre-fix session also recovered after the scoped-cookie fix through the normal refresh flow",
+    "Browser sign-out restored the guest boundary; only the created test tab was closed"
+  ],
+  "cookieOnlyChecks": {
+    "environment": "DEV",
+    "checkedAtUtc": "2026-11-30T02:53:04.453805+00:00",
+    "authorizationHeadersUsed": false,
+    "checks": [
+      "Normal web login issues Secure/HttpOnly identity cookies scoped to /me and /content/learn",
+      "Progress, library, daily, cards and lesson endpoints authenticate using browser cookies only",
+      "Logout removes both identity paths and refresh cookie; progress and learning content then reject guest requests"
+    ],
+    "passed": true
+  },
+  "disposableMemberCleanupVerified": true,
+  "temporaryCredentialsRemoved": true,
+  "step5Started": false,
+  "realMidnightStatus": "cancelled at user request; replaced by verified simulated rollover",
+  "rolloverVerificationCompleted": true,
+  "rolloverEvidence": "dev-utc-rollover-simulation-2026-11-29.json"
+}

@@ -25,12 +25,22 @@ import Foundation
   private var operation: Task<Void, Never>?
   private var pendingStart: LearningStart?
   private var pendingReview: LearningReview?
+  private var retryWork: (() async throws -> Void)?
+  private var pendingCardsPage: (audience: String, cursor: String)?
   init(api: SanctuaryAPIClient, accounts: AccountSessionStore) {
     self.api = api
     self.accounts = accounts
   }
-  var reviewPending: Bool { pendingReview != nil }
+  var reviewPending: Bool { pendingReview != nil || pendingCardsPage != nil }
   func retry() {
+    if pendingCardsPage != nil {
+      perform { [self] in try await fetchCardsPage() }
+      return
+    }
+    if let retryWork {
+      perform(retryWork)
+      return
+    }
     if let pendingReadingStep {
       goToReadingPage(pendingReadingStep)
       return
@@ -62,10 +72,14 @@ import Foundation
     }
     guard !busy else { return }
     busy = true
+    retryWork = work
     error = nil
     let captured = generation
     operation = Task { [weak self] in
-      do { try await work() } catch is CancellationError {} catch {
+      do {
+        try await work()
+        if self?.generation == captured { self?.retryWork = nil }
+      } catch is CancellationError {} catch {
         if self?.generation == captured {
           self?.error =
             "We couldn’t finish that request. Your saved progress is safe. Please retry."
@@ -106,6 +120,8 @@ import Foundation
     cards = nil
     pendingStart = nil
     pendingReview = nil
+    pendingCardsPage = nil
+    retryWork = nil
     if signedIn {
       perform { [self] in
         let g = generation
@@ -255,6 +271,10 @@ import Foundation
     }
   }
   func review(_ remembered: Bool) {
+    if pendingCardsPage != nil {
+      perform { [self] in try await fetchCardsPage() }
+      return
+    }
     guard let card else { return }
     perform { [self] in
       let g = generation
@@ -272,15 +292,9 @@ import Foundation
       if cardIndex + 1 < (cards?.count ?? 0) {
         cardIndex += 1
       } else if let cursor = cardsCursor {
-        let page: LearningPage<LearningCard> = try await authorized {
-          try await api.learningGet(
-            path: "content/learn/cards?audience=\(profile.audience ?? "explore")&after=\(cursor)",
-            token: $0)
-        }
+        pendingCardsPage = (profile.audience ?? "explore", cursor)
+        try await fetchCardsPage()
         guard g == generation else { return }
-        cards = page.items
-        cardsCursor = page.nextCursor
-        cardIndex = 0
       } else {
         cards = []
         cardIndex = 0
@@ -288,9 +302,24 @@ import Foundation
       revealed = false
     }
   }
+  private func fetchCardsPage() async throws {
+    guard let pending = pendingCardsPage else { return }
+    let g = generation
+    let page: LearningPage<LearningCard> = try await authorized {
+      try await api.learningGet(
+        path: "content/learn/cards?audience=\(pending.audience)&after=\(pending.cursor)", token: $0)
+    }
+    guard g == generation else { return }
+    cards = page.items
+    cardsCursor = page.nextCursor
+    cardIndex = 0
+    revealed = false
+    pendingCardsPage = nil
+  }
   func cancel() {
     generation = UUID()
     operation?.cancel()
+    retryWork = nil
     busy = false
   }
   func leaveActivity() {
@@ -302,6 +331,7 @@ import Foundation
     cards = nil
     pendingStart = nil
     pendingReview = nil
+    pendingCardsPage = nil
     error = nil
     loadLibrary()
   }
