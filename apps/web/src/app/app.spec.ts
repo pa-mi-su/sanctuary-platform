@@ -1,3 +1,5 @@
+import { Subject, of } from 'rxjs';
+import { SanctuaryApiService, NovenaDetail, UserNovenaCommitment } from './core/api/sanctuary-api.service';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { App } from './app';
@@ -33,6 +35,63 @@ describe('App', () => {
 
   afterEach(() => {
     window.history.replaceState({}, '', '/');
+  });
+
+  it('saves completion before congratulating, retries reset, and starts a fresh cycle', () => {
+    const facade = TestBed.inject(AppShellFacade);
+    const api = TestBed.inject(SanctuaryApiService);
+    vi.spyOn(facade, 'isAuthenticated').mockReturnValue(true);
+    vi.spyOn(facade, 'novenaDetail').mockReturnValue({ id: 'cycle', title: 'Cycle', days: Array.from({ length: 9 }, (_, i) => ({ dayNumber: i + 1 })) } as unknown as NovenaDetail);
+    vi.spyOn(facade, 'selectedNovenaDay').mockReturnValue({ dayNumber: 9 } as never);
+    vi.spyOn(facade, 'userNovenaCommitments').mockReturnValue([{ novenaId: 'cycle', startedAt: '2026-01-01T00:00:00Z', currentDay: 9, completedDays: [1,2,3,4,5,6,7,8], status: 'active' } as UserNovenaCommitment]);
+    const saved = new Subject<UserNovenaCommitment>();
+    const save = vi.spyOn(api, 'saveNovenaCommitment').mockReturnValue(saved);
+    facade.completeSelectedNovenaDay();
+    facade.completeSelectedNovenaDay();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(facade.completedNovenaTitle()).toBeNull();
+    saved.next({} as UserNovenaCommitment);
+    saved.complete();
+    expect(facade.completedNovenaTitle()).toBe('Cycle');
+    expect(facade.selectedNovenaProgress()?.completedDays).toEqual([1,2,3,4,5,6,7,8,9]);
+    const reset = new Subject<void>();
+    const remove = vi.spyOn(api, 'deleteNovenaCommitment').mockReturnValue(reset);
+    facade.closeCompletionModal();
+    facade.closeCompletionModal();
+    expect(remove).toHaveBeenCalledTimes(1);
+    reset.error(new Error('offline'));
+    expect(facade.completedNovenaTitle()).toBe('Cycle');
+    expect(facade.selectedNovenaProgress()?.completedDays).toEqual([1,2,3,4,5,6,7,8,9]);
+    expect(facade.novenaSaveError()).toBe(true);
+    remove.mockReturnValue(of(undefined));
+    facade.closeCompletionModal();
+    expect(facade.completedNovenaTitle()).toBeNull();
+    expect(facade.novenaSaveError()).toBe(false);
+    expect(facade.selectedNovenaProgress()).toBeNull(); // The old server-list snapshot cannot resurrect it.
+    save.mockReturnValue(of({} as UserNovenaCommitment));
+    facade.startSelectedNovena();
+    const request = save.mock.calls[1][1];
+    expect(request.currentDay).toBe(1);
+    expect(request.completedDays).toEqual([]);
+    expect(request.status).toBe('active');
+    expect(facade.selectedNovenaProgress()?.completedDays).toEqual([]);
+  });
+
+  it('does not congratulate on a failed final-day save', () => {
+    const facade = TestBed.inject(AppShellFacade);
+    const api = TestBed.inject(SanctuaryApiService);
+    vi.spyOn(facade, 'isAuthenticated').mockReturnValue(true);
+    vi.spyOn(facade, 'novenaDetail').mockReturnValue({ id: 'failed-cycle', title: 'Cycle', days: [{ dayNumber: 1 }] } as unknown as NovenaDetail);
+    vi.spyOn(facade, 'selectedNovenaDay').mockReturnValue({ dayNumber: 1 } as never);
+    vi.spyOn(facade, 'selectedNovenaProgress').mockReturnValue({ novenaId: 'failed-cycle', startedAt: '2026-01-01T00:00:00Z', currentDay: 1, completedDays: [], status: 'active' });
+    const save = new Subject<UserNovenaCommitment>();
+    vi.spyOn(api, 'saveNovenaCommitment').mockReturnValue(save);
+    facade.completeSelectedNovenaDay();
+    save.error(new Error('offline'));
+    expect(facade.completedNovenaTitle()).toBeNull();
+    expect(facade.novenaSavePending()).toBe(false);
+    expect(facade.novenaSaveError()).toBe(true);
+    expect(facade.localNovenaProgress()['failed-cycle'].completedDays).toEqual([]);
   });
 
   it('should create the app', () => {

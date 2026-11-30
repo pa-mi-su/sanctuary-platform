@@ -107,11 +107,12 @@ type AppLanguage = 'en' | 'es' | 'pl';
               {{ isNovenaFavorite() ? t('Saved to Favorites', 'Guardado en favoritos', 'Zapisano w ulubionych') : t('Add to Favorites', 'Agregar a favoritos', 'Dodaj do ulubionych') }}
             </button>
             @if (!novenaProgress()) {
-              <button class="primary-action" type="button" (click)="requestProtectedAction('start-novena', startNovena)">{{ t('Start Novena', 'Comenzar novena', 'Rozpocznij nowennę') }}</button>
-            } @else if (novenaProgress()!.status === 'active' || novenaProgress()!.status === 'paused') {
-              <button class="danger-action" type="button" (click)="stopNovena.emit()">{{ t('Stop Novena', 'Detener novena', 'Zatrzymaj nowennę') }}</button>
+              <button class="primary-action" type="button" [disabled]="novenaSavePending()" (click)="requestProtectedAction('start-novena', startNovena)">{{ t('Start Novena', 'Comenzar novena', 'Rozpocznij nowennę') }}</button>
+            } @else if (novenaProgress()!.status === 'active' || novenaProgress()!.status === 'paused' || novenaProgress()!.status === 'completed') {
+              <button class="danger-action" type="button" [disabled]="novenaSavePending()" (click)="stopNovena.emit()">{{ t('Stop Novena', 'Detener novena', 'Zatrzymaj nowennę') }}</button>
             }
           </div>
+          @if (novenaSaveError()) { <p role="alert">{{ t('We couldn’t save your progress. Please try again.', 'No pudimos guardar tu progreso. Inténtalo de nuevo.', 'Nie udało się zapisać postępu. Spróbuj ponownie.') }}</p> }
           <div class="detail-hero">
             <div class="detail-image" [style.background-image]="imageStyle(novenaDetail()!.imageUrl)"></div>
             <div class="detail-meta">
@@ -128,14 +129,14 @@ type AppLanguage = 'en' | 'es' | 'pl';
             </section>
           }
           @if (novenaDetail()!.days.length) {
-            @if (novenaProgress()) {
+            @if (isAuthenticated()) {
               <section class="progress-card">
                 <div>
-                  <strong>{{ novenaProgressLabel(novenaDetail()!, novenaProgress()!) }}</strong>
-                  <span>{{ novenaProgress()!.status === 'completed' ? 'Completed' : 'In progress' }}</span>
+                  <strong>{{ novenaProgressLabel(novenaDetail()!, novenaProgress()) }}</strong>
+                  <span>{{ novenaProgress()?.status === 'completed' ? 'Completed' : novenaProgress() ? 'In progress' : 'Not started' }}</span>
                 </div>
-                <div class="progress-bar">
-                  <span [style.width.%]="novenaProgressPercent(novenaDetail()!, novenaProgress()!)"></span>
+                <div class="progress-bar" role="progressbar" aria-label="Novena progress" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="novenaProgressPercent(novenaDetail()!, novenaProgress())">
+                  <span [style.width.%]="novenaProgressPercent(novenaDetail()!, novenaProgress())"></span>
                 </div>
               </section>
             }
@@ -171,8 +172,8 @@ type AppLanguage = 'en' | 'es' | 'pl';
                 @if (selectedNovenaDay()!.prayer) {
                   <p class="detail-copy"><strong>Prayer:</strong> {{ selectedNovenaDay()!.prayer }}</p>
                 }
-                @if (novenaProgress() && !isDayCompleted(selectedNovenaDay()!.dayNumber)) {
-                  <button class="primary-action" type="button" (click)="completeNovenaDay.emit()">
+                @if (novenaProgress()?.status === 'active' && selectedNovenaDay()!.dayNumber === novenaProgress()!.currentDay && !isDayCompleted(selectedNovenaDay()!.dayNumber)) {
+                  <button class="primary-action" type="button" [disabled]="novenaSavePending()" (click)="completeNovenaDay.emit()">
                     Mark Day {{ selectedNovenaDay()!.dayNumber }} Complete
                   </button>
                 } @else if (novenaProgress()) {
@@ -196,6 +197,8 @@ export class ContentDetailModalComponent {
   readonly selectedNovenaDay = input<NovenaDayDetail | null>(null);
   readonly novenaProgress = input<NovenaProgress | null>(null);
   readonly isAuthenticated = input<boolean>(false);
+  readonly novenaSavePending = input(false);
+  readonly novenaSaveError = input(false);
   readonly isSaintFavorite = input<boolean>(false);
   readonly isNovenaFavorite = input<boolean>(false);
   readonly isPrayerFavorite = input<boolean>(false);
@@ -282,16 +285,16 @@ export class ContentDetailModalComponent {
     return this.novenaProgress()?.completedDays.includes(dayNumber) ?? false;
   }
 
-  protected novenaProgressPercent(novena: NovenaDetail, progress: NovenaProgress): number {
+  protected novenaProgressPercent(novena: NovenaDetail, progress: NovenaProgress | null): number {
     if (novena.days.length === 0) {
       return 0;
     }
 
-    return Math.round((progress.completedDays.length / novena.days.length) * 100);
+    return Math.min(100, Math.round((new Set(progress?.completedDays ?? []).size / novena.days.length) * 100));
   }
 
-  protected novenaProgressLabel(novena: NovenaDetail, progress: NovenaProgress): string {
-    return `${progress.completedDays.length} of ${novena.days.length} days complete`;
+  protected novenaProgressLabel(novena: NovenaDetail, progress: NovenaProgress | null): string {
+    return `${new Set(progress?.completedDays ?? []).size} of ${novena.days.length} days complete`;
   }
 
   protected t(english: string, spanish: string, polish: string): string {

@@ -174,3 +174,13 @@ Markdown-only changes under `apps/android` do not start this workflow. Updating 
 - `../../docs/android-play-console-setup.md`
 - `../../docs/android-rollout-plan.md`
 - `../../.github/workflows/android-pipeline.yml`
+
+## Novena cycle progress
+
+Signed-in novena detail shows completed-day progress. The bar animates as progress
+changes and respects the platform motion preference. After the final day is saved,
+a congratulations dialog appears. Done removes that cycle's saved commitment;
+the novena returns to day one with no completed days and can be started again.
+A failed reset preserves the completed cycle for retry. Previously completed
+cycles remain removable with Stop Novena. Me no longer lists completed novenas.
+Prayer/novena reminder definitions remain separate from this cycle reset.

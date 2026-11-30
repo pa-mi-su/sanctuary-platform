@@ -65,4 +65,28 @@ describe('ContentDetailModalComponent', () => {
 
     expect(accountRequired).toHaveBeenCalledWith('start-novena');
   });
+  it('keeps completed novenas stoppable and exposes full progress', () => {
+    const fixture = TestBed.createComponent(ContentDetailModalComponent);
+    fixture.componentRef.setInput('novenaDetail', { ...novena, days: [{ dayNumber: 1 }] });
+    fixture.componentRef.setInput('isAuthenticated', true);
+    fixture.componentRef.setInput('novenaProgress', { currentDay: 1, completedDays: [1], status: 'completed' });
+    const stop = vi.spyOn(fixture.componentInstance.stopNovena, 'emit');
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('.danger-action') as HTMLButtonElement;
+    expect(button.textContent).toContain('Stop Novena');
+    button.click();
+    expect(stop).toHaveBeenCalledOnce();
+    expect(fixture.nativeElement.querySelector('[role="progressbar"]').getAttribute('aria-valuenow')).toBe('100');
+  });
+
+  it('shows zero progress before a cycle and disables mutations while saving', () => {
+    const fixture = TestBed.createComponent(ContentDetailModalComponent);
+    fixture.componentRef.setInput('novenaDetail', { ...novena, days: [{ dayNumber: 1 }] });
+    fixture.componentRef.setInput('isAuthenticated', true);
+    fixture.componentRef.setInput('novenaSavePending', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="progressbar"]').getAttribute('aria-valuenow')).toBe('0');
+    expect(fixture.nativeElement.querySelector('.primary-action').disabled).toBe(true);
+  });
+
 });

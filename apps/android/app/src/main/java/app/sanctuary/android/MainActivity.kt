@@ -27,6 +27,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -2127,11 +2129,6 @@ private fun MeScreen(
             }
         }
 
-        MeSectionCard(title=l10n.t("me.completed")) {
-            val completed=progress.commitments.filter { it.status == CommitmentStatus.Completed }
-            if(completed.isEmpty())Text(l10n.t("me.noCompleted"),color=Color.LightGray)
-            completed.forEach { item -> LinkedMeRow(title=progress.novenaTitles[item.novenaId] ?: item.novenaId,subtitle=null,onClick={onOpenNovena(item.novenaId)}) }
-        }
         MeSectionCard(title = l10n.t("me.favoriteSaints")) {
             if (favoriteSaints.isEmpty()) {
                 Text(l10n.t("me.noneFavoriteSaints"), color = Color(0xFFD0DFEA))
@@ -3829,7 +3826,7 @@ private fun NovenaDetailSheet(
         .filter { it.novenaId == detail.id }
         .maxByOrNull { it.updatedAt }
     val orderedDays = detail.days.sortedBy { it.dayNumber }
-    var selectedDay by rememberSaveable(detail.id) {
+    var selectedDay by rememberSaveable(detail.id, session.profile?.userId) {
         mutableStateOf(activeCommitment?.currentDay?.coerceIn(1, maxOf(1, detail.durationDays)) ?: orderedDays.firstOrNull()?.dayNumber ?: 1)
     }
     val selectedDayDetail = orderedDays.firstOrNull { it.dayNumber == selectedDay }
@@ -3837,6 +3834,26 @@ private fun NovenaDetailSheet(
         !isStarting &&
         activeCommitment == null &&
         latestCommitment?.status != CommitmentStatus.Completed
+    val isStopping = detail.id in progress.pendingNovenaStops
+    val isCompleting = detail.id in progress.pendingNovenaCompletions
+    var completionRequested by rememberSaveable(detail.id, session.profile?.userId) { mutableStateOf(false) }
+    var showCongratulations by rememberSaveable(detail.id, session.profile?.userId) { mutableStateOf(false) }
+    LaunchedEffect(latestCommitment?.status, isCompleting, progress.error) {
+        if (completionRequested && !isCompleting) {
+            showCongratulations = latestCommitment?.status == CommitmentStatus.Completed && progress.error == null
+            completionRequested = false
+        }
+    }
+    LaunchedEffect(latestCommitment, isStopping) {
+        if (!isStopping && latestCommitment == null) {
+            showCongratulations = false
+            selectedDay = 1
+        }
+    }
+    val total = maxOf(1, detail.durationDays)
+    val completedDays = (latestCommitment?.completedDays?.distinct()?.size ?: 0).coerceIn(0, total)
+    // Compose animation uses the system animator duration scale (zero disables motion).
+    val displayedProgress by animateFloatAsState(completedDays.toFloat() / total, label = "Novena progress")
     val completionLabel = when {
         latestCommitment?.status == CommitmentStatus.Completed -> l10n.t("detail.completed")
         activeCommitment != null -> "${l10n.t("detail.completeDay")} ${activeCommitment.currentDay}"
@@ -3983,14 +4000,18 @@ private fun NovenaDetailSheet(
             isStarting -> {
                 PrimaryButton(l10n.t("detail.startNovena"), true, onClick = {})
             }
-            activeCommitment != null -> {
-                PrimaryButton(l10n.t("detail.stopNovena"), false, onClick = { onStop(detail.id) })
+            activeCommitment != null || latestCommitment?.status == CommitmentStatus.Completed -> {
+                PrimaryButton(l10n.t("detail.stopNovena"), isStopping || isCompleting, onClick = { onStop(detail.id) })
             }
             canStart -> {
                 PrimaryButton(l10n.t("detail.startNovena"), false, onClick = { onStart(detail.id) })
             }
         }
 
+        if (session.status == SessionStatus.Authenticated) {
+            Text("$completedDays / $total", color = Color.White)
+            LinearProgressIndicator(progress = { displayedProgress }, modifier = Modifier.fillMaxWidth())
+        }
         DetailSectionCard(title = "${l10n.t("calendar.dayNumberPrefix")} $selectedDay") {
             if (selectedDayDetail == null) {
                 Text(l10n.t("detail.noDayContent"), color = Color(0xFFD0DFEA), lineHeight = 22.sp)
@@ -4021,8 +4042,8 @@ private fun NovenaDetailSheet(
         if (session.status == SessionStatus.Authenticated && (activeCommitment != null || latestCommitment?.status == CommitmentStatus.Completed)) {
             Button(
                 border = BorderStroke(1.dp, SanctuaryCardBorder),
-                onClick = { onCompleteDay(detail.id, detail.durationDays) },
-                enabled = latestCommitment?.status != CommitmentStatus.Completed && detail.id !in progress.pendingNovenaCompletions,
+                onClick = { completionRequested = true; onCompleteDay(detail.id, detail.durationDays) },
+                enabled = latestCommitment?.status != CommitmentStatus.Completed && !isCompleting && !isStopping,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2B728D)),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -4031,6 +4052,19 @@ private fun NovenaDetailSheet(
             }
         }
 
+    }
+    if (showCongratulations) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text(l10n.t("novena.congratulations")) },
+            text = { Column {
+                Text(l10n.t("novena.finished"))
+                progress.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            } },
+            confirmButton = {
+                Button(enabled = !isStopping, onClick = { onStop(detail.id) }) { Text(l10n.t("novena.done")) }
+            }
+        )
     }
 }
 

@@ -100,6 +100,12 @@ export class AppShellFacade {
   readonly localNovenaProgress = signal<Record<string, LocalNovenaProgress>>(this.loadLocalNovenaProgress());
   readonly favoriteOverrides = signal<Record<string, boolean>>({});
   readonly completedNovenaTitle = signal<string | null>(null);
+  readonly novenaSavePending = signal(false);
+  readonly novenaSaveError = signal(false);
+  private completedNovenaId: string | null = null;
+  private completedNovenaOwner: string | undefined;
+  private novenaProgressRevision = 0;
+  private readonly savedNovenaProgress = signal<Record<string, { owner: string | undefined; progress: LocalNovenaProgress | null }>>({});
   readonly savePreferencesPending = signal(false);
   readonly savePreferencesMessage = signal<string | null>(null);
   readonly savePreferencesError = signal(false);
@@ -319,11 +325,18 @@ export class AppShellFacade {
 
   readonly userNovenaCommitments = toSignal(
     combineLatest([toObservable(this.authState), toObservable(this.userCollectionsReloadToken)]).pipe(
-      switchMap(([authState]) =>
-        authState.status === 'authenticated'
-          ? this.api.listNovenaCommitments().pipe(catchError((error) => this.handleSessionReadError<UserNovenaCommitment[]>(error, [])))
-          : of<UserNovenaCommitment[]>([])
-      ),
+      switchMap(([authState]) => {
+        const revision = this.novenaProgressRevision;
+        return authState.status === 'authenticated'
+          ? this.api.listNovenaCommitments().pipe(
+              map((rows) => {
+                if (revision === this.novenaProgressRevision) this.savedNovenaProgress.set({});
+                return rows;
+              }),
+              catchError((error) => this.handleSessionReadError<UserNovenaCommitment[]>(error, [])),
+            )
+          : of<UserNovenaCommitment[]>([]);
+      }),
     ),
     { initialValue: [] },
   );
@@ -400,11 +413,6 @@ export class AppShellFacade {
         ),
         imageUrl: novena.imageUrl,
       }));
-  });
-  readonly meCompletedNovenaItems = computed(() => {
-    if(!this.isAuthenticated()) return [];
-    const catalog=new Map(this.meNovenaCatalog().map(row=>[row.id,row]));
-    return this.userNovenaCommitments().filter(row=>row.status==='completed').map(row=>catalog.get(row.novenaId)).filter((row):row is NovenaSummary=>!!row).map(row=>({id:row.id,slug:row.slug,title:row.title,subtitle:this.translate('Completed','Completada','Ukończona'),imageUrl:row.imageUrl}));
   });
   readonly meFavoriteNovenaItems = computed(() => {
     if (!this.isAuthenticated()) {
@@ -712,6 +720,9 @@ export class AppShellFacade {
   }
 
   logout(): void {
+    this.completedNovenaId = null;
+    this.completedNovenaTitle.set(null);
+    this.savedNovenaProgress.set({});
     this.userProfileOverride.set(null);
     this.favoriteOverrides.set({});
     this.savePreferencesMessage.set(null);
@@ -940,7 +951,7 @@ export class AppShellFacade {
 
   startSelectedNovena(): void {
     const detail = this.novenaDetail();
-    if (!detail || !this.isAuthenticated()) {
+    if (!detail || !this.isAuthenticated() || this.novenaSavePending()) {
       return;
     }
 
@@ -970,22 +981,39 @@ export class AppShellFacade {
   }
 
   stopSelectedNovena(): void {
-    const detail = this.novenaDetail();
-    if (!detail || !this.isAuthenticated()) {
+    if (this.completedNovenaId && this.completedNovenaOwner !== this.userProfile()?.userId) {
+      this.completedNovenaId = null;
+      this.completedNovenaTitle.set(null);
       return;
     }
-
-    this.localNovenaProgress.update((current) => {
-      const next = { ...current };
-      delete next[detail.id];
-      this.persistLocalNovenaProgress(next);
-      return next;
-    });
-    this.api.deleteNovenaCommitment(detail.id).subscribe({
+    const id = this.completedNovenaId ?? this.novenaDetail()?.id;
+    if (!id || !this.isAuthenticated() || this.novenaSavePending()) return;
+    const owner = this.userProfile()?.userId;
+    this.novenaProgressRevision++;
+    this.novenaSavePending.set(true);
+    this.novenaSaveError.set(false);
+    this.api.deleteNovenaCommitment(id).subscribe({
       next: () => {
+        this.novenaSavePending.set(false);
+        if (owner !== this.userProfile()?.userId) return;
+        this.localNovenaProgress.update((current) => {
+          const next = { ...current };
+          delete next[id];
+          this.persistLocalNovenaProgress(next);
+          return next;
+        });
+        this.novenaProgressRevision++;
+        this.savedNovenaProgress.update((rows) => ({ ...rows, [id]: { owner, progress: null } }));
+        this.selectedNovenaDayNumber.set(1);
+        this.selectedNovenaDayManuallyChanged.set(false);
+        this.completedNovenaId = null;
+        this.completedNovenaTitle.set(null);
         this.refreshUserCollections();
       },
-      error: () => undefined,
+      error: () => {
+        this.novenaSavePending.set(false);
+        if (owner === this.userProfile()?.userId) this.novenaSaveError.set(true);
+      },
     });
   }
 
@@ -993,12 +1021,15 @@ export class AppShellFacade {
     const detail = this.novenaDetail();
     const selectedDay = this.selectedNovenaDay();
     const existing = this.selectedNovenaProgress();
-    if (!detail || !selectedDay || !existing || !this.isAuthenticated()) {
+    if (!detail || !selectedDay || !existing || !this.isAuthenticated() || this.novenaSavePending()) {
       return;
     }
 
-    const completedDays = Array.from(new Set([...existing.completedDays, selectedDay.dayNumber])).sort((left, right) => left - right);
-    const isComplete = completedDays.length >= detail.days.length;
+    if (selectedDay.dayNumber !== existing.currentDay) return;
+    const isComplete = existing.currentDay >= detail.days.length;
+    const completedDays = isComplete
+      ? Array.from({ length: detail.days.length }, (_, index) => index + 1)
+      : Array.from(new Set([...existing.completedDays, selectedDay.dayNumber])).sort((left, right) => left - right);
     const nextDay = isComplete ? selectedDay.dayNumber : Math.min(selectedDay.dayNumber + 1, detail.days.length);
     const progress: LocalNovenaProgress = {
       ...existing,
@@ -1008,19 +1039,29 @@ export class AppShellFacade {
     };
 
     this.saveLocalNovenaProgress(progress);
-    this.syncNovenaProgress(progress);
+    this.syncNovenaProgress(progress, () => {
+      this.saveLocalNovenaProgress(existing);
+    }, () => {
+      if (isComplete) {
+        this.completedNovenaId = detail.id;
+        this.completedNovenaOwner = this.userProfile()?.userId;
+        this.completedNovenaTitle.set(detail.title);
+      }
+    });
 
-    if (isComplete) {
-      this.completedNovenaTitle.set(detail.title);
-      return;
-    }
+    if (isComplete) return;
 
     this.selectedNovenaDayManuallyChanged.set(false);
     this.selectedNovenaDayNumber.set(nextDay);
   }
 
   closeCompletionModal(): void {
-    this.completedNovenaTitle.set(null);
+    if (this.completedNovenaOwner !== this.userProfile()?.userId) {
+      this.completedNovenaId = null;
+      this.completedNovenaTitle.set(null);
+      return;
+    }
+    this.stopSelectedNovena();
   }
 
   toggleSelectedSaintFavorite(): void {
@@ -1634,6 +1675,10 @@ export class AppShellFacade {
       return null;
     }
 
+    for (const id of candidateIds) {
+      const saved = this.savedNovenaProgress()[id];
+      if (saved && saved.owner === this.userProfile()?.userId) return saved.progress;
+    }
     const serverCommitment = this.userNovenaCommitments().find((commitment) => candidateIds.includes(commitment.novenaId));
     if (serverCommitment) {
       return this.toLocalNovenaProgress(serverCommitment);
@@ -1660,6 +1705,10 @@ export class AppShellFacade {
   }
 
   private saveLocalNovenaProgress(progress: LocalNovenaProgress): void {
+    if (this.isAuthenticated()) {
+      const owner = this.userProfile()?.userId;
+      this.savedNovenaProgress.update((rows) => ({ ...rows, [progress.novenaId]: { owner, progress } }));
+    }
     this.localNovenaProgress.update((current) => {
       const next = { ...current, [progress.novenaId]: progress };
       this.persistLocalNovenaProgress(next);
@@ -1667,11 +1716,15 @@ export class AppShellFacade {
     });
   }
 
-  private syncNovenaProgress(progress: LocalNovenaProgress, onError: () => void = () => undefined): void {
+  private syncNovenaProgress(progress: LocalNovenaProgress, onError: () => void = () => undefined, onSaved: () => void = () => undefined): void {
     if (!this.isAuthenticated()) {
       return;
     }
 
+    const owner = this.userProfile()?.userId;
+    this.novenaProgressRevision++;
+    this.novenaSavePending.set(true);
+    this.novenaSaveError.set(false);
     const request: UserNovenaCommitmentRequest = {
       startedAt: progress.startedAt,
       currentDay: progress.currentDay,
@@ -1684,9 +1737,19 @@ export class AppShellFacade {
     };
     this.api.saveNovenaCommitment(progress.novenaId, request).subscribe({
       next: () => {
+        this.novenaSavePending.set(false);
+        if (owner !== this.userProfile()?.userId) return;
+        this.novenaProgressRevision++;
+        this.savedNovenaProgress.update((rows) => ({ ...rows, [progress.novenaId]: { owner, progress } }));
+        onSaved();
         this.refreshUserCollections();
       },
-      error: onError,
+      error: () => {
+        this.novenaSavePending.set(false);
+        if (owner !== this.userProfile()?.userId) return;
+        this.novenaSaveError.set(true);
+        onError();
+      },
     });
   }
 

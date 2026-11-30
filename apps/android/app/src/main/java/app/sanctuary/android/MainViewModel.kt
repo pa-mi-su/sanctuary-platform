@@ -100,6 +100,7 @@ data class NovenaProgressUiState(
     val commitments: List<UserNovenaCommitment> = emptyList(),
     val favorites: List<UserFavorite> = emptyList(),
     val pendingNovenaStarts: Set<String> = emptySet(),
+    val pendingNovenaStops: Set<String> = emptySet(),
     val pendingNovenaCompletions: Set<String> = emptySet(),
     val saintNames: Map<String, String> = emptyMap(),
     val saintSlugs: Map<String, String> = emptyMap(),
@@ -966,6 +967,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 commitments = commitments,
                                 favorites = favorites,
                                 pendingNovenaStarts = existing.pendingNovenaStarts,
+                                pendingNovenaStops = existing.pendingNovenaStops,
                                 pendingNovenaCompletions = existing.pendingNovenaCompletions,
                                 saintNames = existing.saintNames + saintNames,
                                 saintSlugs = existing.saintSlugs + saintSlugs,
@@ -981,6 +983,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 commitments = commitments,
                                 favorites = existing.favorites,
                                 pendingNovenaStarts = existing.pendingNovenaStarts,
+                                pendingNovenaStops = existing.pendingNovenaStops,
                                 pendingNovenaCompletions = existing.pendingNovenaCompletions,
                                 saintNames = existing.saintNames,
                                 saintSlugs = existing.saintSlugs,
@@ -998,6 +1001,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         commitments = existing.commitments,
                         favorites = existing.favorites,
                         pendingNovenaStarts = existing.pendingNovenaStarts,
+                                pendingNovenaStops = existing.pendingNovenaStops,
                                 pendingNovenaCompletions = existing.pendingNovenaCompletions,
                         saintNames = existing.saintNames,
                         saintSlugs = existing.saintSlugs,
@@ -1088,30 +1092,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         progressRevision++
         val previousProgress = _novenaProgress.value
         val previousProfile = _session.value.profile
+        val owner = _session.value.profile?.userId
         val hadActiveCommitment = previousProgress.commitments.any {
             it.novenaId == novenaId && it.status == CommitmentStatus.Active
         }
 
-        _novenaProgress.update { progress ->
-            progress.copy(
-                commitments = progress.commitments.filterNot {
-                    it.novenaId == novenaId && it.status == CommitmentStatus.Active
-                },
-                error = null
-            )
-        }
-        if (hadActiveCommitment) {
-            updateActiveNovenaCount(-1)
-        }
+        _novenaProgress.update { it.copy(pendingNovenaStops = it.pendingNovenaStops + novenaId, error = null) }
 
         viewModelScope.launch {
             runCatching { repository.stopNovena(novenaId) }
                 .onSuccess {
                     pendingNovenaStops.remove(novenaId)
+                    if (_session.value.profile?.userId == owner) {
+                        progressRevision++
+                        _novenaProgress.update { it.copy(
+                            commitments = it.commitments.filterNot { row -> row.novenaId == novenaId },
+                            pendingNovenaStops = it.pendingNovenaStops - novenaId,
+                            error = null
+                        ) }
+                        if (hadActiveCommitment) updateActiveNovenaCount(-1)
+                    }
                 }.onFailure { failure ->
                     pendingNovenaStops.remove(novenaId)
-                    _novenaProgress.value = previousProgress.copy(error = failure.message)
-                    _session.update { it.copy(profile = previousProfile) }
+                    if (_session.value.profile?.userId == owner) _novenaProgress.update {
+                        it.copy(pendingNovenaStops = it.pendingNovenaStops - novenaId, error = failure.message)
+                    }
                 }
         }
     }
@@ -1132,7 +1137,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 val saved = repository.completeCurrentNovenaDay(novenaId, totalDays, current)
-                if (_session.value.profile?.userId == owner) _novenaProgress.update { it.copy(commitments = it.commitments.map { row -> if (row.novenaId == novenaId) saved else row }) }
+                if (_session.value.profile?.userId == owner) {
+                    progressRevision++
+                    _novenaProgress.update { it.copy(commitments = it.commitments.map { row -> if (row.novenaId == novenaId) saved else row }) }
+                }
             } catch (failure: Exception) {
                 if (_session.value.profile?.userId == owner) _novenaProgress.update { it.copy(commitments = it.commitments.map { row -> if (row.novenaId == novenaId) current else row }, error = failure.message) }
             } finally {

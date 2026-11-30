@@ -17,6 +17,8 @@
       [isAuthenticated]="facade.isAuthenticated()"
       [isSaintFavorite]="facade.selectedSaintIsFavorite()"
       [isNovenaFavorite]="facade.selectedNovenaIsFavorite()"
+      [novenaSavePending]="facade.novenaSavePending()"
+      [novenaSaveError]="facade.novenaSaveError()"
       [isPrayerFavorite]="facade.selectedPrayerIsFavorite()"
       (close)="facade.closeDetailModal()"
       (selectNovenaDay)="facade.selectNovenaDay($event)"
@@ -31,15 +33,16 @@
   }
 
   @if (facade.completedNovenaTitle(); as completedNovenaTitle) {
-    <div class="completion-backdrop" (click)="facade.closeCompletionModal()"></div>
-    <section class="completion-modal glass-card" aria-label="Novena complete">
+    <div class="completion-backdrop"></div>
+    <section class="completion-modal glass-card" role="dialog" aria-modal="true" aria-label="Novena complete">
       <p class="completion-icon">✦</p>
-      <h2>Congratulations</h2>
+      <h2>{{ settingsText('Congratulations', 'Felicidades', 'Gratulacje') }}</h2>
       <p>
-        You finished {{ completedNovenaTitle }}. Take a quiet moment of gratitude for completing
-        this novena.
+        {{ settingsText('You finished', 'Has terminado', 'Ukończono') }} {{ completedNovenaTitle }}.
+        {{ settingsText('Tap Done to reset it and begin again whenever you’re ready.', 'Pulsa Listo para reiniciarla.', 'Wybierz Gotowe, aby zresetować nowennę.') }}
       </p>
-      <button type="button" (click)="facade.closeCompletionModal()">Amen</button>
+      @if (facade.novenaSaveError()) { <p role="alert">{{ settingsText('We couldn’t reset this novena. Please try again.', 'No pudimos reiniciar esta novena. Inténtalo de nuevo.', 'Nie udało się zresetować nowenny. Spróbuj ponownie.') }}</p> }
+      <button type="button" [disabled]="facade.novenaSavePending()" (click)="facade.closeCompletionModal()">{{ settingsText('Done', 'Listo', 'Gotowe') }}</button>
     </section>
   }
 
@@ -413,7 +416,6 @@
             [userName]="facade.currentUserName()"
             [profile]="facade.userProfile()"
             [activeNovenas]="facade.meActiveNovenaItems()"
-            [completedNovenas]="facade.meCompletedNovenaItems()"
             [favoriteNovenas]="facade.meFavoriteNovenaItems()"
             [favoriteSaints]="facade.meFavoriteSaintItems()"
             [favoritePrayers]="facade.meFavoritePrayerItems()"
