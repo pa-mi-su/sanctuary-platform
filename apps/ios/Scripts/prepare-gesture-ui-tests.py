@@ -4,7 +4,8 @@
 Usage: python3 apps/ios/Scripts/prepare-gesture-ui-tests.py /tmp/sanctuary-gesture-qa
 Then: xcodebuild -project <output>/Sanctuary.xcodeproj -scheme EdgeBackQA
       -configuration Debug-Dev -destination 'platform=iOS Simulator,id=<UDID>'
-      CODE_SIGNING_ALLOWED=NO test
+      CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- test
+Pass multiple suite paths after the output directory to compile them together once.
 """
 import pathlib
 import re
@@ -40,14 +41,18 @@ for key in o[app['buildConfigurationList']]['buildConfigurations']:
     settings['INFOPLIST_KEY_CFBundleDisplayName'] = 'Sanctuary Edge QA'
 assert version, 'App marketing version is required to seed isolated QA consent.'
 test_source = out / 'EdgeBackUITests.swift'
-suite = pathlib.Path(sys.argv[2]).resolve() if len(sys.argv)>2 else source / 'Scripts/GestureUITests.swift'
-test_text = suite.read_text().replace('__APP_VERSION__', str(version))
+suites = [pathlib.Path(value).resolve() for value in sys.argv[2:]] or [source / 'Scripts/GestureUITests.swift']
+test_text = '\n\n'.join(suite.read_text() for suite in suites).replace('__APP_VERSION__', str(version))
 if '__LEARNING_FIXTURES__' in test_text:
     fixtures = source.parent.parent / 'contracts/learning/v1/examples.json'
     test_text = re.sub(r'(?m)^([ \t]*)__LEARNING_FIXTURES__$', lambda match: textwrap.indent(fixtures.read_text(), match[1]), test_text)
 test_source.write_text(test_text)
+object_number = 0
 def add(isa, **fields):
-    key = uuid.uuid4().hex[:24].upper()
+    global object_number
+    object_number += 1
+    key = uuid.uuid5(uuid.NAMESPACE_URL, f'sanctuary-edge-qa:{isa}:{object_number}').hex[:24].upper()
+    assert key not in o, 'QA project identifier collision'
     o[key] = dict(isa=isa, **fields)
     return key
 ref = add('PBXFileReference', lastKnownFileType='sourcecode.swift', path=str(test_source), sourceTree='<absolute>')
@@ -59,7 +64,7 @@ configs = [add('XCBuildConfiguration', name=name, buildSettings={
     'GENERATE_INFOPLIST_FILE': 'YES', 'PRODUCT_BUNDLE_IDENTIFIER': 'com.pamisu.Sanctuary.EdgeQATests',
     'PRODUCT_NAME': '$(TARGET_NAME)', 'SWIFT_VERSION': '5.0', 'IPHONEOS_DEPLOYMENT_TARGET': '16.6',
     'TARGETED_DEVICE_FAMILY': '1,2', 'TEST_TARGET_NAME': 'Sanctuary', 'CODE_SIGN_STYLE': 'Automatic',
-    'ENABLE_TESTING_SEARCH_PATHS': 'YES'}) for name in ['Debug-Dev', 'Release-Dev']]
+    'ENABLE_TESTING_SEARCH_PATHS': 'YES'}) for name in [o[key]['name'] for key in o[app['buildConfigurationList']]['buildConfigurations']]]
 config = add('XCConfigurationList', buildConfigurations=configs, defaultConfigurationIsVisible=0, defaultConfigurationName='Debug-Dev')
 proxy = add('PBXContainerItemProxy', containerPortal=p['rootObject'], proxyType=1, remoteGlobalIDString=app_id, remoteInfo='Sanctuary')
 dep = add('PBXTargetDependency', target=app_id, targetProxy=proxy)

@@ -99,7 +99,7 @@ class WorkflowPathIsolationTest < Minitest::Test
 
   def test_ios_archives_do_not_force_app_profiles_onto_packages
     source = File.read(File.join(__dir__, '..', 'workflows', 'ios-pipeline.yml'))
-    archives = source.split('          xcodebuild ').drop(1).select { |command| command.include?("\n            archive\n") }.map { |command| command.split("\n            archive").first }
+    archives = source.split(/          bash \.github\/scripts\/ios-run-phase\.sh archive-\w+ xcodebuild /).drop(1).select { |command| command.include?("\n            archive\n") }.map { |command| command.split("\n            archive").first }
     assert_equal 3, archives.size
     archives.each do |command|
       refute_match(/PROVISIONING_PROFILE_SPECIFIER=|CODE_SIGN_STYLE=|CODE_SIGN_IDENTITY=|DEVELOPMENT_TEAM=/, command)
@@ -131,7 +131,7 @@ class WorkflowPathIsolationTest < Minitest::Test
   def test_ios_caches_separate_sdk_configuration_and_preserve_runners
     jobs = workflow('ios-pipeline.yml').fetch('jobs')
     jobs.each do |name, job|
-      assert_equal 'macos-15-intel', job.fetch('runs-on')
+      assert_equal 'macos-15', job.fetch('runs-on')
       steps = job.fetch('steps')
       packages = steps.find { |step| step['name'] == 'Cache Swift packages' }.fetch('with')
       assert_includes packages.fetch('key'), 'runner.arch'
@@ -150,7 +150,7 @@ class WorkflowPathIsolationTest < Minitest::Test
     assert_equal 1, source.scan('ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES').size
     jobs = workflow('ios-pipeline.yml').fetch('jobs')
     run = jobs.fetch('validate').fetch('steps').find { |step| step['name'] == 'Build iOS app for simulator' }.fetch('run')
-    assert_includes run, 'SanctuarySimulatorDerivedData'
+    assert_includes run, 'SanctuaryGestureDerivedData'
     assert_includes run, 'SanctuarySourcePackages'
     assert_includes run, '-showBuildTimingSummary'
     jobs.reject { |name, _| name == 'validate' }.each_value do |job|
