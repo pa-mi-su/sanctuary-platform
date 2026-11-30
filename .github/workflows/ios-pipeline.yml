@@ -45,7 +45,7 @@ jobs:
   validate:
     name: Validate iOS Build
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 35
     outputs:
       has_ios_app_changes: ${{ steps.changes.outputs.has_ios_app_changes }}
 
@@ -192,7 +192,8 @@ jobs:
       - name: Build iOS app for simulator
         id: simulator-build
         if: steps.changes.outputs.has_ios_app_changes == 'true'
-        timeout-minutes: 10
+        # A first Intel build must compile the full dependency graph before a cache exists.
+        timeout-minutes: 15
         run: |
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/SanctuaryGestureDerivedData/Build/Products"

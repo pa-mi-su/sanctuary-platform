@@ -147,7 +147,7 @@ class WorkflowPathIsolationTest < Minitest::Test
 
   def test_ios_ui_gate_builds_once_and_keeps_all_journeys
     job = workflow('ios-pipeline.yml').fetch('jobs').fetch('validate')
-    assert_equal 30, job.fetch('timeout-minutes')
+    assert_equal 35, job.fetch('timeout-minutes')
     steps = job.fetch('steps')
     cache = steps.find { |step| step['name'] == 'Cache simulator compilation' }.fetch('with')
     assert_includes cache.fetch('path'), 'SanctuaryGestureDerivedData'
