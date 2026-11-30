@@ -4,7 +4,6 @@ import UIKit
 enum AppTab: Hashable {
     case home
     case novenas
-    case liturgical
     case saints
     case me
 }
@@ -54,14 +53,6 @@ struct AppShellView: View {
                 .tag(AppTab.novenas)
                 .tabItem {
                     Label(localization.t("tab.novenas"), systemImage: "calendar.badge.clock")
-                }
-
-            LazyTabContent(activeTab: $selectedTab, tab: .liturgical) {
-                LiturgicalCalendarView(environment: environment)
-            }
-                .tag(AppTab.liturgical)
-                .tabItem {
-                    Label(localization.t("tab.liturgical"), systemImage: "calendar.badge.clock")
                 }
 
             LazyTabContent(activeTab: $selectedTab, tab: .saints) {
@@ -216,7 +207,6 @@ struct SanctuaryBottomNavigation: View {
     private let tabs: [(AppTab, String, String, String)] = [
         (.home, "tab.home", "house", "house.fill"),
         (.novenas, "tab.novenas", "book.closed", "book.closed.fill"),
-        (.liturgical, "tab.liturgical", "calendar", "calendar"),
         (.saints, "tab.saints", "person.2", "person.2.fill"),
         (.me, "tab.me", "person.crop.circle", "person.crop.circle.fill")
     ]

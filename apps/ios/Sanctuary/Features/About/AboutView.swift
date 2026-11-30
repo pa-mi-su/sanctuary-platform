@@ -55,7 +55,6 @@ struct AboutView: View {
             }
 
             AboutCard(title: localization.t("about.whatsInApp")) {
-              Text(localization.t("about.item.liturgical"))
               Text(localization.t("about.item.saints"))
               Text(localization.t("about.item.novenas"))
             }

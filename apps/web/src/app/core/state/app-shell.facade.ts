@@ -23,7 +23,7 @@ import {
 } from '../api/sanctuary-api.service';
 import { SanctuaryAuthService } from '../auth/sanctuary-auth.service';
 
-export type AppTab = 'home' | 'novenas' | 'intentions' | 'patronage' | 'liturgical' | 'saints' | 'prayers' | 'rosaries' | 'about' | 'auth' | 'me';
+export type AppTab = 'home' | 'novenas' | 'intentions' | 'patronage' | 'saints' | 'prayers' | 'rosaries' | 'about' | 'auth' | 'me';
 export type CalendarView = 'day' | 'week' | 'month';
 export type SeasonKey = 'ADVENT' | 'CHRISTMAS' | 'LENT' | 'EASTER' | 'ORDINARY';
 export type CalendarCell = { date: string | null; dayNumber: number | null; label: string; seasonKey?: SeasonKey | null };
@@ -126,19 +126,12 @@ export class AppShellFacade {
     combineLatest([
       toObservable(this.selectedDate),
       toObservable(this.currentTab),
-      toObservable(this.liturgicalView),
       toObservable(this.saintsView),
       toObservable(this.novenasView),
     ]).pipe(
-      switchMap(([date, currentTab, liturgicalView, saintsView, novenasView]) => {
+      switchMap(([date, currentTab, saintsView, novenasView]) => {
         const view =
-          currentTab === 'liturgical'
-            ? liturgicalView
-            : currentTab === 'saints'
-              ? saintsView
-              : currentTab === 'novenas'
-                ? novenasView
-                : 'day';
+          currentTab === 'saints' ? saintsView : currentTab === 'novenas' ? novenasView : 'day';
         const range = this.getDateRange(date, view);
         return this.api.getLiturgicalRange(range.start, range.end).pipe(
           catchError(() => {
@@ -1211,14 +1204,11 @@ export class AppShellFacade {
   }
 
   showDailyTab(): void {
-    const todayReadingsUrl = this.todayLiturgicalDay()?.readingsUrl ?? null;
+    const todayReadingsUrl = this.todayLiturgicalDay()?.readingsUrl ?? 'https://bible.usccb.org/daily-bible-reading';
     if (todayReadingsUrl && typeof window !== 'undefined') {
       window.open(todayReadingsUrl, '_blank', 'noopener,noreferrer');
       return;
     }
-
-    this.setTab('liturgical');
-    this.resetViewportToTop();
   }
 
   openIntentions(): void {

@@ -16,11 +16,10 @@ Current release identity:
 
 - Home
 - Novenas
-- Liturgical
 - Saints
 - Me/account access
 
-Home opens saints, novenas, liturgical calendar, prayers, rosaries, intention search, patronage search, and daily readings. Calendar screens support day/week/month display. Horizontal day navigation uses an `80.dp` threshold converted with `toPx()` at runtime, so the interaction is density-independent; vertical scrolling remains the screen container's responsibility.
+Home opens saints, novenas, prayers, rosaries, intention search, patronage search, and daily readings. Calendar screens support day/week/month display. Horizontal day navigation uses an `80.dp` threshold converted with `toPx()` at runtime, so the interaction is density-independent; vertical scrolling remains the screen container's responsibility.
 
 `MainViewModel` owns session/content/detail/search/progress state and delegates persistence/network work to `SessionRepository`. It supports:
 
@@ -200,3 +199,5 @@ MainActivity or accessing accounts/content APIs. With a disposable emulator:
 ```bash
 ./gradlew connectedDevDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.sanctuary.android.SearchListSheetTest
 ```
+
+Saints and Novenas retain day/week/month calendars without seasonal color coding or a season legend. The Liturgical tab is not shown; Daily Readings and API feast/novena date calculations remain available.

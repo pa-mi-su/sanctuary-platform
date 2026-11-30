@@ -35,7 +35,7 @@ Component details:
 The clients expose the same core product, with platform-native presentation:
 
 - English, Spanish, and Polish UI/content selection
-- day, week, and month liturgical browsing
+- day, week, and month Saints and Novenas calendars
 - saints by date, search, detail, patronage, favorites, and shared links
 - novenas by date, search, intention, detail, nine-day progress, favorites, and shared links
 - prayer and rosary search/detail, favorites, and shared links

@@ -327,6 +327,7 @@ private enum class AuthStep {
 internal enum class AppTab {
     Home,
     Novenas,
+    // Retained solely so Android can deserialize navigation saved by older app versions.
     Liturgical,
     Saints,
     Me
@@ -450,6 +451,9 @@ private fun SanctuaryApp(viewModel: MainViewModel) {
     val prayerDetail by viewModel.prayerDetail.collectAsState()
     val novenaProgress by viewModel.novenaProgress.collectAsState()
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.Home) }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == AppTab.Liturgical) selectedTab = AppTab.Home
+    }
     val announcementRequest by viewModel.announcementRequest.collectAsState()
     val homeNavigation by viewModel.homeNavigation.collectAsState()
     LaunchedEffect(homeNavigation) { if (homeNavigation > 0) selectedTab = AppTab.Home }
@@ -1043,7 +1047,6 @@ private fun AuthenticatedShell(
             Toast.makeText(context, l10n.t("about.emailUnavailable"), Toast.LENGTH_LONG).show()
         }
     }
-    var liturgicalCalendarMode by rememberSaveable { mutableStateOf(CalendarMode.Month) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(session.status, novenaProgress.isLoading) {
@@ -1118,7 +1121,7 @@ private fun AuthenticatedShell(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             when (selectedTab) {
-                AppTab.Home -> {
+                AppTab.Home, AppTab.Liturgical -> {
                     item {
                         HomeHeroCard(session)
                     }
@@ -1202,21 +1205,7 @@ private fun AuthenticatedShell(
                                 onSearch = { showNovenaSearch = true },
                                 onOpenNovena = onOpenNovena,
                                 onYearChanged = { novenaDetailYear = it },
-                                fetchNovenasInRange = fetchNovenasInRange,
-                                fetchLiturgicalRange = fetchLiturgicalRange
-                            )
-                        }
-                    }
-                }
-
-                AppTab.Liturgical -> {
-                    item {
-                        Box(modifier = Modifier.fillParentMaxHeight()) {
-                            LiturgicalCalendarScreen(
-                                mode = liturgicalCalendarMode,
-                                onModeChange = { liturgicalCalendarMode = it },
-                                fetchLiturgicalRange = fetchLiturgicalRange,
-                                onOpenReadings = { dailyReadingsUrl = it }
+                                fetchNovenasInRange = fetchNovenasInRange
                             )
                         }
                     }
@@ -1230,8 +1219,7 @@ private fun AuthenticatedShell(
                                 onModeChange = { saintsCalendarMode = it },
                                 onSearch = { showSaintSearch = true },
                                 onOpenSaint = onOpenSaint,
-                                fetchSaintsInRange = fetchSaintsInRange,
-                                fetchLiturgicalRange = fetchLiturgicalRange
+                                fetchSaintsInRange = fetchSaintsInRange
                             )
                         }
                     }
@@ -2445,7 +2433,6 @@ private fun AboutOverviewSheet(
         }
 
         AboutInfoCard(title = l10n.t("about.whatsInApp")) {
-            Text("• ${l10n.t("about.whatsInApp.liturgical")}", color = Color(0xFFD0DFEA), lineHeight = 21.sp)
             Text("• ${l10n.t("about.whatsInApp.saints")}", color = Color(0xFFD0DFEA), lineHeight = 21.sp)
             Text("• ${l10n.t("about.whatsInApp.novenas")}", color = Color(0xFFD0DFEA), lineHeight = 21.sp)
         }
@@ -4313,7 +4300,7 @@ internal fun SanctuaryBottomNavigation(selectedTab: AppTab, onTabSelected: (AppT
                 windowInsets = WindowInsets(0, 0, 0, 0),
                 tonalElevation = 0.dp
             ) {
-                AppTab.entries.forEach { tab ->
+                AppTab.entries.filter { it != AppTab.Liturgical }.forEach { tab ->
                     val selected = tab == selectedTab
                     NavigationBarItem(
                         modifier = Modifier.weight(1f),
@@ -4321,9 +4308,8 @@ internal fun SanctuaryBottomNavigation(selectedTab: AppTab, onTabSelected: (AppT
                         onClick = { onTabSelected(tab) },
                         label = {
                             Text(strings.t(when (tab) {
-                                AppTab.Home -> "tab.home"
+                                AppTab.Home, AppTab.Liturgical -> "tab.home"
                                 AppTab.Novenas -> "tab.novenas"
-                                AppTab.Liturgical -> "tab.liturgical"
                                 AppTab.Saints -> "tab.saints"
                                 AppTab.Me -> "tab.me"
                             }), maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -4345,17 +4331,15 @@ internal fun SanctuaryBottomNavigation(selectedTab: AppTab, onTabSelected: (AppT
 }
 
 private fun AppTab.icon(): ImageVector = when (this) {
-    AppTab.Home -> Icons.Filled.Home
+    AppTab.Home, AppTab.Liturgical -> Icons.Filled.Home
     AppTab.Novenas -> Icons.AutoMirrored.Filled.MenuBook
-    AppTab.Liturgical -> Icons.Filled.CalendarMonth
     AppTab.Saints -> Icons.Filled.People
     AppTab.Me -> Icons.Filled.Person
 }
 
 private fun AppTab.label(l10n: SanctuaryStrings): String = when (this) {
-    AppTab.Home -> l10n.t("tab.home")
+    AppTab.Home, AppTab.Liturgical -> l10n.t("tab.home")
     AppTab.Novenas -> l10n.t("tab.novenas")
-    AppTab.Liturgical -> l10n.t("tab.liturgical")
     AppTab.Saints -> l10n.t("tab.saints")
     AppTab.Me -> l10n.t("tab.me")
 }
@@ -4639,8 +4623,7 @@ private fun SaintsCalendarScreen(
     onModeChange: (CalendarMode) -> Unit,
     onSearch: () -> Unit,
     onOpenSaint: (String) -> Unit,
-    fetchSaintsInRange: suspend (String, String) -> List<app.sanctuary.android.data.SaintDateGroup>,
-    fetchLiturgicalRange: suspend (String, String) -> List<app.sanctuary.android.data.LiturgicalDay>
+    fetchSaintsInRange: suspend (String, String) -> List<app.sanctuary.android.data.SaintDateGroup>
 ) {
     val l10n = sanctuaryStrings()
     val today = LocalDate.now()
@@ -4658,15 +4641,6 @@ private fun SaintsCalendarScreen(
                 onFailure = { CalendarLoadState.Error(it.message ?: l10n.t("search.saintsTitle")) }
             )
     }
-    val seasonByDate by produceState<Map<LocalDate, String>>(
-        initialValue = emptyMap(),
-        month, selectedYear, selectedMonth
-    ) {
-        value = runCatching { fetchLiturgicalRange(month.atDay(1).toString(), month.atEndOfMonth().toString()) }
-            .getOrDefault(emptyList())
-            .associate { LocalDate.parse(it.date) to it.season }
-    }
-
     LaunchedEffect(selectedMonth, selectedYear) {
         selectedDay = selectedDay.coerceIn(1, month.lengthOfMonth())
     }
@@ -4733,7 +4707,6 @@ private fun SaintsCalendarScreen(
         onDateSelected = { date -> selectedYear = date.year; selectedMonth = date.monthValue; selectedDay = date.dayOfMonth },
         footer = {
             CalendarSearchButton(label = l10n.t("calendar.searchSaints"), onClick = onSearch)
-            SeasonLegend()
         }
     ) {
         when (val current = state) {
@@ -4754,7 +4727,7 @@ private fun SaintsCalendarScreen(
                                 subtitle = preview.feastLabel,
                                 imageUrl = preview.imageUrl,
                                 buttonLabel = l10n.t("common.openDetails"),
-                                borderColor = liturgicalBorderColor(seasonByDate[previewDate]),
+                                borderColor = SanctuaryCardBorder,
                                 onClick = { onOpenSaint(preview.slug) }
                             )
                         } else {
@@ -4766,7 +4739,7 @@ private fun SaintsCalendarScreen(
                             month = month,
                             selectedDay = selectedDay,
                             labelForDay = { day -> saintByDate[month.atDay(day)]?.let { shortLabel(sanitizedSaintName(it.name)) } ?: "·" },
-                            borderColorForDay = { day -> liturgicalBorderColor(seasonByDate[month.atDay(day)]) },
+                            borderColorForDay = { day -> SanctuaryCardBorder },
                             onDaySelected = {
                                 selectedDay = it
                                 onModeChange(CalendarMode.Day)
@@ -4778,7 +4751,7 @@ private fun SaintsCalendarScreen(
                             month = month,
                             selectedDay = selectedDay,
                             labelForDay = { day -> saintByDate[month.atDay(day)]?.let { shortLabel(sanitizedSaintName(it.name)) } ?: "·" },
-                            borderColorForDay = { day -> liturgicalBorderColor(seasonByDate[month.atDay(day)]) },
+                            borderColorForDay = { day -> SanctuaryCardBorder },
                             onDaySelected = {
                                 selectedDay = it
                                 onModeChange(CalendarMode.Day)
@@ -4798,8 +4771,7 @@ private fun NovenasCalendarScreen(
     onSearch: () -> Unit,
     onOpenNovena: (String) -> Unit,
     onYearChanged: (Int) -> Unit,
-    fetchNovenasInRange: suspend (String, String) -> List<app.sanctuary.android.data.NovenaCalendarDate>,
-    fetchLiturgicalRange: suspend (String, String) -> List<app.sanctuary.android.data.LiturgicalDay>
+    fetchNovenasInRange: suspend (String, String) -> List<app.sanctuary.android.data.NovenaCalendarDate>
 ) {
     val l10n = sanctuaryStrings()
     val today = LocalDate.now()
@@ -4818,15 +4790,6 @@ private fun NovenasCalendarScreen(
                 onFailure = { CalendarLoadState.Error(it.message ?: l10n.t("search.novenasTitle")) }
             )
     }
-    val seasonByDate by produceState<Map<LocalDate, String>>(
-        initialValue = emptyMap(),
-        month, selectedYear, selectedMonth
-    ) {
-        value = runCatching { fetchLiturgicalRange(month.atDay(1).toString(), month.atEndOfMonth().toString()) }
-            .getOrDefault(emptyList())
-            .associate { LocalDate.parse(it.date) to it.season }
-    }
-
     LaunchedEffect(selectedMonth, selectedYear) {
         selectedDay = selectedDay.coerceIn(1, month.lengthOfMonth())
     }
@@ -4893,7 +4856,6 @@ private fun NovenasCalendarScreen(
         onDateSelected = { date -> selectedYear = date.year; selectedMonth = date.monthValue; selectedDay = date.dayOfMonth },
         footer = {
             CalendarSearchButton(label = l10n.t("calendar.searchNovenas"), onClick = onSearch)
-            SeasonLegend()
         }
     ) {
         when (val current = state) {
@@ -4914,7 +4876,7 @@ private fun NovenasCalendarScreen(
                                 subtitle = preview.description,
                                 imageUrl = preview.imageUrl,
                                 buttonLabel = l10n.t("common.openDetails"),
-                                borderColor = liturgicalBorderColor(seasonByDate[previewDate]),
+                                borderColor = SanctuaryCardBorder,
                                 onClick = { onOpenNovena(preview.slug) }
                             )
                         } else {
@@ -4926,7 +4888,7 @@ private fun NovenasCalendarScreen(
                                 buttonLabel = null,
                                 enabled = false,
                                 showImage = false,
-                                borderColor = liturgicalBorderColor(seasonByDate[previewDate]),
+                                borderColor = SanctuaryCardBorder,
                                 onClick = {}
                             )
                         }
@@ -4936,7 +4898,7 @@ private fun NovenasCalendarScreen(
                             month = month,
                             selectedDay = selectedDay,
                             labelForDay = { day -> novenaByDate[month.atDay(day)]?.let { shortLabel(it.title) } ?: "·" },
-                            borderColorForDay = { day -> liturgicalBorderColor(seasonByDate[month.atDay(day)]) },
+                            borderColorForDay = { day -> SanctuaryCardBorder },
                             onDaySelected = {
                                 selectedDay = it
                                 onModeChange(CalendarMode.Day)
@@ -4948,7 +4910,7 @@ private fun NovenasCalendarScreen(
                             month = month,
                             selectedDay = selectedDay,
                             labelForDay = { day -> novenaByDate[month.atDay(day)]?.let { shortLabel(it.title) } ?: "·" },
-                            borderColorForDay = { day -> liturgicalBorderColor(seasonByDate[month.atDay(day)]) },
+                            borderColorForDay = { day -> SanctuaryCardBorder },
                             onDaySelected = {
                                 selectedDay = it
                                 onModeChange(CalendarMode.Day)

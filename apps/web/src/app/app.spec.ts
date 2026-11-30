@@ -37,6 +37,39 @@ describe('App', () => {
     window.history.replaceState({}, '', '/');
   });
 
+  it('keeps Saints and Novenas calendars reachable without seasonal decoration or a Liturgical tab', () => {
+    const fixture = TestBed.createComponent(App);
+    const facade = TestBed.inject(AppShellFacade);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    facade.setNovenasView('month');
+    facade.setSaintsView('month');
+    const tabs = Array.from(root.querySelectorAll('app-header .tab'));
+    expect(tabs).toHaveLength(4);
+    expect(tabs.some(tab => tab.textContent?.includes('Liturgical'))).toBe(false);
+
+    for (const name of ['Novenas', 'Saints']) {
+      (tabs.find(tab => tab.textContent?.includes(name)) as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(facade.currentTab()).toBe(name.toLowerCase());
+      const page = root.querySelector(`app-${name.toLowerCase()}-page`)!;
+      expect(page).toBeTruthy();
+      expect(page.querySelector('.season-legend')).toBeNull();
+      expect(page.querySelector('[data-season]')).toBeNull();
+      expect(page.querySelectorAll('.calendar-day').length).toBeGreaterThan(0);
+    }
+  });
+
+  it('opens Daily Readings when liturgical data is unavailable', () => {
+    const facade = TestBed.inject(AppShellFacade);
+    vi.spyOn(facade, 'todayLiturgicalDay').mockReturnValue(null);
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    facade.showDailyTab();
+    expect(open).toHaveBeenCalledWith('https://bible.usccb.org/daily-bible-reading', '_blank', 'noopener,noreferrer');
+    expect(facade.currentTab()).toBe('home');
+    open.mockRestore();
+  });
+
   it('saves completion before congratulating, retries reset, and starts a fresh cycle', () => {
     const facade = TestBed.inject(AppShellFacade);
     const api = TestBed.inject(SanctuaryApiService);

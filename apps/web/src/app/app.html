@@ -298,7 +298,6 @@
                 facade.shortNovenaLabel.bind(facade)
               )
             "
-            [seasonLegend]="facade.seasonLegend()"
             [novenasLoadFailed]="facade.novenasLoadFailed()"
             [apiErrorCopy]="facade.localizedApiErrorCopy('novenas')"
             [intentionsResultsLabel]="facade.localizedIntentionsResultsLabel()"
@@ -317,7 +316,6 @@
             [selectedPrimaryNovena]="facade.previewPrimaryNovena(facade.selectedDate())"
             [selectedNovenaHeadline]="facade.selectedNovenaHeadline()"
             [selectedNovenaImageStyle]="facade.selectedNovenaImageStyle()"
-            [selectedSeasonKey]="facade.seasonKeyForDate(facade.selectedDate())"
             (goHome)="facade.setTab('home')"
             (shiftDate)="facade.shiftNovenasDate($event)"
             (resetDate)="facade.resetSelectedDate()"
@@ -326,41 +324,6 @@
             (pickDate)="facade.selectDateFromGrid($event)"
             (openNovena)="facade.openNovenaDetail($event)"
             (openSearch)="facade.openNovenasList()"
-          />
-        }
-
-        @if (facade.currentTab() === 'liturgical') {
-          <app-liturgical-page
-            [currentLanguage]="facade.language()"
-            [selectedDate]="facade.selectedDate()"
-            [todayDate]="facade.todayDate()"
-            [selectedDateLabel]="facade.selectedDateLabel()"
-            [selectedDateSeasonLabel]="facade.selectedDateSeasonLabel()"
-            [liturgicalView]="facade.liturgicalView()"
-            [weekdayLabels]="facade.weekdayLabels"
-            [calendarDays]="
-              facade.calendarDaysWithLabels(
-                facade.liturgicalCalendarDays(),
-                facade.shortLiturgicalLabel.bind(facade)
-              )
-            "
-            [seasonLegend]="facade.seasonLegend()"
-            [liturgicalLoadFailed]="facade.liturgicalLoadFailed()"
-            [apiErrorCopy]="facade.localizedApiErrorCopy('liturgical')"
-            [todayLiturgical]="facade.previewLiturgical(facade.todayDate())"
-            [selectedLiturgical]="facade.previewLiturgical(facade.selectedDate())"
-            [todaySeasonKey]="facade.seasonKeyForDate(facade.todayDate())"
-            [selectedSeasonKey]="facade.seasonKeyForDate(facade.selectedDate())"
-            [todayPreviewLabel]="facade.previewDateLabel(facade.todayDate())"
-            [selectedPreviewLabel]="facade.previewDateLabel(facade.selectedDate())"
-            [previewTodayTitle]="facade.localizedPreviewTitle('today')"
-            [previewSelectedTitle]="facade.localizedPreviewTitle('selected')"
-            [noLiturgicalCopy]="facade.localizedNoLiturgicalCopy()"
-            [selectedSameAsTodayCopy]="facade.localizedSelectedSameAsTodayCopy()"
-            (shiftDate)="facade.shiftLiturgicalDate($event)"
-            (resetDate)="facade.resetSelectedDate()"
-            (changeView)="facade.setLiturgicalView($event)"
-            (pickDate)="facade.selectDateFromGrid($event)"
           />
         }
 
@@ -384,10 +347,8 @@
                 facade.shortSaintLabel.bind(facade)
               )
             "
-            [seasonLegend]="facade.seasonLegend()"
             [selectedSaintHeadline]="facade.selectedSaintHeadline()"
             [selectedSaintImageStyle]="facade.selectedSaintImageStyle()"
-            [selectedSeasonKey]="facade.seasonKeyForDate(facade.selectedDate())"
             [saintsLoadFailed]="facade.saintsLoadFailed()"
             [apiErrorCopy]="facade.localizedApiErrorCopy('saints')"
             [saintResults]="facade.saintResults()"

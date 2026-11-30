@@ -16,7 +16,6 @@ Current release identity:
 
 - Home
 - Novenas
-- Liturgical
 - Saints
 - Me/account access
 
@@ -161,3 +160,5 @@ the novena returns to day one with no completed days and can be started again.
 A failed reset preserves the completed cycle for retry. Previously completed
 cycles remain removable with Stop Novena. Me no longer lists completed novenas.
 Prayer/novena reminder definitions remain separate from this cycle reset.
+
+Saints and Novenas retain day/week/month calendars without seasonal color coding or a season legend. The Liturgical tab is not shown; Daily Readings and API feast/novena date calculations remain available.

@@ -12,16 +12,17 @@ import org.junit.Test
 class BottomNavigationTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun allFiveTabsRemainReachableAndSelectionMoves() {
+    @Test fun allFourTabsRemainReachableAndSelectionMoves() {
         var selected by mutableStateOf(AppTab.Home)
         compose.setContent {
             MaterialTheme {
                 SanctuaryBottomNavigation(selectedTab = selected, onTabSelected = { selected = it })
             }
         }
-        val labels = listOf("Home", "Novenas", "Liturgical", "Saints", "Me")
+        val labels = listOf("Home", "Novenas", "Saints", "Me")
+        compose.onNodeWithText("Liturgical").assertDoesNotExist()
         compose.onNodeWithText("Home").assertIsSelected()
-        labels.zip(AppTab.entries).forEach { (label, tab) ->
+        labels.zip(AppTab.entries.filter { it != AppTab.Liturgical }).forEach { (label, tab) ->
             compose.onNodeWithText(label).assertIsDisplayed().performClick().assertIsSelected()
             compose.runOnIdle { assertEquals(tab, selected) }
             labels.filter { it != label }.forEach {
