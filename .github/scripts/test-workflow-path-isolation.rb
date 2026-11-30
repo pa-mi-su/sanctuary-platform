@@ -131,7 +131,7 @@ class WorkflowPathIsolationTest < Minitest::Test
   def test_ios_caches_separate_sdk_configuration_and_preserve_runners
     jobs = workflow('ios-pipeline.yml').fetch('jobs')
     jobs.each do |name, job|
-      assert_equal(name == 'validate' ? 'macos-15' : 'macos-15-intel', job.fetch('runs-on'))
+      assert_equal 'macos-15-intel', job.fetch('runs-on')
       steps = job.fetch('steps')
       packages = steps.find { |step| step['name'] == 'Cache Swift packages' }.fetch('with')
       assert_includes packages.fetch('key'), 'runner.arch'
@@ -147,7 +147,7 @@ class WorkflowPathIsolationTest < Minitest::Test
 
   def test_ios_ui_gate_builds_once_and_keeps_all_journeys
     job = workflow('ios-pipeline.yml').fetch('jobs').fetch('validate')
-    assert_equal 25, job.fetch('timeout-minutes')
+    assert_equal 30, job.fetch('timeout-minutes')
     steps = job.fetch('steps')
     cache = steps.find { |step| step['name'] == 'Cache simulator compilation' }.fetch('with')
     assert_includes cache.fetch('path'), 'SanctuaryGestureDerivedData'

@@ -44,8 +44,8 @@ concurrency:
 jobs:
   validate:
     name: Validate iOS Build
-    runs-on: macos-15
-    timeout-minutes: 25
+    runs-on: macos-15-intel
+    timeout-minutes: 30
     outputs:
       has_ios_app_changes: ${{ steps.changes.outputs.has_ios_app_changes }}
 
@@ -177,7 +177,7 @@ jobs:
       - name: Prepare and boot one supported simulator
         id: gestures
         if: steps.changes.outputs.has_ios_app_changes == 'true'
-        timeout-minutes: 4
+        timeout-minutes: 6
         run: |
           set -euo pipefail
           python3 apps/ios/Scripts/prepare-gesture-ui-tests.py "${RUNNER_TEMP}/SanctuaryGestureQA" apps/ios/Scripts/GestureUITests.swift apps/ios/Scripts/LearningUITests.swift
@@ -224,9 +224,9 @@ jobs:
 
       - name: Verify all native learning and navigation journeys
         if: steps.changes.outputs.has_ios_app_changes == 'true'
-        # Hosted XCTest startup took 5 minutes even after simctl bootstatus passed.
-        # Allow startup + all five journeys + result finalization inside the 25-minute job cap.
-        timeout-minutes: 17
+        # Account for hosted XCTest launch/finalization separately from the per-test limits.
+        # Keep the full suite bounded without killing progressing tests during runner startup.
+        timeout-minutes: 20
         run: |
           set -euo pipefail
           xctestrun=$(python3 -c 'import pathlib,sys; files=list(pathlib.Path(sys.argv[1]).glob("*.xctestrun")); assert len(files)==1, "Expected exactly one fresh test manifest"; print(files[0])' "${RUNNER_TEMP}/SanctuaryGestureDerivedData/Build/Products")
