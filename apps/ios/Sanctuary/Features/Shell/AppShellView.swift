@@ -40,39 +40,41 @@ struct AppShellView: View {
     }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            HomeView(environment: environment)
-                .tag(AppTab.home)
-                .tabItem {
-                    Label(localization.t("tab.home"), systemImage: "house.fill")
-                }
+        VStack(spacing: 0) {
+            TabView(selection: $selectedTab) {
+                HomeView(environment: environment)
+                    .tag(AppTab.home)
+                    .tabItem {
+                        Label(localization.t("tab.home"), systemImage: "house.fill")
+                    }
 
-            LazyTabContent(activeTab: $selectedTab, tab: .novenas) {
-                NovenasCalendarView(environment: environment)
-            }
-                .tag(AppTab.novenas)
-                .tabItem {
-                    Label(localization.t("tab.novenas"), systemImage: "calendar.badge.clock")
+                LazyTabContent(activeTab: $selectedTab, tab: .novenas) {
+                    NovenasCalendarView(environment: environment)
                 }
+                    .tag(AppTab.novenas)
+                    .tabItem {
+                        Label(localization.t("tab.novenas"), systemImage: "calendar.badge.clock")
+                    }
 
-            LazyTabContent(activeTab: $selectedTab, tab: .saints) {
-                SaintsCalendarView(environment: environment)
-            }
-                .tag(AppTab.saints)
-                .tabItem {
-                    Label(localization.t("tab.saints"), systemImage: "calendar.badge.clock")
+                LazyTabContent(activeTab: $selectedTab, tab: .saints) {
+                    SaintsCalendarView(environment: environment)
                 }
+                    .tag(AppTab.saints)
+                    .tabItem {
+                        Label(localization.t("tab.saints"), systemImage: "calendar.badge.clock")
+                    }
 
-            LazyTabContent(activeTab: $selectedTab, tab: .me) {
-                MeView(environment: environment)
-            }
-                .tag(AppTab.me)
-                .tabItem {
-                    Label(localization.t("tab.me"), systemImage: "person.circle.fill")
+                LazyTabContent(activeTab: $selectedTab, tab: .me) {
+                    MeView(environment: environment)
                 }
-        }
-        .toolbar(.hidden, for: .tabBar)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+                    .tag(AppTab.me)
+                    .tabItem {
+                        Label(localization.t("tab.me"), systemImage: "person.circle.fill")
+                    }
+            }
+            .toolbar(.hidden, for: .tabBar)
+            // Reserve real layout space: a TabView may not propagate an outer safe-area inset
+            // to its hosted calendar GeometryReaders.
             if !keyboardVisible && (selectedTab != .me || !bottomBarHidden) {
                 SanctuaryBottomNavigation(selection: $selectedTab, localization: localization)
             }
