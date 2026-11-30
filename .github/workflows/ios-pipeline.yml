@@ -123,7 +123,8 @@ jobs:
           esac
 
       - name: Cache Swift packages
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        id: packages-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: ${{ runner.temp }}/SanctuarySourcePackages
           key: ios-spm-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.cache-key }}-${{ hashFiles('apps/ios/**/Package.resolved') }}
@@ -206,6 +207,13 @@ jobs:
             ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES \
             CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- \
             -showBuildTimingSummary build-for-testing
+
+      - name: Preserve resolved Swift packages
+        if: steps.simulator-build.outcome == 'success' && steps.packages-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/SanctuarySourcePackages
+          key: ${{ steps.packages-cache.outputs.cache-primary-key }}
 
       - name: Preserve successful simulator compilation
         if: steps.simulator-build.outcome == 'success' && steps.simulator-cache.outputs.cache-hit != 'true'

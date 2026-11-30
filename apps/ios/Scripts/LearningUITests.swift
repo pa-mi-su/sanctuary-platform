@@ -213,22 +213,32 @@ final class LearningUITests: XCTestCase {
   @MainActor private func tap(_ element: XCUIElement, in app: XCUIApplication) {
     if app.sheets["Save Password?"].exists { app.sheets["Save Password?"].buttons["Not Now"].tap() }
     XCTAssertTrue(element.waitForExistence(timeout: 8), app.debugDescription)
-    // A partially visible Home card can be hittable while its center is
-    // covered by the bottom navigation. Scroll the whole target into view.
     let window = app.windows.firstMatch.frame
     for _ in 0..<6 {
       let frame = element.frame
-      // Learning is presented above the tab bar. Home still needs its
-      // navigation exclusion; applying it to learning causes futile swipes
-      // when a bottom control is already fully visible.
       let learning = app.scrollViews["sanctuary.learn.scroll"]
-      let inLearning = learning.exists && !app.textFields["Email"].exists
-      let viewport = inLearning ? learning.frame.intersection(window) : window
-      let bottom = inLearning ? viewport.maxY - 8 : window.maxY - window.height * 0.15
-      if element.isHittable && frame.minY > viewport.minY && frame.maxY < bottom { break }
-      // A stable identifier survives the account sheet disappearing.
-      let scroll = inLearning ? learning : app
-      if frame.midY < window.midY { scroll.swipeDown() } else { scroll.swipeUp() }
+      let home = app.scrollViews["sanctuary.home.scroll"]
+      let authenticating = app.textFields["Email"].exists
+      let inLearning = learning.exists && !authenticating
+      let inHome = home.exists && !learning.exists && !authenticating
+      let viewport = (inLearning ? learning.frame : inHome ? home.frame : window).intersection(window)
+      let navigation = app.otherElements["sanctuary.bottom-navigation"]
+      let bottom = inHome && navigation.exists ? navigation.frame.minY - 12 : viewport.maxY - 8
+      // Decorative clipped artwork can enlarge an accessibility rectangle.
+      // The actual tap point must be visible and clear of the navigation bar.
+      if element.isHittable && frame.midY > viewport.minY + 8 && frame.midY < bottom { break }
+      if inHome {
+        // Begin below the nested horizontal carousel, in the owning vertical
+        // scroll view. Application-wide swipes can be consumed by the carousel.
+        let x = viewport.minX + viewport.width * 0.9
+        let lower = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: bottom - 12))
+        let upper = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: viewport.minY + viewport.height * 0.3))
+        if frame.midY < viewport.midY { upper.press(forDuration: 0.05, thenDragTo: lower) }
+        else { lower.press(forDuration: 0.05, thenDragTo: upper) }
+      } else {
+        let scroll = inLearning ? learning : app
+        if frame.midY < viewport.midY { scroll.swipeDown() } else { scroll.swipeUp() }
+      }
     }
     XCTAssertTrue(element.isHittable, app.debugDescription)
     element.tap()
