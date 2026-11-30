@@ -210,9 +210,18 @@ private final class LearningFixtureServer: @unchecked Sendable {
 }
 
 final class LearningUITests: XCTestCase {
-  @MainActor private func tap(_ element: XCUIElement, in app: XCUIApplication) {
+  @MainActor private func appeared(_ element: XCUIElement, timeout: TimeInterval = 8) -> Bool {
+    element.exists || element.waitForExistence(timeout: timeout)
+  }
+  @MainActor private func tap(_ element: XCUIElement, in app: XCUIApplication, home: Bool = false, auth: Bool = false) {
+    // Learning is a full-screen cover, so its already-hittable controls need
+    // neither another polling interval nor Home/navigation geometry queries.
+    if !home && !auth && element.exists && element.isHittable {
+      element.tap()
+      return
+    }
     if app.sheets["Save Password?"].exists { app.sheets["Save Password?"].buttons["Not Now"].tap() }
-    XCTAssertTrue(element.waitForExistence(timeout: 8), app.debugDescription)
+    XCTAssertTrue(appeared(element), app.debugDescription)
     let window = app.windows.firstMatch.frame
     for _ in 0..<6 {
       let frame = element.frame
@@ -271,22 +280,22 @@ final class LearningUITests: XCTestCase {
       return false
     }
     app.launch()
-    XCTAssertTrue(app.buttons["sanctuary.tab.home"].waitForExistence(timeout: 8))
+    XCTAssertTrue(appeared(app.buttons["sanctuary.tab.home"], timeout: 8))
     app.buttons["sanctuary.tab.home"].tap()
-    tap(app.buttons["sanctuary.home.learn"], in: app)
+    tap(app.buttons["sanctuary.home.learn"], in: app, home: true)
     capture(app, "learning-member-gate")
     if app.buttons["Sign in or create an account"].exists {
       tap(app.buttons["Sign in or create an account"], in: app)
       app.alerts.buttons["Sign In"].tap()
-      tap(app.textFields["Email"], in: app)
+      tap(app.textFields["Email"], in: app, auth: true)
       app.textFields["Email"].typeText("learning@example.invalid")
-      tap(app.secureTextFields["Password"], in: app)
+      tap(app.secureTextFields["Password"], in: app, auth: true)
       app.secureTextFields["Password"].typeText("FixtureOnly123!")
       if app.buttons["Done"].exists { app.buttons["Done"].tap() }
-      tap(app.buttons["Login"], in: app)
-      if app.buttons["Not Now"].waitForExistence(timeout: 3) { app.buttons["Not Now"].tap() }
+      tap(app.buttons["Login"], in: app, auth: true)
+      if appeared(app.buttons["Not Now"], timeout: 3) { app.buttons["Not Now"].tap() }
       XCTAssertTrue(
-        app.buttons["sanctuary.learn.path.family"].waitForExistence(timeout: 10),
+        appeared(app.buttons["sanctuary.learn.path.family"], timeout: 10),
         app.debugDescription)
     }
     capture(app, "learning-onboarding")
@@ -308,20 +317,20 @@ final class LearningUITests: XCTestCase {
         if app.buttons["Practice this lesson"].exists { break }
         tap(app.buttons["Keep discovering"], in: app)
       }
-      XCTAssertTrue(app.buttons["Practice this lesson"].waitForExistence(timeout: 8))
+      XCTAssertTrue(appeared(app.buttons["Practice this lesson"], timeout: 8))
       capture(app, "learning-reading-" + audience)
       back(app)
       tap(app.buttons["Flashcards"], in: app)
       tap(app.buttons["Reveal answer"], in: app)
       let cards = server.fixtures["cards-" + audience] as! [String: Any]
       let card = (cards["items"] as! [[String: Any]])[0]
-      XCTAssertTrue(app.staticTexts[card["explanation"] as! String].waitForExistence(timeout: 5))
+      XCTAssertTrue(appeared(app.staticTexts[card["explanation"] as! String], timeout: 5))
       capture(app, "learning-flashcard-" + audience)
       back(app)
       tap(app.buttons["Change path"], in: app)
     }
     back(app)
-    XCTAssertTrue(app.buttons["sanctuary.home.learn"].waitForExistence(timeout: 5))
+    XCTAssertTrue(appeared(app.buttons["sanctuary.home.learn"], timeout: 5))
   }
   @MainActor func testPracticeResumeDailyAndUncertainWrites() throws {
     continueAfterFailure = false
@@ -337,17 +346,17 @@ final class LearningUITests: XCTestCase {
       return false
     }
     app.launch()
-    tap(app.buttons["sanctuary.home.learn"], in: app)
+    tap(app.buttons["sanctuary.home.learn"], in: app, home: true)
     if app.buttons["Sign in or create an account"].exists {
       tap(app.buttons["Sign in or create an account"], in: app)
       app.alerts.buttons["Sign In"].tap()
-      tap(app.textFields["Email"], in: app)
+      tap(app.textFields["Email"], in: app, auth: true)
       app.textFields["Email"].typeText("learning@example.invalid")
-      tap(app.secureTextFields["Password"], in: app)
+      tap(app.secureTextFields["Password"], in: app, auth: true)
       app.secureTextFields["Password"].typeText("FixtureOnly123!")
       if app.buttons["Done"].exists { app.buttons["Done"].tap() }
-      tap(app.buttons["Login"], in: app)
-      if app.buttons["Not Now"].waitForExistence(timeout: 3) { app.buttons["Not Now"].tap() }
+      tap(app.buttons["Login"], in: app, auth: true)
+      if appeared(app.buttons["Not Now"], timeout: 3) { app.buttons["Not Now"].tap() }
     }
     for audience in ["family", "explore", "deepen"] {
       tap(app.buttons["sanctuary.learn.path." + audience], in: app)
@@ -371,7 +380,7 @@ final class LearningUITests: XCTestCase {
           let options = prompt["options"] as! [String]
           let correct = options.firstIndex(of: card["answer"] as! String)!
           tap(app.buttons["sanctuary.learn.answer.\(correct)"], in: app)
-          XCTAssertTrue(app.staticTexts[card["explanation"] as! String].waitForExistence(timeout: 8))
+          XCTAssertTrue(appeared(app.staticTexts[card["explanation"] as! String], timeout: 8))
           tap(app.buttons[i == prompts.count - 1 ? "See results" : "Continue"], in: app)
         }
       }
@@ -380,19 +389,19 @@ final class LearningUITests: XCTestCase {
         server.makeNextAnswerUncertain()
         tap(app.buttons["sanctuary.learn.answer.1"], in: app)
         tap(app.buttons["Try again"], in: app)
-        XCTAssertTrue(app.staticTexts[deck[0]["explanation"] as! String].waitForExistence(timeout: 8))
+        XCTAssertTrue(appeared(app.staticTexts[deck[0]["explanation"] as! String], timeout: 8))
         XCTAssertEqual(Array(server.recordedAnswers.prefix(2)), [1, 1])
         back(app)
         openPractice() // The server returns the saved first answer, so practice resumes at question two.
-        XCTAssertTrue(app.staticTexts[prompts[1]["prompt"] as! String].waitForExistence(timeout: 8))
+        XCTAssertTrue(appeared(app.staticTexts[prompts[1]["prompt"] as! String], timeout: 8))
         finishQuestions(from: 1)
       } else { finishQuestions(from: 0) }
-      XCTAssertTrue(app.staticTexts["Look how far you’ve come"].waitForExistence(timeout: 8))
+      XCTAssertTrue(appeared(app.staticTexts["Look how far you’ve come"], timeout: 8))
       capture(app, "learning-practice-complete-" + audience)
       tap(app.buttons["Return to your path"], in: app)
       if audience == "family" {
         openPractice() // A completed lesson can be started again with no inherited answers.
-        XCTAssertTrue(app.staticTexts[prompts[0]["prompt"] as! String].waitForExistence(timeout: 8))
+        XCTAssertTrue(appeared(app.staticTexts[prompts[0]["prompt"] as! String], timeout: 8))
         back(app)
         server.usePaginatedCards()
         tap(app.buttons["Flashcards"], in: app)
@@ -400,18 +409,18 @@ final class LearningUITests: XCTestCase {
         server.failNextCardsPage()
         tap(app.buttons["Got it"], in: app)
         tap(app.buttons["Try again"], in: app)
-        XCTAssertTrue(app.staticTexts[deck[1]["prompt"] as! String].waitForExistence(timeout: 8))
+        XCTAssertTrue(appeared(app.staticTexts[deck[1]["prompt"] as! String], timeout: 8))
         XCTAssertEqual(server.recordedReviews.count, 1, "Page retry must not submit a second review")
         capture(app, "learning-card-page-recovery")
         back(app)
       }
       tap(app.buttons["sanctuary.learn.daily"], in: app)
       finishQuestions(from: 0)
-      XCTAssertTrue(app.staticTexts["Look how far you’ve come"].waitForExistence(timeout: 8))
+      XCTAssertTrue(appeared(app.staticTexts["Look how far you’ve come"], timeout: 8))
       capture(app, "learning-daily-complete-" + audience)
       server.retire(audience)
       tap(app.buttons["Return to your path"], in: app)
-      XCTAssertTrue(app.staticTexts["A new chapter is on its way"].waitForExistence(timeout: 8))
+      XCTAssertTrue(appeared(app.staticTexts["A new chapter is on its way"], timeout: 8))
       tap(app.buttons["Change path"], in: app)
     }
   }
