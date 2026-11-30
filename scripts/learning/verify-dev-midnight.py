@@ -4,7 +4,7 @@ This never changes a server/device clock or installs a clock override. It waits
 until just before the real boundary, uses one message-suppressed disposable DEV
 member, records pre/post server HTTP dates, then deletes only that fixture.
 """
-import argparse, datetime, email.utils, importlib.util, json, pathlib, secrets, time, urllib.request, uuid
+import argparse, datetime, email.utils, importlib.util, json, pathlib, secrets, subprocess, time, urllib.request, uuid
 ROOT=pathlib.Path(__file__).resolve().parents[2]
 spec=importlib.util.spec_from_file_location('dev_qa',pathlib.Path(__file__).with_name('verify-dev.py'))
 qa=importlib.util.module_from_spec(spec);spec.loader.exec_module(qa)
@@ -31,7 +31,10 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--observe-real-midnight',action='store_true',required=True)
     p.add_argument('--output',type=pathlib.Path,required=True)
+    p.add_argument('--start-dev-if-unavailable',action='store_true',help='Use the existing DEV start workflow 45 minutes before the check if normal nightly suspension left the API unavailable')
     a=p.parse_args()
+    identity=subprocess.run(['aws','sts','get-caller-identity','--output','json'],capture_output=True,text=True,check=True,timeout=30)
+    if json.loads(identity.stdout)['Account']!='160885294528':raise RuntimeError('Unexpected AWS account')
     target=next_midnight(datetime.datetime.now(UTC))
     report={'environment':'DEV','status':'waiting_for_real_utc_boundary','targetUtc':target.isoformat(),'clockOverridesUsed':False,'step5Started':False,'observations':[],'fixtureCreated':False,'cleanup':None}
     def save():
@@ -39,6 +42,16 @@ def main():
         temporary=a.output.with_suffix(a.output.suffix+'.tmp')
         temporary.write_text(json.dumps(report,indent=2)+'\n');temporary.replace(a.output)
     save();print(json.dumps({'status':report['status'],'targetUtc':report['targetUtc']}),flush=True)
+    if a.start_dev_if_unavailable:
+        wait_until(target-datetime.timedelta(minutes=45))
+        try:qa.request('/health')
+        except Exception:
+            subprocess.run(['gh','workflow','run','dev-environment-control.yml','--ref','codex/learning-recovery-and-dev-readiness','-f','action=start'],check=True,capture_output=True,text=True,timeout=30)
+            report['devStartRequestedAtUtc']=datetime.datetime.now(UTC).isoformat();save()
+            while datetime.datetime.now(UTC)<target-datetime.timedelta(minutes=2):
+                try:qa.request('/health');break
+                except Exception:time.sleep(30)
+            else:raise RuntimeError('DEV did not become healthy before the real midnight observation window')
     wait_until(target-datetime.timedelta(seconds=40))
     username=None;token=None
     try:
