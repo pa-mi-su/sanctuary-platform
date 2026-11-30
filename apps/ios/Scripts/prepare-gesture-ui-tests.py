@@ -38,16 +38,22 @@ for key in o[app['buildConfigurationList']]['buildConfigurations']:
     version = version or settings.get('MARKETING_VERSION')
     settings['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.pamisu.Sanctuary.EdgeQA.dev'
     settings['INFOPLIST_KEY_CFBundleDisplayName'] = 'Sanctuary Edge QA'
+    settings['INFOPLIST_KEY_SanctuaryAPIBaseURL'] = 'https://dev-api.mydailysanctuary.com'
 assert version, 'App marketing version is required to seed isolated QA consent.'
 test_source = out / 'EdgeBackUITests.swift'
-suite = pathlib.Path(sys.argv[2]).resolve() if len(sys.argv)>2 else source / 'Scripts/GestureUITests.swift'
-test_text = suite.read_text().replace('__APP_VERSION__', str(version))
+suites = [pathlib.Path(arg).resolve() for arg in sys.argv[2:]] or [source / 'Scripts/GestureUITests.swift']
+test_text = '\n\n'.join(suite.read_text() for suite in suites).replace('__APP_VERSION__', str(version))
 if '__LEARNING_FIXTURES__' in test_text:
     fixtures = source.parent.parent / 'contracts/learning/v1/examples.json'
     test_text = re.sub(r'(?m)^([ \t]*)__LEARNING_FIXTURES__$', lambda match: textwrap.indent(fixtures.read_text(), match[1]), test_text)
 test_source.write_text(test_text)
+generated_id = 0
 def add(isa, **fields):
-    key = uuid.uuid4().hex[:24].upper()
+    global generated_id
+    generated_id += 1
+    # Stable target IDs let Xcode reuse cached objects across regenerated QA projects.
+    key = uuid.uuid5(uuid.NAMESPACE_URL, f'sanctuary-edge-qa/{generated_id}/{isa}').hex[:24].upper()
+    assert key not in o, 'Generated QA identifier collides with the application project'
     o[key] = dict(isa=isa, **fields)
     return key
 ref = add('PBXFileReference', lastKnownFileType='sourcecode.swift', path=str(test_source), sourceTree='<absolute>')
@@ -59,7 +65,7 @@ configs = [add('XCBuildConfiguration', name=name, buildSettings={
     'GENERATE_INFOPLIST_FILE': 'YES', 'PRODUCT_BUNDLE_IDENTIFIER': 'com.pamisu.Sanctuary.EdgeQATests',
     'PRODUCT_NAME': '$(TARGET_NAME)', 'SWIFT_VERSION': '5.0', 'IPHONEOS_DEPLOYMENT_TARGET': '16.6',
     'TARGETED_DEVICE_FAMILY': '1,2', 'TEST_TARGET_NAME': 'Sanctuary', 'CODE_SIGN_STYLE': 'Automatic',
-    'ENABLE_TESTING_SEARCH_PATHS': 'YES'}) for name in ['Debug-Dev', 'Release-Dev']]
+    'ENABLE_TESTING_SEARCH_PATHS': 'YES'}) for name in dict.fromkeys(o[key]['name'] for key in o[app['buildConfigurationList']]['buildConfigurations'])]
 config = add('XCConfigurationList', buildConfigurations=configs, defaultConfigurationIsVisible=0, defaultConfigurationName='Debug-Dev')
 proxy = add('PBXContainerItemProxy', containerPortal=p['rootObject'], proxyType=1, remoteGlobalIDString=app_id, remoteInfo='Sanctuary')
 dep = add('PBXTargetDependency', target=app_id, targetProxy=proxy)
