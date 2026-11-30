@@ -130,10 +130,11 @@ final class LearningUITests: XCTestCase {
       {
         break
       }
-      let scroll = app.scrollViews.allElementsBoundByIndex.last {
-        $0.frame.height > window.height * 0.5 && $0.frame.intersects(window)
-      }
-      if frame.midY < window.midY { (scroll ?? app).swipeDown() } else { (scroll ?? app).swipeUp() }
+      // Resolve the container at use time: indexed snapshots become stale during navigation animations.
+      let identifier = element.identifier.isEmpty ? element.label : element.identifier
+      let scroll = app.scrollViews.containing(.any, identifier: identifier).firstMatch
+      let surface = scroll.exists ? scroll : app
+      if frame.midY < window.midY { surface.swipeDown() } else { surface.swipeUp() }
     }
     XCTAssertTrue(element.isHittable, app.debugDescription)
     element.tap()
