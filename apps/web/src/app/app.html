@@ -17,6 +17,8 @@
       [isAuthenticated]="facade.isAuthenticated()"
       [isSaintFavorite]="facade.selectedSaintIsFavorite()"
       [isNovenaFavorite]="facade.selectedNovenaIsFavorite()"
+      [novenaSavePending]="facade.novenaSavePending()"
+      [novenaSaveError]="facade.novenaSaveError()"
       [isPrayerFavorite]="facade.selectedPrayerIsFavorite()"
       (close)="facade.closeDetailModal()"
       (selectNovenaDay)="facade.selectNovenaDay($event)"
@@ -31,15 +33,16 @@
   }
 
   @if (facade.completedNovenaTitle(); as completedNovenaTitle) {
-    <div class="completion-backdrop" (click)="facade.closeCompletionModal()"></div>
-    <section class="completion-modal glass-card" aria-label="Novena complete">
+    <div class="completion-backdrop"></div>
+    <section class="completion-modal glass-card" role="dialog" aria-modal="true" aria-label="Novena complete">
       <p class="completion-icon">✦</p>
-      <h2>Congratulations</h2>
+      <h2>{{ settingsText('Congratulations', 'Felicidades', 'Gratulacje') }}</h2>
       <p>
-        You finished {{ completedNovenaTitle }}. Take a quiet moment of gratitude for completing
-        this novena.
+        {{ settingsText('You finished', 'Has terminado', 'Ukończono') }} {{ completedNovenaTitle }}.
+        {{ settingsText('Tap Done to reset it and begin again whenever you’re ready.', 'Pulsa Listo para reiniciarla.', 'Wybierz Gotowe, aby zresetować nowennę.') }}
       </p>
-      <button type="button" (click)="facade.closeCompletionModal()">Amen</button>
+      @if (facade.novenaSaveError()) { <p role="alert">{{ settingsText('We couldn’t reset this novena. Please try again.', 'No pudimos reiniciar esta novena. Inténtalo de nuevo.', 'Nie udało się zresetować nowenny. Spróbuj ponownie.') }}</p> }
+      <button type="button" [disabled]="facade.novenaSavePending()" (click)="facade.closeCompletionModal()">{{ settingsText('Done', 'Listo', 'Gotowe') }}</button>
     </section>
   }
 
@@ -295,7 +298,6 @@
                 facade.shortNovenaLabel.bind(facade)
               )
             "
-            [seasonLegend]="facade.seasonLegend()"
             [novenasLoadFailed]="facade.novenasLoadFailed()"
             [apiErrorCopy]="facade.localizedApiErrorCopy('novenas')"
             [intentionsResultsLabel]="facade.localizedIntentionsResultsLabel()"
@@ -314,7 +316,6 @@
             [selectedPrimaryNovena]="facade.previewPrimaryNovena(facade.selectedDate())"
             [selectedNovenaHeadline]="facade.selectedNovenaHeadline()"
             [selectedNovenaImageStyle]="facade.selectedNovenaImageStyle()"
-            [selectedSeasonKey]="facade.seasonKeyForDate(facade.selectedDate())"
             (goHome)="facade.setTab('home')"
             (shiftDate)="facade.shiftNovenasDate($event)"
             (resetDate)="facade.resetSelectedDate()"
@@ -323,41 +324,6 @@
             (pickDate)="facade.selectDateFromGrid($event)"
             (openNovena)="facade.openNovenaDetail($event)"
             (openSearch)="facade.openNovenasList()"
-          />
-        }
-
-        @if (facade.currentTab() === 'liturgical') {
-          <app-liturgical-page
-            [currentLanguage]="facade.language()"
-            [selectedDate]="facade.selectedDate()"
-            [todayDate]="facade.todayDate()"
-            [selectedDateLabel]="facade.selectedDateLabel()"
-            [selectedDateSeasonLabel]="facade.selectedDateSeasonLabel()"
-            [liturgicalView]="facade.liturgicalView()"
-            [weekdayLabels]="facade.weekdayLabels"
-            [calendarDays]="
-              facade.calendarDaysWithLabels(
-                facade.liturgicalCalendarDays(),
-                facade.shortLiturgicalLabel.bind(facade)
-              )
-            "
-            [seasonLegend]="facade.seasonLegend()"
-            [liturgicalLoadFailed]="facade.liturgicalLoadFailed()"
-            [apiErrorCopy]="facade.localizedApiErrorCopy('liturgical')"
-            [todayLiturgical]="facade.previewLiturgical(facade.todayDate())"
-            [selectedLiturgical]="facade.previewLiturgical(facade.selectedDate())"
-            [todaySeasonKey]="facade.seasonKeyForDate(facade.todayDate())"
-            [selectedSeasonKey]="facade.seasonKeyForDate(facade.selectedDate())"
-            [todayPreviewLabel]="facade.previewDateLabel(facade.todayDate())"
-            [selectedPreviewLabel]="facade.previewDateLabel(facade.selectedDate())"
-            [previewTodayTitle]="facade.localizedPreviewTitle('today')"
-            [previewSelectedTitle]="facade.localizedPreviewTitle('selected')"
-            [noLiturgicalCopy]="facade.localizedNoLiturgicalCopy()"
-            [selectedSameAsTodayCopy]="facade.localizedSelectedSameAsTodayCopy()"
-            (shiftDate)="facade.shiftLiturgicalDate($event)"
-            (resetDate)="facade.resetSelectedDate()"
-            (changeView)="facade.setLiturgicalView($event)"
-            (pickDate)="facade.selectDateFromGrid($event)"
           />
         }
 
@@ -381,10 +347,8 @@
                 facade.shortSaintLabel.bind(facade)
               )
             "
-            [seasonLegend]="facade.seasonLegend()"
             [selectedSaintHeadline]="facade.selectedSaintHeadline()"
             [selectedSaintImageStyle]="facade.selectedSaintImageStyle()"
-            [selectedSeasonKey]="facade.seasonKeyForDate(facade.selectedDate())"
             [saintsLoadFailed]="facade.saintsLoadFailed()"
             [apiErrorCopy]="facade.localizedApiErrorCopy('saints')"
             [saintResults]="facade.saintResults()"
@@ -413,7 +377,6 @@
             [userName]="facade.currentUserName()"
             [profile]="facade.userProfile()"
             [activeNovenas]="facade.meActiveNovenaItems()"
-            [completedNovenas]="facade.meCompletedNovenaItems()"
             [favoriteNovenas]="facade.meFavoriteNovenaItems()"
             [favoriteSaints]="facade.meFavoriteSaintItems()"
             [favoritePrayers]="facade.meFavoritePrayerItems()"

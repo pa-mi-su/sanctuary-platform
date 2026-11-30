@@ -133,6 +133,7 @@
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--button-top), var(--gold));
+  transition: width 350ms ease;
 }
 
 .detail-hero {
@@ -283,4 +284,8 @@
   .detail-hero {
     grid-template-columns: 1fr;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-bar span { transition: none; }
 }

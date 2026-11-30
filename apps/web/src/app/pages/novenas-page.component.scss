@@ -256,31 +256,8 @@
   color: white;
 }
 
-.season-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 0 0 14px;
-}
 
-.season-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.88);
-  font-size: 0.76rem;
-}
 
-.season-pill::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--season-color, rgba(255, 255, 255, 0.35));
-}
 
 .calendar-headings {
   display: grid;
@@ -303,7 +280,6 @@
 }
 
 .calendar-day {
-  --season-color: transparent;
   min-height: 74px;
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -313,7 +289,6 @@
   flex-direction: column;
   gap: 6px;
   color: #ffffff;
-  box-shadow: inset 0 0 0 2px var(--season-color);
   min-width: 0;
   overflow: hidden;
 }
@@ -321,11 +296,11 @@
 .calendar-day.selected {
   background: linear-gradient(180deg, rgba(76, 182, 216, 0.28), rgba(17, 52, 70, 0.9));
   border-color: rgba(142, 224, 242, 0.86);
-  box-shadow: inset 0 0 0 2px var(--season-color), 0 0 0 2px rgba(142, 224, 242, 0.62);
+  box-shadow: 0 0 0 2px rgba(142, 224, 242, 0.62);
 }
 
 .calendar-day.today {
-  box-shadow: inset 0 0 0 2px var(--season-color), inset 0 0 0 4px rgba(229, 198, 106, 0.82);
+  box-shadow: inset 0 0 0 4px rgba(229, 198, 106, 0.82);
 }
 
 .calendar-day.empty {
@@ -363,12 +338,6 @@
   align-items: center;
 }
 
-.saint-highlight[data-season] {
-  border-color: var(--season-color, rgba(255, 255, 255, 0.1));
-  box-shadow:
-    inset 0 0 0 2px var(--season-color, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
-}
 
 .novena-highlight {
   margin-top: 16px;
@@ -608,10 +577,6 @@
     font-size: 0.84rem;
   }
 
-  .season-pill {
-    padding: 5px 9px;
-    font-size: 0.68rem;
-  }
 
   .calendar-headings {
     gap: 6px;
@@ -637,24 +602,4 @@
     font-size: 0.5rem;
     line-height: 1.08;
   }
-}
-
-[data-season='ADVENT'] {
-  --season-color: #7858b9;
-}
-
-[data-season='CHRISTMAS'] {
-  --season-color: #ffffff;
-}
-
-[data-season='LENT'] {
-  --season-color: #9b5087;
-}
-
-[data-season='EASTER'] {
-  --season-color: #ffffff;
-}
-
-[data-season='ORDINARY'] {
-  --season-color: #3c9b5f;
 }

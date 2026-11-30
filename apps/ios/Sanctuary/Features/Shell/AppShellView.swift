@@ -1,9 +1,9 @@
 import SwiftUI
+import UIKit
 
 enum AppTab: Hashable {
     case home
     case novenas
-    case liturgical
     case saints
     case me
 }
@@ -13,6 +13,8 @@ struct AppShellView: View {
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var push = PushNotifications.shared
     @State private var selectedTab: AppTab = .home
+    @State private var bottomBarHidden = false
+    @State private var keyboardVisible = false
     @State private var showAnnouncement = false
     @State private var announcementID: String?
     @State private var announcementDestination: URL?
@@ -53,14 +55,6 @@ struct AppShellView: View {
                     Label(localization.t("tab.novenas"), systemImage: "calendar.badge.clock")
                 }
 
-            LazyTabContent(activeTab: $selectedTab, tab: .liturgical) {
-                LiturgicalCalendarView(environment: environment)
-            }
-                .tag(AppTab.liturgical)
-                .tabItem {
-                    Label(localization.t("tab.liturgical"), systemImage: "calendar.badge.clock")
-                }
-
             LazyTabContent(activeTab: $selectedTab, tab: .saints) {
                 SaintsCalendarView(environment: environment)
             }
@@ -77,6 +71,15 @@ struct AppShellView: View {
                     Label(localization.t("tab.me"), systemImage: "person.circle.fill")
                 }
         }
+        .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !keyboardVisible && (selectedTab != .me || !bottomBarHidden) {
+                SanctuaryBottomNavigation(selection: $selectedTab, localization: localization)
+            }
+        }
+        .onPreferenceChange(SanctuaryBottomBarHiddenKey.self) { bottomBarHidden = $0 }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }
         .tint(AppTheme.tabActive)
         .environmentObject(localization)
         .environmentObject(accountStore)
@@ -190,6 +193,54 @@ struct AppShellView: View {
             loadingDetail: localization.t("common.loadingDetail"),
             onClose: { sharedContentLink = nil }
         )
+    }
+}
+
+struct SanctuaryBottomBarHiddenKey: PreferenceKey {
+    static var defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+struct SanctuaryBottomNavigation: View {
+    @Binding var selection: AppTab
+    let localization: LocalizationManager
+    private let tabs: [(AppTab, String, String, String)] = [
+        (.home, "tab.home", "house", "house.fill"),
+        (.novenas, "tab.novenas", "book.closed", "book.closed.fill"),
+        (.saints, "tab.saints", "person.2", "person.2.fill"),
+        (.me, "tab.me", "person.crop.circle", "person.crop.circle.fill")
+    ]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(AppTheme.tabBorder.opacity(0.45)).frame(height: 0.5)
+            HStack(spacing: 0) {
+                ForEach(tabs, id: \.0) { tab in
+                    let selected = selection == tab.0
+                    Button { selection = tab.0 } label: {
+                        VStack(spacing: 5) {
+                            Image(systemName: selected ? tab.3 : tab.2)
+                                .font(.system(size: 24, weight: selected ? .semibold : .regular))
+                                .frame(height: 28)
+                            Text(localization.t(tab.1))
+                                .font(.caption2.weight(selected ? .semibold : .regular))
+                                .lineLimit(1).minimumScaleFactor(0.75)
+                        }
+                        .foregroundStyle(selected ? AppTheme.tabActive : AppTheme.tabInactive)
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("sanctuary." + tab.1)
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.bottom, 4)
+        }
+        .background(AppTheme.tabBarSurface.ignoresSafeArea(edges: .bottom))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sanctuary.bottom-navigation")
     }
 }
 

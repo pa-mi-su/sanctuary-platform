@@ -37,6 +37,7 @@ struct MeView: View {
                     }
                     .toolbar(.hidden, for: .navigationBar)
             }
+            .preference(key: SanctuaryBottomBarHiddenKey.self, value: showSettings || showInbox)
         }
     }
 
@@ -147,7 +148,6 @@ struct MeView: View {
                     } else if accountStore.isAuthenticated {
                         ScheduledRemindersCard(environment: environment)
                         inProgressCard
-                        completedNovenasCard
                         favoriteNovenasCard
                         favoriteSaintsCard
                         favoritePrayersCard
@@ -422,16 +422,6 @@ struct MeView: View {
                         }
                     }
                 }
-            }
-        }
-    }
-
-    private var completedNovenasCard: some View {
-        MeCard(title: localization.t("me.completed")) {
-            let completed=progressStore.commitments.filter { $0.status == .completed }
-            if completed.isEmpty { Text(localization.t("me.noCompleted")).foregroundStyle(AppTheme.subtitleText) }
-            ForEach(completed,id:\.novenaID) { item in
-                accountLinkedRow(title: novenaTitle(for:item.novenaID), subtitle:nil) { selectedRoute = .novena(id:item.novenaID) }
             }
         }
     }

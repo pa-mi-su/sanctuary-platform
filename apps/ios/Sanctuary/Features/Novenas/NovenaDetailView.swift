@@ -13,6 +13,7 @@ struct NovenaDetailView: View {
     var allowsRelatedNavigation: Bool = true
     var onClose: (() -> Void)? = nil
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var progressStore: UserProgressStore
@@ -253,6 +254,17 @@ struct NovenaDetailView: View {
                     .padding(14)
                     .appGlassCard(cornerRadius: 28)
 
+                    if progressStore.isAuthenticated {
+                        let total = max(1, effectiveNovena.durationDays)
+                        let finished = min(total, Set(latestCommitment?.completedDays ?? []).count)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("\(finished) / \(total)").font(.subheadline.monospacedDigit())
+                            ProgressView(value: Double(finished), total: Double(total))
+                                .tint(AppTheme.todayHighlight)
+                                .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: finished)
+                                .accessibilityLabel(localization.t("novena.progress"))
+                        }.padding(.vertical, 8)
+                    }
                     if !progressStore.isAuthenticated {
                         Button(localization.t("novena.start")) {
                             pendingAccountAction = .start
@@ -260,7 +272,7 @@ struct NovenaDetailView: View {
                         }
                         .buttonStyle(PrimaryPillButtonStyle())
                         .padding(.top, 4)
-                    } else if hasActiveNovena {
+                    } else if hasActiveNovena || latestCommitment?.status == .completed {
                         Button(localization.t("novena.stop")) {
                             Task {
                                 await progressStore.stopNovena(novenaID: effectiveNovena.id)
@@ -390,7 +402,7 @@ struct NovenaDetailView: View {
         .onChange(of: currentCommitment?.currentDay) { day in
             if let day { selectedDay = min(max(1, day), max(1, effectiveNovena.durationDays)) }
         }
-        .alert("Sanctuary", isPresented: Binding(get: { progressStore.actionError != nil }, set: { if !$0 { progressStore.actionError = nil } })) {
+        .alert("Sanctuary", isPresented: Binding(get: { progressStore.actionError != nil && !showCompletionModal }, set: { if !$0 { progressStore.actionError = nil } })) {
             Button("OK") { progressStore.actionError = nil }
         } message: { Text(localization.t(progressStore.actionError ?? "")) }
         .onAppear {
@@ -415,15 +427,29 @@ struct NovenaDetailView: View {
             }
             servingWindow = try? await loadedWindow
         }
-        .alert(localization.t("novena.completedTitle"), isPresented: $showCompletionModal) {
-            Button(localization.t("common.done")) {
-                selectedDay = 1
-                Task(priority: .userInitiated) {
-                    await progressStore.stopNovena(novenaID: effectiveNovena.id)
+        .sheet(isPresented: $showCompletionModal) {
+            VStack(spacing: 20) {
+                Text(localization.t("novena.completedTitle")).font(.title2.bold())
+                Text("\(localization.t("novena.completedMessagePrefix")) \(title) \(localization.t("novena.completedMessageSuffix"))")
+                    .multilineTextAlignment(.center)
+                if let error = progressStore.actionError {
+                    Text(localization.t(error)).foregroundStyle(.red)
                 }
+                Button(localization.t("common.done")) {
+                    Task(priority: .userInitiated) {
+                        await progressStore.stopNovena(novenaID: effectiveNovena.id)
+                        if progressStore.actionError == nil {
+                            selectedDay = 1
+                            showCompletionModal = false
+                        }
+                    }
+                }
+                .buttonStyle(PrimaryPillButtonStyle())
+                .disabled(progressStore.novenaMutations.contains(effectiveNovena.id))
             }
-        } message: {
-            Text("\(localization.t("novena.completedMessagePrefix")) \(title) \(localization.t("novena.completedMessageSuffix"))")
+            .padding(24)
+            .presentationDetents([.medium])
+            .interactiveDismissDisabled()
         }
     }
 

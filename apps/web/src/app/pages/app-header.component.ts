@@ -5,7 +5,6 @@ type AppTab =
   | 'novenas'
   | 'intentions'
   | 'patronage'
-  | 'liturgical'
   | 'saints'
   | 'prayers'
   | 'rosaries'
@@ -38,15 +37,6 @@ type AppLanguage = 'en' | 'es' | 'pl';
         >
           <span class="tab-icon">☰</span>
           <span>{{ t('Novenas', 'Novenas', 'Nowenny') }}</span>
-        </button>
-        <button
-          class="tab"
-          [class.active]="currentTab() === 'liturgical'"
-          type="button"
-          (click)="navigate.emit('liturgical')"
-        >
-          <span class="tab-icon">▦</span>
-          <span>{{ t('Liturgical', 'Litúrgico', 'Liturgia') }}</span>
         </button>
         <button
           class="tab"

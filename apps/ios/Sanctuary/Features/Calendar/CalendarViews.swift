@@ -32,23 +32,6 @@ struct NovenasCalendarView: View {
     @State private var novenaIDByDay: [Int: String] = [:]
     @State private var novenaTitleByDay: [Int: String] = [:]
     @State private var novenaImageURLByDay: [Int: URL] = [:]
-    @State private var seasonByDay: [Int: LiturgicalSeason] = [:]
-
-    private var displayedSeason: LiturgicalSeason {
-        seasonByDay[selectedDay] ?? .ordinary
-    }
-
-    private var displayedSeasonBorderColor: Color {
-        AppTheme.liturgicalBorderColor(for: displayedSeason)
-    }
-
-    private func borderColor(for day: Int) -> Color {
-        guard let season = seasonByDay[day] else {
-            return displayedSeasonBorderColor
-        }
-        return AppTheme.liturgicalBorderColor(for: season)
-    }
-
     var body: some View {
         let maxDay = daysInMonth(year: selectedYear, month: selectedMonth)
         CalendarScaffold(
@@ -79,7 +62,7 @@ struct NovenasCalendarView: View {
                     month: selectedMonth,
                     daysInMonth: maxDay,
                     selectedDay: selectedDay,
-                    borderColorForDay: borderColor(for:),
+                    borderColorForDay: { _ in AppTheme.purpleOutline.opacity(0.45) },
                     labelForDay: novenaLabel(for:)
                 ) { day in
                     selectedDay = day
@@ -91,7 +74,7 @@ struct NovenasCalendarView: View {
                     month: selectedMonth,
                     daysInMonth: maxDay,
                     selectedDay: selectedDay,
-                    borderColorForDay: borderColor(for:),
+                    borderColorForDay: { _ in AppTheme.purpleOutline.opacity(0.45) },
                     labelForDay: novenaLabel(for:)
                 ) { day in
                     selectedDay = day
@@ -102,7 +85,7 @@ struct NovenasCalendarView: View {
                     title: "\(selectedDay)",
                     subtitle: selectedNovenaTitleForDay(),
                     imageURL: selectedNovenaImageURLForDay(),
-                    borderColor: displayedSeasonBorderColor,
+                    borderColor: nil,
                     showsAction: novenaIDForSelectedDay() != nil,
                     onTap: {
                         guard Date() >= suppressDayTapUntil else { return }
@@ -113,7 +96,6 @@ struct NovenasCalendarView: View {
             }
         }
         .task(id: "\(selectedYear)-\(selectedMonth)") {
-            await loadSeasonLookups()
             await loadNovenaLookups()
         }
         .fullScreenCover(isPresented: $showSearch) {
@@ -211,32 +193,6 @@ struct NovenasCalendarView: View {
             novenaIDByDay = [:]
             novenaTitleByDay = [:]
             novenaImageURLByDay = [:]
-        }
-    }
-
-    private func loadSeasonLookups() async {
-        guard let startDate = makeCalendarDate(year: selectedYear, month: selectedMonth, day: 1),
-              let endDate = makeCalendarDate(
-                year: selectedYear,
-                month: selectedMonth,
-                day: daysInMonth(year: selectedYear, month: selectedMonth)
-              ) else {
-            seasonByDay = [:]
-            return
-        }
-
-        do {
-            let days = try await environment.contentRepository.listLiturgicalDays(
-                startDate: startDate,
-                endDate: endDate
-            )
-
-            seasonByDay = days.reduce(into: [:]) { partialResult, day in
-                let dayNumber = liturgicalUICalendar.component(.day, from: day.date)
-                partialResult[dayNumber] = day.season
-            }
-        } catch {
-            seasonByDay = [:]
         }
     }
 
@@ -483,23 +439,6 @@ struct SaintsCalendarView: View {
     @State private var suppressDayTapUntil: Date = .distantPast
     @State private var saintByDay: [Int: Saint] = [:]
     @State private var showDatePicker = false
-    @State private var seasonByDay: [Int: LiturgicalSeason] = [:]
-
-    private var displayedSeason: LiturgicalSeason {
-        seasonByDay[selectedDay] ?? .ordinary
-    }
-
-    private var displayedSeasonBorderColor: Color {
-        AppTheme.liturgicalBorderColor(for: displayedSeason)
-    }
-
-    private func borderColor(for day: Int) -> Color {
-        guard let season = seasonByDay[day] else {
-            return displayedSeasonBorderColor
-        }
-        return AppTheme.liturgicalBorderColor(for: season)
-    }
-
     var body: some View {
         let monthName = localization.monthName(selectedMonth)
         let maxDay = daysInMonth(year: selectedYear, month: selectedMonth)
@@ -530,7 +469,7 @@ struct SaintsCalendarView: View {
                     title: "\(selectedDay)",
                     subtitle: selectedSaintNameForDay(),
                     imageURL: selectedSaintImageURLForDay(),
-                    borderColor: displayedSeasonBorderColor,
+                    borderColor: nil,
                     onTap: {
                         guard Date() >= suppressDayTapUntil else { return }
                         let next = saintIDForSelectedDay()
@@ -547,7 +486,7 @@ struct SaintsCalendarView: View {
                     month: selectedMonth,
                     daysInMonth: maxDay,
                     selectedDay: selectedDay,
-                    borderColorForDay: borderColor(for:),
+                    borderColorForDay: { _ in AppTheme.purpleOutline.opacity(0.45) },
                     labelForDay: saintLabel(for:)
                 ) { day in
                     selectedDay = day
@@ -559,7 +498,7 @@ struct SaintsCalendarView: View {
                     month: selectedMonth,
                     daysInMonth: maxDay,
                     selectedDay: selectedDay,
-                    borderColorForDay: borderColor(for:),
+                    borderColorForDay: { _ in AppTheme.purpleOutline.opacity(0.45) },
                     labelForDay: saintLabel(for:)
                 ) { day in
                     selectedDay = day
@@ -568,7 +507,6 @@ struct SaintsCalendarView: View {
             }
         }
         .task(id: "\(selectedYear)-\(selectedMonth)") {
-            await loadSeasonLookups()
             await loadSaintLookups()
         }
         .fullScreenCover(isPresented: $showSearch) {
@@ -662,32 +600,6 @@ struct SaintsCalendarView: View {
             }
         } catch {
             saintByDay = [:]
-        }
-    }
-
-    private func loadSeasonLookups() async {
-        guard let startDate = makeCalendarDate(year: selectedYear, month: selectedMonth, day: 1),
-              let endDate = makeCalendarDate(
-                year: selectedYear,
-                month: selectedMonth,
-                day: daysInMonth(year: selectedYear, month: selectedMonth)
-              ) else {
-            seasonByDay = [:]
-            return
-        }
-
-        do {
-            let days = try await environment.contentRepository.listLiturgicalDays(
-                startDate: startDate,
-                endDate: endDate
-            )
-
-            seasonByDay = days.reduce(into: [:]) { partialResult, day in
-                let dayNumber = liturgicalUICalendar.component(.day, from: day.date)
-                partialResult[dayNumber] = day.season
-            }
-        } catch {
-            seasonByDay = [:]
         }
     }
 
@@ -853,18 +765,6 @@ private struct CalendarScaffold<Content: View>: View {
                         .padding(.horizontal, 12 * scale)
                     }
 
-                    HStack(spacing: 12 * scale) {
-                        seasonDot(color: AppTheme.advent, text: localization.t("season.advent"))
-                        seasonDot(color: AppTheme.christmas, text: localization.t("season.christmas"))
-                        seasonDot(color: AppTheme.lent, text: localization.t("season.lent"))
-                        seasonDot(color: AppTheme.easter, text: localization.t("season.easter"))
-                        seasonDot(color: AppTheme.ordinary, text: localization.t("season.ordinary"))
-                    }
-                    .font(AppTheme.rounded(11 * scale, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.86))
-                    .padding(.horizontal, 14 * scale)
-                    .padding(.vertical, 12 * scale)
-                    .appGlassCard(cornerRadius: 24 * scale)
                 }
                 .frame(maxWidth: contentWidth)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -906,12 +806,6 @@ private struct CalendarScaffold<Content: View>: View {
         .animation(.spring(response: 0.32, dampingFraction: 0.84), value: isActive)
     }
 
-    private func seasonDot(color: Color, text: String) -> some View {
-        HStack(spacing: 5) {
-            Circle().fill(color).frame(width: 8, height: 8)
-            Text(text)
-        }
-    }
 }
 
 private struct CalendarSearchActionButton: View {
