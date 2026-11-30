@@ -246,6 +246,7 @@ struct LearningView: View {
         ).font(.subheadline).lineSpacing(3).foregroundStyle(AppTheme.subtitleText)
       }
       if store.daily?.questions.count == 5 {
+        Text("Daily challenges reset at 00:00 UTC.").font(.footnote).foregroundStyle(AppTheme.subtitleText)
         activityTile(
           "Daily challenge", subtitle: "Five questions. A fresh discovery.", icon: "sun.max",
           image: "LearningExplore"

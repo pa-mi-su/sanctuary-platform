@@ -174,4 +174,13 @@ class WorkflowPathIsolationTest < Minitest::Test
       refute triggers?(name, 'push', 'contracts/learning/v1/examples.json')
     end
   end
+  def test_learning_recovery_and_curriculum_changes_select_validation_only
+    assert triggers?('ios-pipeline.yml', 'pull_request', 'scripts/verify-ios-learning-recovery.sh')
+    refute triggers?('ios-pipeline.yml', 'push', 'scripts/verify-ios-learning-recovery.sh')
+    %w[api-dev-deploy.yml api-prod-deploy.yml].each do |name|
+      assert triggers?(name, 'pull_request', 'content/learning/initial-curriculum.en.json')
+      refute triggers?(name, 'push', 'content/learning/initial-curriculum.en.json')
+    end
+  end
+
 end

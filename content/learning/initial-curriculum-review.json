@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "language": "en",
+  "scope": "Initial DEV curriculum; two short lessons and ten exercises per audience.",
+  "reviewMethod": "Source verification by Codex against the cited official Vatican texts; not an ecclesiastical imprimatur or a claim of human editorial review.",
+  "publicationStatus": "Pending authenticated owner publication",
+  "editorialOwner": "Sanctuary account owner; must designate a qualified ongoing curriculum reviewer before expansion.",
+  "lessons": [
+    {
+      "slug": "family-the-prayer-jesus-taught",
+      "audience": "family",
+      "sha256": "cec3c498e72efedbc69e56a1b6ed42fa8e5dbd6de90d8038f25bacc3ea4059b8",
+      "sourceChecks": [
+        "https://www.vatican.va/content/catechism/en/part_four/section_two.html"
+      ],
+      "questionsChecked": [
+        "teacher",
+        "other-name",
+        "address",
+        "gospels",
+        "shared"
+      ]
+    },
+    {
+      "slug": "explore-one-god-three-persons",
+      "audience": "explore",
+      "sha256": "6a58b0ae78c9278b1f4898a8d3fd4be6a8d09eb05ee39476940fe6a715c02fab",
+      "sourceChecks": [
+        "https://www.vatican.va/content/catechism/en/part_one/section_two/chapter_one/article_1/paragraph_2_the_father.html"
+      ],
+      "questionsChecked": [
+        "one-god",
+        "persons",
+        "name",
+        "divinity",
+        "distinct"
+      ]
+    },
+    {
+      "slug": "deepen-sacraments-and-christian-life",
+      "audience": "deepen",
+      "sha256": "a3a6d0e3262eb90ef1c5373e38890cb3438462183e6db79b2d1fe45c08d12d68",
+      "sourceChecks": [
+        "https://www.vatican.va/content/catechism/en/part_two/section_two.index.html"
+      ],
+      "questionsChecked": [
+        "number",
+        "initiation",
+        "healing",
+        "service",
+        "center"
+      ]
+    },
+    {
+      "slug": "family-god-our-creator",
+      "audience": "family",
+      "sha256": "0ee40545500c8cc9cb14fc950d349a1cd0f347498a7c4cf78f4caa1eb8f3a258",
+      "sourceChecks": [
+        "https://www.vatican.va/content/catechism/en/part_one/section_two/chapter_one/article_1/paragraph_4_the_creator.html"
+      ],
+      "questionsChecked": [
+        "creator",
+        "goodness",
+        "gratitude",
+        "all-things",
+        "care"
+      ]
+    },
+    {
+      "slug": "explore-the-resurrection",
+      "audience": "explore",
+      "sha256": "1381619b4207195bc0c8404c21374cf03b77f0b9025c2a9909a54164346a5804",
+      "sourceChecks": [
+        "https://www.vatican.va/content/catechism/en/part_one/section_two/chapter_two/article_5/paragraph_2_on_the_third_day_he_rose_from_the_dead.index.html"
+      ],
+      "questionsChecked": [
+        "who",
+        "central",
+        "tomb",
+        "encounters",
+        "meaning"
+      ]
+    },
+    {
+      "slug": "deepen-eucharist-and-unity",
+      "audience": "deepen",
+      "sha256": "cb3b7cdeff89d38fce28daedf19f6999a0dceef7fa970222e183eaf67e092d6e",
+      "sourceChecks": [
+        "https://www.vatican.va/content/catechism/en/part_two/section_two/chapter_one/article_3/the_sacrament_of_the_eucharist.html"
+      ],
+      "questionsChecked": [
+        "initiation",
+        "institution",
+        "memorial",
+        "community",
+        "unity"
+      ]
+    }
+  ],
+  "dailyPlan": {
+    "days": 7,
+    "questionsPerDay": 5,
+    "uniqueQuestionsPerAudience": 10,
+    "reusesReviewedQuestions": true,
+    "noClaimOfUniqueYearLongCoverage": true
+  }
+}

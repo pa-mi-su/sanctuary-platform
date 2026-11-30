@@ -376,7 +376,10 @@ public class LearningService {
   @Transactional
   public Run start(UUID user, Start body) {
     lockUser(user);
-    var existing = findRun(body.requestId());
+    var resolved = db.query(
+        "SELECT run_id FROM learning_start_requests WHERE user_id=? AND request_id=?",
+        (rs, n) -> rs.getObject(1, UUID.class), user, body.requestId());
+    var existing = findRun(resolved.isEmpty() ? body.requestId() : resolved.getFirst());
     if (existing.isPresent()) {
       var r = existing.get();
       if (!r.user().equals(user)
@@ -398,7 +401,7 @@ public class LearningService {
               user,
               today(),
               body.audience());
-      if (!dailyRun.isEmpty()) return run(user, dailyRun.getFirst());
+      if (!dailyRun.isEmpty()) return bindStart(user, body.requestId(), dailyRun.getFirst());
       questions = daily(body.audience()).questions().stream().map(Prompt::id).toList();
       if (questions.size() != 5)
         throw error(HttpStatus.NOT_FOUND, "Today's challenge has not been published yet.");
@@ -415,7 +418,7 @@ public class LearningService {
               (rs, n) -> rs.getObject(1, UUID.class),
               user,
               body.lessonId());
-      if (!active.isEmpty()) return run(user, active.getFirst());
+      if (!active.isEmpty()) return bindStart(user, body.requestId(), active.getFirst());
       questions = questionIds(body.lessonId());
     }
     var chosen = questions;
@@ -435,6 +438,13 @@ public class LearningService {
           return s;
         });
     return run(user, body.requestId());
+  }
+
+  private Run bindStart(UUID user, UUID requestId, UUID runId) {
+    db.update(
+        "INSERT INTO learning_start_requests(user_id,request_id,run_id) VALUES (?,?,?)",
+        user, requestId, runId);
+    return run(user, runId);
   }
 
   @Transactional

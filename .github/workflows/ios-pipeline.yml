@@ -12,6 +12,7 @@ on:
       - "!apps/ios/**/*.md"
       - ".github/workflows/ios-pipeline.yml"
       - "contracts/learning/**"
+      - "scripts/verify-ios-learning-recovery.sh"
   push:
     branches:
       - dev
@@ -95,7 +96,7 @@ jobs:
 
           git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
 
-          if git diff --quiet FETCH_HEAD...HEAD -- apps/ios contracts/learning .github/workflows/ios-pipeline.yml; then
+          if git diff --quiet FETCH_HEAD...HEAD -- apps/ios contracts/learning .github/workflows/ios-pipeline.yml scripts/verify-ios-learning-recovery.sh; then
             echo "has_ios_app_changes=false" >> "$GITHUB_OUTPUT"
           else
             echo "has_ios_app_changes=true" >> "$GITHUB_OUTPUT"
@@ -174,6 +175,9 @@ jobs:
           "${RUNNER_TEMP}/verify-edge-back"
           xcrun swiftc apps/ios/Sanctuary/Core/Domain/Learning.swift apps/ios/Scripts/verify-learning-contract.swift -o "${RUNNER_TEMP}/verify-learning-contract"
           "${RUNNER_TEMP}/verify-learning-contract" contracts/learning/v1/examples.json
+
+      - name: Verify learning failure recovery
+        run: bash scripts/verify-ios-learning-recovery.sh
 
       - name: Verify iOS platform configuration
         run: |
