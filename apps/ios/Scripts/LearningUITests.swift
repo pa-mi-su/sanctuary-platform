@@ -134,7 +134,14 @@ final class LearningUITests: XCTestCase {
       let identifier = element.identifier.isEmpty ? element.label : element.identifier
       let scroll = app.scrollViews.containing(.any, identifier: identifier).firstMatch
       let surface = scroll.exists ? scroll : app
-      if frame.midY < window.midY { surface.swipeDown() } else { surface.swipeUp() }
+      // Start below Home's horizontal carousel, whose pan recognizer owns its center.
+      let lower = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.84))
+      let upper = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.35))
+      if frame.midY < window.midY {
+        upper.press(forDuration: 0.05, thenDragTo: lower)
+      } else {
+        lower.press(forDuration: 0.05, thenDragTo: upper)
+      }
     }
     XCTAssertTrue(element.isHittable, app.debugDescription)
     element.tap()

@@ -47,6 +47,30 @@ final class EdgeBackUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Support & Legal"].firstMatch.exists)
         XCTAssertTrue(app.buttons["Settings"].firstMatch.exists)
     }
+    @MainActor private func calendarSnapshot(_ app: XCUIApplication) -> String {
+        let query = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "sanctuary.calendar.day."))
+        // One accessibility snapshot avoids a separate remote call per calendar cell.
+        let text = query.debugDescription as NSString
+        let pattern = try! NSRegularExpression(pattern: "identifier: '(sanctuary\\.calendar\\.day\\.[^']+)'")
+        var seen = Set<String>()
+        let days = pattern.matches(in: text as String, range: NSRange(location: 0, length: text.length))
+            .map { text.substring(with: $0.range(at: 1)) }.filter { seen.insert($0).inserted }
+        return app.buttons["sanctuary.calendar.date-picker"].label + "|" + days.joined(separator: ",")
+    }
+    @MainActor private func settledCalendar(_ app: XCUIApplication, equalTo expected: String? = nil,
+                                           differentFrom original: String? = nil) -> String {
+        var previous: String?
+        var current = ""
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            current = self.calendarSnapshot(app)
+            let matches = (expected == nil || current == expected) && (original == nil || current != original)
+            defer { previous = current }
+            return matches && current == previous
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed,
+                       "Calendar did not settle to the arrow/swipe equivalent: \(current)")
+        return current
+    }
     @MainActor func testSaintAndNovenaCalendarSwipesMatchArrowNavigationInEveryMode() {
         let app = launch()
         for family in ["Saints", "Novenas"] {
@@ -55,23 +79,25 @@ final class EdgeBackUITests: XCTestCase {
             XCTAssertTrue(header.waitForExistence(timeout: 10))
             for mode in ["Day", "Week", "Month"] {
                 app.buttons[mode].firstMatch.tap()
-                let original = header.label
+                let original = settledCalendar(app)
                 let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
                 let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+                app.buttons["sanctuary.calendar.next"].tap()
+                let next = settledCalendar(app, differentFrom: original)
+                app.buttons["sanctuary.calendar.previous"].tap()
+                _ = settledCalendar(app, equalTo: original)
                 start.press(forDuration: 0.05, thenDragTo: end)
-                XCTAssertNotEqual(header.label, original)
-                app.buttons["sanctuary.calendar.previous"].tap()
-                XCTAssertEqual(header.label, original)
-                app.buttons["sanctuary.calendar.previous"].tap()
-                let previousHeader = header.label
-                let dayQuery = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "sanctuary.calendar.day."))
-                let previousDays = dayQuery.allElementsBoundByIndex.map(\.identifier)
-                app.buttons["sanctuary.calendar.next"].tap()
+                _ = settledCalendar(app, equalTo: next)
                 end.press(forDuration: 0.05, thenDragTo: start)
-                XCTAssertEqual(header.label, previousHeader)
-                XCTAssertEqual(dayQuery.allElementsBoundByIndex.map(\.identifier), previousDays)
+                _ = settledCalendar(app, equalTo: original)
+                app.buttons["sanctuary.calendar.previous"].tap()
+                let previous = settledCalendar(app, differentFrom: original)
                 app.buttons["sanctuary.calendar.next"].tap()
-                XCTAssertEqual(header.label, original)
+                _ = settledCalendar(app, equalTo: original)
+                end.press(forDuration: 0.05, thenDragTo: start)
+                _ = settledCalendar(app, equalTo: previous)
+                start.press(forDuration: 0.05, thenDragTo: end)
+                _ = settledCalendar(app, equalTo: original)
             }
             let original = header.label
             app.swipeUp()
