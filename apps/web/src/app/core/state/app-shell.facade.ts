@@ -956,10 +956,16 @@ export class AppShellFacade {
       status: 'active',
     };
     const previousProgress = this.localNovenaProgress()[detail.id] ?? null;
+    const previousVisibleProgress = this.selectedNovenaProgress();
+    const owner = this.userProfile()?.userId;
     this.saveLocalNovenaProgress(progress);
     this.selectedNovenaDayManuallyChanged.set(false);
     this.selectedNovenaDayNumber.set(1);
     this.syncNovenaProgress(progress, () => {
+      this.savedNovenaProgress.update((rows) => ({
+        ...rows,
+        [detail.id]: { owner, progress: previousVisibleProgress },
+      }));
       this.localNovenaProgress.update((current) => {
         const next = { ...current };
         if (previousProgress) {

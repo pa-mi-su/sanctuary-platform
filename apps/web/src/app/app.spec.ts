@@ -101,13 +101,93 @@ describe('App', () => {
     expect(facade.completedNovenaTitle()).toBeNull();
     expect(facade.novenaSaveError()).toBe(false);
     expect(facade.selectedNovenaProgress()).toBeNull(); // The old server-list snapshot cannot resurrect it.
+    expect(facade.selectedNovenaDayNumber()).toBe(1);
+    expect(facade.localNovenaProgress()['cycle']).toBeUndefined();
+    const failedRestart = new Subject<UserNovenaCommitment>();
+    save.mockReturnValue(failedRestart);
+    facade.startSelectedNovena();
+    failedRestart.error(new Error('offline'));
+    expect(facade.selectedNovenaProgress()).toBeNull();
+    expect(facade.novenaSavePending()).toBe(false);
+    expect(facade.novenaSaveError()).toBe(true);
     save.mockReturnValue(of({} as UserNovenaCommitment));
     facade.startSelectedNovena();
-    const request = save.mock.calls[1][1];
+    const request = save.mock.calls[2][1];
     expect(request.currentDay).toBe(1);
     expect(request.completedDays).toEqual([]);
     expect(request.status).toBe('active');
     expect(facade.selectedNovenaProgress()?.completedDays).toEqual([]);
+    expect(facade.novenaSaveError()).toBe(false);
+  });
+
+  it('restores Start Novena after the initial save fails and allows retry', () => {
+    const facade = TestBed.inject(AppShellFacade);
+    const api = TestBed.inject(SanctuaryApiService);
+    vi.spyOn(facade, 'isAuthenticated').mockReturnValue(true);
+    vi.spyOn(facade, 'novenaDetail').mockReturnValue({ id: 'start-retry', title: 'Cycle', days: [{ dayNumber: 1 }] } as unknown as NovenaDetail);
+    vi.spyOn(facade, 'userNovenaCommitments').mockReturnValue([]);
+    const failedSave = new Subject<UserNovenaCommitment>();
+    const save = vi.spyOn(api, 'saveNovenaCommitment').mockReturnValue(failedSave);
+
+    facade.startSelectedNovena();
+    facade.startSelectedNovena();
+    expect(save).toHaveBeenCalledTimes(1);
+    failedSave.error(new Error('offline'));
+    expect(facade.localNovenaProgress()['start-retry']).toBeUndefined();
+    expect(facade.selectedNovenaProgress()).toBeNull();
+    expect(facade.novenaSavePending()).toBe(false);
+    expect(facade.novenaSaveError()).toBe(true);
+
+    save.mockReturnValue(of({} as UserNovenaCommitment));
+    facade.startSelectedNovena();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(facade.selectedNovenaProgress()?.status).toBe('active');
+    expect(facade.selectedNovenaProgress()?.currentDay).toBe(1);
+    expect(facade.selectedNovenaProgress()?.completedDays).toEqual([]);
+    expect(facade.novenaSaveError()).toBe(false);
+  });
+
+  it('refreshes the detail after congratulations Done so the user can start again', () => {
+    const fixture = TestBed.createComponent(App);
+    const facade = TestBed.inject(AppShellFacade);
+    const api = TestBed.inject(SanctuaryApiService);
+    vi.spyOn(facade, 'isAuthenticated').mockReturnValue(true);
+    vi.spyOn(facade, 'novenaDetail').mockReturnValue({
+      id: 'done-restart', title: 'Cycle', intentions: [], imageUrl: null,
+      days: [{ dayNumber: 1, title: 'Day one', body: 'Prayer' }],
+    } as unknown as NovenaDetail);
+    vi.spyOn(facade, 'userNovenaCommitments').mockReturnValue([{
+      novenaId: 'done-restart', startedAt: '2026-01-01T00:00:00Z',
+      currentDay: 1, completedDays: [], status: 'active',
+      reminderEnabled: false, reminderMorningHour: null, reminderEveningHour: null,
+      reminderTimeZoneId: 'UTC', updatedAt: '2026-01-01T00:00:00Z',
+    }]);
+    const save = vi.spyOn(api, 'saveNovenaCommitment').mockReturnValue(of({} as UserNovenaCommitment));
+    const reset = new Subject<void>();
+    vi.spyOn(api, 'deleteNovenaCommitment').mockReturnValue(reset);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    (Array.from(root.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Mark Day 1 Complete')) as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const done = root.querySelector('.completion-modal button') as HTMLButtonElement;
+    expect(done.textContent).toContain('Done');
+    done.click();
+    fixture.detectChanges();
+    expect(done.disabled).toBe(true);
+    reset.next();
+    reset.complete();
+    fixture.detectChanges();
+
+    expect(root.querySelector('.completion-modal')).toBeNull();
+    expect(root.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('0');
+    const start = root.querySelector('.detail-actions .primary-action') as HTMLButtonElement;
+    expect(start.textContent).toContain('Start Novena');
+    expect(start.disabled).toBe(false);
+    start.click();
+    fixture.detectChanges();
+    expect(save.mock.calls[1][1]).toMatchObject({ currentDay: 1, completedDays: [], status: 'active' });
+    expect(root.querySelector('.detail-actions .danger-action')?.textContent).toContain('Stop Novena');
   });
 
   it('does not congratulate on a failed final-day save', () => {
