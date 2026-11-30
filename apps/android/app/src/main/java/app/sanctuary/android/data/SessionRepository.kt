@@ -157,8 +157,6 @@ class SessionRepository(
                     slug = it.slug,
                     name = it.name,
                     feastLabel = it.feastLabel,
-                    feastMonth = it.feastMonth,
-                    feastDay = it.feastDay,
                     summary = it.summary,
                     biography = it.biography,
                     imageUrl = it.imageUrl,
@@ -570,9 +568,6 @@ class SessionRepository(
             activeSession.idToken.ifBlank { activeSession.accessToken }
         }
     }
-
-    internal suspend fun <T> learningCall(protected:Boolean, block:suspend (SanctuaryApiService)->T):T =
-        if (protected) authenticatedCall(block=block) else runApiCall { block(api) }
 
     private suspend fun <T> authenticatedCall(
         session: StoredSession? = loadSession(),

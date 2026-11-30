@@ -29,6 +29,12 @@ type AppLanguage = 'en' | 'es' | 'pl';
         <button class="chip" [class.active-blue]="liturgicalView() === 'month'" type="button" (click)="changeView.emit('month')">Month</button>
       </div>
 
+      <div class="season-legend">
+        @for (item of seasonLegend(); track item.key) {
+          <span class="season-pill" [attr.data-season]="item.key">{{ item.label }}</span>
+        }
+      </div>
+
       @if (liturgicalView() !== 'day') {
         <div class="calendar-headings">
           @for (label of weekdayLabels(); track label) {
@@ -40,6 +46,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
           @for (day of calendarDays(); track day.date ?? $index) {
             <button
               class="calendar-day calendar-button"
+              [attr.data-season]="day.seasonKey"
               [class.empty]="!day.date"
               [class.selected]="day.date === selectedDate()"
               [class.today]="day.date === todayDate()"
@@ -61,7 +68,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
         </div>
       } @else {
         <section class="preview-grid">
-          <article class="preview-panel glass-subtle">
+          <article class="preview-panel glass-subtle" [attr.data-season]="todaySeasonKey()">
             <div class="preview-header">
               <div>
                 <h3>{{ previewTodayTitle() }}</h3>
@@ -82,7 +89,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
             }
           </article>
 
-          <article class="preview-panel glass-subtle">
+          <article class="preview-panel glass-subtle" [attr.data-season]="selectedSeasonKey()">
             <div class="preview-header">
               <div>
                 <h3>{{ previewSelectedTitle() }}</h3>

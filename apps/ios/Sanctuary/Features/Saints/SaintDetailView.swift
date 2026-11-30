@@ -53,6 +53,12 @@ struct SaintDetailView: View {
         currentSaint.prayersByLocale[locale] ?? currentSaint.prayersByLocale[.en] ?? []
     }
 
+    private var feastLabel: String {
+        currentSaint.feastLabelByLocale[locale]
+            ?? currentSaint.feastLabelByLocale[.en]
+            ?? ""
+    }
+
     private var feastDateString: String {
         let year = displayYear ?? Calendar.current.component(.year, from: Date())
         let month = currentSaint.feastMonth
@@ -61,7 +67,8 @@ struct SaintDetailView: View {
     }
 
     private func handleBack() {
-        if let onClose { onClose() } else { dismiss() }
+        dismiss()
+        onClose?()
     }
 
     var body: some View {
@@ -78,7 +85,7 @@ struct SaintDetailView: View {
                         Text(displayName)
                             .font(AppTheme.rounded(46, weight: .bold))
                             .minimumScaleFactor(0.6)
-                            .foregroundStyle(AppTheme.cardText)
+                            .foregroundStyle(.white)
 
                         HStack(spacing: 10) {
                             Button {
@@ -97,13 +104,13 @@ struct SaintDetailView: View {
                                     Text(isFavorite ? localization.t("detail.savedFavorites") : localization.t("detail.addFavorites"))
                                 }
                                 .font(AppTheme.rounded(16, weight: .semibold))
-                                .foregroundStyle(isFavorite ? AppTheme.onAccent : AppTheme.cardText)
+                                .foregroundStyle(.white)
                                 .padding(.horizontal, 18)
                                 .padding(.vertical, 12)
                                 .background(isFavorite ? AnyShapeStyle(AppTheme.primaryButtonGradient) : AnyShapeStyle(AppTheme.cardBackgroundSoft))
                                 .overlay(
                                     Capsule()
-                                        .stroke(AppTheme.cardText.opacity(0.12), lineWidth: 1)
+                                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
                                 )
                                 .clipShape(Capsule())
                             }
@@ -119,13 +126,13 @@ struct SaintDetailView: View {
                                 Text("Share")
                             }
                             .font(AppTheme.rounded(16, weight: .semibold))
-                            .foregroundStyle(AppTheme.cardText)
+                            .foregroundStyle(.white)
                             .padding(.horizontal, 18)
                             .padding(.vertical, 12)
                             .background(AppTheme.cardBackgroundSoft)
                             .overlay(
                                 Capsule()
-                                    .stroke(AppTheme.cardText.opacity(0.12), lineWidth: 1)
+                                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
                             )
                             .clipShape(Capsule())
                         }
@@ -133,6 +140,9 @@ struct SaintDetailView: View {
 
                         VStack(alignment: .leading, spacing: 10) {
                             detailMetaChip(icon: "calendar", text: "\(localization.t("detail.feastDate")): \(feastDateString)")
+                            if !feastLabel.isEmpty {
+                                detailMetaChip(icon: "sparkles", text: feastLabel)
+                            }
                         }
                     }
                     .padding(20)
@@ -212,14 +222,14 @@ struct SaintDetailView: View {
                 .foregroundStyle(AppTheme.glowGold)
             Text(text)
                 .font(AppTheme.rounded(15, weight: .medium))
-                .foregroundStyle(AppTheme.cardText.opacity(0.9))
+                .foregroundStyle(.white.opacity(0.9))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(AppTheme.cardBackgroundSoft)
         .overlay(
             Capsule()
-                .stroke(AppTheme.cardText.opacity(0.1), lineWidth: 1)
+                .stroke(Color.white.opacity(0.1), lineWidth: 1)
         )
         .clipShape(Capsule())
     }
@@ -265,7 +275,7 @@ private struct RemoteHeroImage: View {
                 AsyncImage(url: url) { phase in
                     switch phase {
                     case .empty:
-                        ProgressView().tint(AppTheme.tabActive)
+                        ProgressView().tint(.white)
                     case .success(let image):
                         ZStack {
                             image
@@ -289,7 +299,7 @@ private struct RemoteHeroImage: View {
                                 .clipShape(innerShape)
                                 .overlay(
                                     innerShape
-                                        .stroke(AppTheme.cardText.opacity(0.34), lineWidth: 1)
+                                        .stroke(Color.white.opacity(0.34), lineWidth: 1)
                                 )
                         }
                         .frame(width: containerSize.width, height: containerSize.height)
@@ -306,14 +316,14 @@ private struct RemoteHeroImage: View {
             .clipShape(outerShape)
             .overlay(
                 outerShape
-                    .stroke(AppTheme.cardText.opacity(0.16), lineWidth: 1.5)
+                    .stroke(Color.white.opacity(0.16), lineWidth: 1.5)
             )
         }
         .frame(maxWidth: .infinity)
         .frame(height: 280)
         .clipped()
         .allowsHitTesting(false)
-        .shadow(color: Color.black.opacity(0.07), radius: 8, x: 0, y: 4)
+        .shadow(color: Color.black.opacity(0.22), radius: 18, x: 0, y: 10)
     }
 }
 

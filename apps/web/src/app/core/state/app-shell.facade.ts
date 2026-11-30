@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, linkedSignal, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
@@ -100,8 +100,6 @@ export class AppShellFacade {
   readonly localNovenaProgress = signal<Record<string, LocalNovenaProgress>>(this.loadLocalNovenaProgress());
   readonly favoriteOverrides = signal<Record<string, boolean>>({});
   readonly completedNovenaTitle = signal<string | null>(null);
-  readonly novenaSavePending = signal(false);
-  readonly novenaSaveError = signal(false);
   readonly savePreferencesPending = signal(false);
   readonly savePreferencesMessage = signal<string | null>(null);
   readonly savePreferencesError = signal(false);
@@ -127,7 +125,6 @@ export class AppShellFacade {
       toObservable(this.novenasView),
     ]).pipe(
       switchMap(([date, currentTab, liturgicalView, saintsView, novenasView]) => {
-        if (currentTab !== 'liturgical') return of<LiturgicalDayResponse[]>([]);
         const view =
           currentTab === 'liturgical'
             ? liturgicalView
@@ -320,7 +317,7 @@ export class AppShellFacade {
     { initialValue: [] },
   );
 
-  private readonly userNovenaCommitmentsResponse = toSignal(
+  readonly userNovenaCommitments = toSignal(
     combineLatest([toObservable(this.authState), toObservable(this.userCollectionsReloadToken)]).pipe(
       switchMap(([authState]) =>
         authState.status === 'authenticated'
@@ -330,8 +327,6 @@ export class AppShellFacade {
     ),
     { initialValue: [] },
   );
-
-  readonly userNovenaCommitments = linkedSignal(() => this.userNovenaCommitmentsResponse());
 
   readonly meSaintCatalog = toSignal(
     toObservable(this.language).pipe(
@@ -405,6 +400,11 @@ export class AppShellFacade {
         ),
         imageUrl: novena.imageUrl,
       }));
+  });
+  readonly meCompletedNovenaItems = computed(() => {
+    if(!this.isAuthenticated()) return [];
+    const catalog=new Map(this.meNovenaCatalog().map(row=>[row.id,row]));
+    return this.userNovenaCommitments().filter(row=>row.status==='completed').map(row=>catalog.get(row.novenaId)).filter((row):row is NovenaSummary=>!!row).map(row=>({id:row.id,slug:row.slug,title:row.title,subtitle:this.translate('Completed','Completada','Ukończona'),imageUrl:row.imageUrl}));
   });
   readonly meFavoriteNovenaItems = computed(() => {
     if (!this.isAuthenticated()) {
@@ -611,16 +611,9 @@ export class AppShellFacade {
     { initialValue: [] },
   );
 
-  get weekdayLabels(): string[] {
-    switch (this.language()) {
-      case 'es': return ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-      case 'pl': return ['Nd', 'Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb'];
-      default: return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    }
-  }
+  readonly weekdayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   setTab(tab: AppTab): void {
-    if (tab === 'liturgical') tab = 'home';
     if (tab !== this.currentTab() || tab === 'intentions' || tab === 'patronage') {
       this.clearSelectedTerm();
       this.termLoadFailed.set(false);
@@ -947,11 +940,9 @@ export class AppShellFacade {
 
   startSelectedNovena(): void {
     const detail = this.novenaDetail();
-    if (!detail || !this.isAuthenticated() || this.novenaSavePending()) {
+    if (!detail || !this.isAuthenticated()) {
       return;
     }
-
-    if (this.selectedNovenaProgress()?.status === 'active') return;
 
     const progress: LocalNovenaProgress = {
       novenaId: detail.id,
@@ -1002,7 +993,7 @@ export class AppShellFacade {
     const detail = this.novenaDetail();
     const selectedDay = this.selectedNovenaDay();
     const existing = this.selectedNovenaProgress();
-    if (!detail || !selectedDay || !existing || existing.status !== 'active' || !this.isAuthenticated() || this.novenaSavePending()) {
+    if (!detail || !selectedDay || !existing || !this.isAuthenticated()) {
       return;
     }
 
@@ -1017,21 +1008,15 @@ export class AppShellFacade {
     };
 
     this.saveLocalNovenaProgress(progress);
-    this.syncNovenaProgress(progress, () => {
-      this.saveLocalNovenaProgress(existing);
-      this.selectedNovenaDayNumber.set(selectedDay.dayNumber);
-    }, () => {
-      if (isComplete) {
-        this.completedNovenaTitle.set(detail.title);
-        this.selectedNovenaDayManuallyChanged.set(false);
-        this.selectedNovenaDayNumber.set(1);
-      }
-    });
+    this.syncNovenaProgress(progress);
 
-    if (!isComplete) {
-      this.selectedNovenaDayManuallyChanged.set(false);
-      this.selectedNovenaDayNumber.set(nextDay);
+    if (isComplete) {
+      this.completedNovenaTitle.set(detail.title);
+      return;
     }
+
+    this.selectedNovenaDayManuallyChanged.set(false);
+    this.selectedNovenaDayNumber.set(nextDay);
   }
 
   closeCompletionModal(): void {
@@ -1090,7 +1075,7 @@ export class AppShellFacade {
       next: (commitments) => {
         const existing = commitments.find(
           (commitment) => commitment.novenaId === detail.id &&
-            commitment.status === 'active'
+            (commitment.status === 'active' || commitment.status === 'completed')
         );
         if (existing) {
           this.saveLocalNovenaProgress(this.toLocalNovenaProgress(existing));
@@ -1191,10 +1176,8 @@ export class AppShellFacade {
       return;
     }
 
-    if (typeof window !== 'undefined') {
-      const [year, month, day] = this.todayDateValue.split('-');
-      window.open(`https://bible.usccb.org/bible/readings/${month}${day}${year.slice(-2)}.cfm`, '_blank', 'noopener,noreferrer');
-    }
+    this.setTab('liturgical');
+    this.resetViewportToTop();
   }
 
   openIntentions(): void {
@@ -1485,7 +1468,7 @@ export class AppShellFacade {
 
   shortSaintLabel(date: string): string {
     const saint = this.saintsByDate().get(date)?.saints[0];
-    return saint ? saint.name : '—';
+    return saint ? this.truncateLabel(saint.name, 16) : '—';
   }
 
   shortLiturgicalLabel(date: string): string {
@@ -1495,7 +1478,7 @@ export class AppShellFacade {
 
   shortNovenaLabel(date: string): string {
     const novena = this.novenasByDate().get(date)?.startingNovena ?? null;
-    return novena ? novena.title : '—';
+    return novena ? this.truncateLabel(novena.title, 16) : '—';
   }
 
   previewDateLabel(date: string): string {
@@ -1653,13 +1636,13 @@ export class AppShellFacade {
 
     const serverCommitment = this.userNovenaCommitments().find((commitment) => candidateIds.includes(commitment.novenaId));
     if (serverCommitment) {
-      return serverCommitment.status === 'completed' ? null : this.toLocalNovenaProgress(serverCommitment);
+      return this.toLocalNovenaProgress(serverCommitment);
     }
 
     for (const candidateId of candidateIds) {
       const progress = this.localNovenaProgress()[candidateId];
       if (progress) {
-        return progress.status === 'completed' ? null : progress;
+        return progress;
       }
     }
 
@@ -1684,7 +1667,7 @@ export class AppShellFacade {
     });
   }
 
-  private syncNovenaProgress(progress: LocalNovenaProgress, onError: () => void = () => undefined, onSuccess: () => void = () => undefined): void {
+  private syncNovenaProgress(progress: LocalNovenaProgress, onError: () => void = () => undefined): void {
     if (!this.isAuthenticated()) {
       return;
     }
@@ -1699,25 +1682,11 @@ export class AppShellFacade {
       reminderTimeZoneId: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
       status: progress.status,
     };
-    const owner = this.authState().email;
-    this.novenaSavePending.set(true);
-    this.novenaSaveError.set(false);
     this.api.saveNovenaCommitment(progress.novenaId, request).subscribe({
-      next: (saved) => {
-        this.novenaSavePending.set(false);
-        if (!this.isAuthenticated() || this.authState().email !== owner) return;
-        this.userNovenaCommitments.update(rows => [...rows.filter(row => row.novenaId !== saved.novenaId), saved]);
-        this.saveLocalNovenaProgress(this.toLocalNovenaProgress(saved));
-        this.novenaSavePending.set(false);
-        onSuccess();
+      next: () => {
         this.refreshUserCollections();
       },
-      error: () => {
-        this.novenaSavePending.set(false);
-        if (!this.isAuthenticated() || this.authState().email !== owner) return;
-        this.novenaSaveError.set(true);
-        onError();
-      },
+      error: onError,
     });
   }
 

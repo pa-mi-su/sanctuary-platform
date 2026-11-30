@@ -16,7 +16,6 @@ type AppLanguage = 'en' | 'es' | 'pl';
         </div>
       </div>
 
-      @if (mode() !== 'rosary') {
       <label class="search-bar glass-subtle">
         <span>⌕</span>
         <input
@@ -27,7 +26,6 @@ type AppLanguage = 'en' | 'es' | 'pl';
           [placeholder]="searchPlaceholder()"
         />
       </label>
-      }
 
       @if (loadFailed()) {
         <div class="mode-panel glass-subtle">

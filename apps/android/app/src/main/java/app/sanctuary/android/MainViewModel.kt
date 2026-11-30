@@ -162,7 +162,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _session.value.session?.idToken ?: _session.value.session?.accessToken
         }
     )
-    val learningRepository = app.sanctuary.android.data.LearningRepository(repository)
     private val pendingFavoriteToggles = mutableSetOf<String>()
     private val pendingNovenaStarts = mutableSetOf<String>()
     private val pendingNovenaStops = mutableSetOf<String>()
@@ -1015,7 +1014,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startNovena(novenaId: String) {
         if (_session.value.status != SessionStatus.Authenticated) return
-        if (_novenaProgress.value.commitments.any { it.novenaId == novenaId && it.status == CommitmentStatus.Active }) return
         if (novenaId in pendingNovenaStops || novenaId in completingDays || !pendingNovenaStarts.add(novenaId)) {
             return
         }
@@ -1131,16 +1129,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             completedDays = (current.completedDays + current.currentDay).distinct().sorted(),
             status = if (end) CommitmentStatus.Completed else CommitmentStatus.Active)
         _novenaProgress.update { it.copy(commitments = it.commitments.map { row -> if (row.novenaId == novenaId) optimistic else row }, pendingNovenaCompletions = it.pendingNovenaCompletions + novenaId, error = null) }
-        if (end) updateActiveNovenaCount(-1)
         viewModelScope.launch {
             try {
                 val saved = repository.completeCurrentNovenaDay(novenaId, totalDays, current)
                 if (_session.value.profile?.userId == owner) _novenaProgress.update { it.copy(commitments = it.commitments.map { row -> if (row.novenaId == novenaId) saved else row }) }
             } catch (failure: Exception) {
-                if (_session.value.profile?.userId == owner) {
-                    _novenaProgress.update { it.copy(commitments = it.commitments.map { row -> if (row.novenaId == novenaId) current else row }, error = failure.message) }
-                    if (end) updateActiveNovenaCount(1)
-                }
+                if (_session.value.profile?.userId == owner) _novenaProgress.update { it.copy(commitments = it.commitments.map { row -> if (row.novenaId == novenaId) current else row }, error = failure.message) }
             } finally {
                 completingDays.remove(novenaId)
                 if (_session.value.profile?.userId == owner) _novenaProgress.update { it.copy(pendingNovenaCompletions = it.pendingNovenaCompletions - novenaId) }

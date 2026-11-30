@@ -19,20 +19,6 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 interface SanctuaryApiService {
-    @GET("content/learn/library") suspend fun learningLibrary(@Query("audience") audience:String,@Query("after") after:String?=null):LearningPage<LearningSummary>
-    @GET("me/learn/library") suspend fun learningMyLibrary(@Query("audience") audience:String,@Query("after") after:String?=null):LearningPage<LearningSummary>
-    @GET("content/learn/lessons/{id}") suspend fun learningLesson(@Path("id") id:String):LearningLesson
-    @GET("content/learn/daily") suspend fun learningDaily(@Query("audience") audience:String):LearningDaily
-    @GET("content/learn/cards") suspend fun learningCards(@Query("audience") audience:String,@Query("after") after:String?=null):LearningPage<LearningCard>
-    @GET("me/learn/profile") suspend fun learningProfile():LearningProfile
-    @PUT("me/learn/profile") suspend fun saveLearningProfile(@Body body:LearningProfile):LearningProfile
-    @POST("me/learn/reading") suspend fun learningReading(@Body body:LearningReadingUpdate):LearningReadingProgress
-    @POST("me/learn/runs") suspend fun startLearning(@Body body:LearningStart):LearningRun
-    @GET("me/learn/runs/{id}") suspend fun learningRun(@Path("id") id:String):LearningRun
-    @POST("me/learn/runs/{id}/answers/{question}") suspend fun answerLearning(@Path("id") id:String,@Path("question") question:String,@Body body:LearningAnswer):LearningRun
-    @GET("me/learn/review") suspend fun learningDue(@Query("audience") audience:String):List<LearningCard>
-    @POST("me/learn/review") suspend fun reviewLearning(@Body body:LearningReview):LearningReviewState
-
     @GET("announcements/{id}") suspend fun announcement(@Path("id") id:String): InboxAnnouncement
     @GET("announcements") suspend fun announcements(@Query("page") page: Int = 0): AnnouncementFeed
     @POST("me/announcements/guest")
@@ -213,8 +199,7 @@ class AuthHeaderInterceptor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val token = tokenProvider()
         val path = chain.request().url.encodedPath.trimStart('/')
-        val requiresAuth = path == "me" || path.startsWith("me/") ||
-            path == "content/learn" || path.startsWith("content/learn/")
+        val requiresAuth = path == "me" || path.startsWith("me/")
         val request = if (!requiresAuth || token.isNullOrBlank()) {
             chain.request()
         } else {

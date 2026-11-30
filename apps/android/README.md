@@ -131,9 +131,7 @@ The unit tests cover:
 - novena day fallback/duplicate-content rules
 - consent restoration/permission recovery, inbox receipts/account isolation, reminder time/DST and safe notification links
 
-Instrumented tests in `app/src/androidTest` cover learning journeys and recovery, calendar gestures, Back navigation, sheet appearance, reminders and session recovery. Run the Compose checks on the isolated API 35 QA emulator. Reminder outage tests additionally require `scripts/reminder-upgrade-fixture.py`, a DEV build pointed at that local fixture, and the permission setup documented in those tests.
-
-`LiveLearningTest` is opt-in: it reads and immediately removes `cache/live-learning.json` containing a mail-suppressed disposable DEV learner’s email/password. It requires the default DEV API URL and verifies web-completed lesson/daily progress using the native repository. Never supply a real member account. See the [learning UAT record](../../docs/learning/release-and-validation.md) for the tested device matrix.
+Instrumented Compose dependencies are configured, but no `androidTest` source files currently exist.
 
 ## Signing and version codes
 

@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum AppTab: Hashable, CaseIterable {
+enum AppTab: Hashable {
     case home
     case novenas
     case liturgical
@@ -8,34 +8,11 @@ enum AppTab: Hashable, CaseIterable {
     case me
 }
 
-private extension AppTab {
-    var labelKey: String {
-        switch self {
-        case .home: return "tab.home"
-        case .novenas: return "tab.novenas"
-        case .liturgical: return "tab.liturgical"
-        case .saints: return "tab.saints"
-        case .me: return "tab.me"
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .home: return "house.fill"
-        case .novenas: return "book.closed"
-        case .liturgical: return "calendar"
-        case .saints: return "person.2"
-        case .me: return "person.crop.circle"
-        }
-    }
-}
-
 struct AppShellView: View {
     let environment: AppEnvironment
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var push = PushNotifications.shared
     @State private var selectedTab: AppTab = .home
-    @State private var keyboardCoversBottom = false
     @State private var showAnnouncement = false
     @State private var announcementID: String?
     @State private var announcementDestination: URL?
@@ -62,8 +39,7 @@ struct AppShellView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            HomeView(environment: environment, isObscured: showAnnouncement || sharedContentLink != nil || push.needsInvitation)
-                .toolbar(.hidden, for: .tabBar)
+            HomeView(environment: environment)
                 .tag(AppTab.home)
                 .tabItem {
                     Label(localization.t("tab.home"), systemImage: "house.fill")
@@ -72,16 +48,22 @@ struct AppShellView: View {
             LazyTabContent(activeTab: $selectedTab, tab: .novenas) {
                 NovenasCalendarView(environment: environment)
             }
-                .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.novenas)
                 .tabItem {
                     Label(localization.t("tab.novenas"), systemImage: "calendar.badge.clock")
                 }
 
+            LazyTabContent(activeTab: $selectedTab, tab: .liturgical) {
+                LiturgicalCalendarView(environment: environment)
+            }
+                .tag(AppTab.liturgical)
+                .tabItem {
+                    Label(localization.t("tab.liturgical"), systemImage: "calendar.badge.clock")
+                }
+
             LazyTabContent(activeTab: $selectedTab, tab: .saints) {
                 SaintsCalendarView(environment: environment)
             }
-                .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.saints)
                 .tabItem {
                     Label(localization.t("tab.saints"), systemImage: "calendar.badge.clock")
@@ -90,19 +72,11 @@ struct AppShellView: View {
             LazyTabContent(activeTab: $selectedTab, tab: .me) {
                 MeView(environment: environment)
             }
-                .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.me)
                 .tabItem {
                     Label(localization.t("tab.me"), systemImage: "person.circle.fill")
                 }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            // The docked keyboard covers the device-bottom navigation. Do not
-            // turn it into a keyboard accessory or disable form keyboard avoidance.
-            if !keyboardCoversBottom { bottomNavigation }
-        }
-        .background { KeyboardOcclusionObserver(coversBottom: $keyboardCoversBottom) }
-        .preferredColorScheme(selectedTab == .home ? nil : .light)
         .tint(AppTheme.tabActive)
         .environmentObject(localization)
         .environmentObject(accountStore)
@@ -163,7 +137,7 @@ struct AppShellView: View {
                 if let problem = push.registrationProblem { Text(problem).font(.footnote) }
             }.padding(28).frame(maxWidth: .infinity)
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .foregroundStyle(AppTheme.cardText).background(AppTheme.cardBackground)
+                .foregroundStyle(.white).background(AppTheme.cardBackground)
                 .interactiveDismissDisabled().presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $showAnnouncement, onDismiss: {
@@ -177,43 +151,6 @@ struct AppShellView: View {
                 .environmentObject(localization)
                 .environmentObject(accountStore)
                 .environmentObject(progressStore)
-        }
-    }
-
-    private var bottomNavigation: some View {
-        HStack(spacing: 0) {
-            ForEach(AppTab.allCases.filter { $0 != .liturgical }, id: \.self) { tab in
-                let isSelected = selectedTab == tab
-                Button {
-                    selectedTab = tab
-                } label: {
-                    VStack(spacing: 5) {
-                        Image(systemName: tab.icon)
-                            .font(.system(size: 23, weight: isSelected ? .semibold : .regular))
-                            .frame(height: 26)
-                        Text(localization.t(tab.labelKey))
-                            .font(.caption2.weight(isSelected ? .semibold : .medium))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                    }
-                    .foregroundStyle(isSelected ? AppTheme.homeInk : AppTheme.homeMuted)
-                    .frame(maxWidth: .infinity, minHeight: 58)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(localization.t(tab.labelKey))
-                .accessibilityIdentifier("sanctuary.tab.\(tab)")
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("sanctuary.bottom-navigation")
-        .padding(.horizontal, 8)
-        .padding(.top, 8)
-        .padding(.bottom, 2)
-        .background(AppTheme.homeSurface.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) {
-            AppTheme.border.frame(height: 0.5)
         }
     }
 
@@ -328,7 +265,7 @@ private struct SharedContentDestinationView: View {
                     VStack(spacing: 12) {
                         Text("Unable to open this shared link.")
                             .font(AppTheme.rounded(20, weight: .bold))
-                            .foregroundStyle(AppTheme.cardText)
+                            .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
 
                         Text("Please try the link again in a moment.")

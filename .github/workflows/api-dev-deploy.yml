@@ -6,8 +6,6 @@ on:
       - dev
     paths:
       - "apps/api/**"
-      - "contracts/learning/**"
-      - "content/learning/**"
       - "!apps/api/**/*.md"
       - ".github/scripts/test-workflow-path-isolation.rb"
       - ".github/workflows/api-dev-deploy.yml"

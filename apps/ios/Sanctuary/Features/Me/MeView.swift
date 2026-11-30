@@ -3,9 +3,7 @@ import UserNotifications
 
 struct MeView: View {
     let environment: AppEnvironment
-    // The root stack owns this pop. A dismiss environment on this navigation
-    // destination builder causes a render cycle on older iOS releases.
-    var closeSettings: (() -> Void)? = nil
+    @Environment(\.dismiss) private var dismiss
     var settingsMode = false
     @State private var showSettings = false
     @State private var settingsSection: String?
@@ -28,12 +26,12 @@ struct MeView: View {
         else {
             NavigationStack {
                 page
-                    .navigationDestination(isPresented: $showSettings) { [environment, showSettings = $showSettings] in
-                        MeView(environment: environment, closeSettings: { showSettings.wrappedValue = false }, settingsMode: true).toolbar(.hidden, for: .tabBar).toolbar(.hidden, for: .navigationBar)
+                    .navigationDestination(isPresented: $showSettings) {
+                        MeView(environment: environment, settingsMode: true).toolbar(.hidden, for: .tabBar).toolbar(.hidden, for: .navigationBar)
                     }
-                    .navigationDestination(isPresented: $showInbox) { [environment, inbox, showInbox = $showInbox] in
+                    .navigationDestination(isPresented: $showInbox) {
                         AnnouncementInboxView(environment: environment, store: inbox) { url in
-                            showInbox.wrappedValue = false
+                            showInbox = false
                             PushNotifications.shared.destination = url
                         }.toolbar(.hidden, for: .tabBar).toolbar(.hidden, for: .navigationBar)
                     }
@@ -50,7 +48,7 @@ struct MeView: View {
             Image(systemName: symbol).font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(AppTheme.tabActive)
         }
-        .foregroundStyle(AppTheme.cardText).padding(16).frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+        .foregroundStyle(.white).padding(16).frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
         .background(AppTheme.cardBackgroundSoft, in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(AppTheme.tabBorder, lineWidth: 1))
         .contentShape(RoundedRectangle(cornerRadius: 18))
@@ -67,7 +65,7 @@ struct MeView: View {
                 .background(AppTheme.cardBackground).clipShape(RoundedRectangle(cornerRadius: 18))
                 .overlay(RoundedRectangle(cornerRadius: 18).stroke(AppTheme.tabActive.opacity(0.7), lineWidth: 1.5))
                 .overlay(alignment: .topTrailing) {
-                    if unread { Circle().fill(AppTheme.errorText).frame(width: 12, height: 12).overlay(Circle().stroke(AppTheme.cardBackground, lineWidth: 2)).offset(x: -5, y: 5) }
+                    if unread { Circle().fill(.red).frame(width: 12, height: 12).overlay(Circle().stroke(AppTheme.cardBackground, lineWidth: 2)).offset(x: -5, y: 5) }
                 }
         }.buttonStyle(.plain).accessibilityLabel(title).accessibilityValue(unread ? "Unread announcements" : "")
     }
@@ -76,7 +74,7 @@ struct MeView: View {
         ZStack {
             AppBackdrop()
 
-            KeyboardAwareScrollView {
+            ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 14) {
                     if !settingsMode {
                         HStack {
@@ -85,9 +83,9 @@ struct MeView: View {
                             if accountStore.isAuthenticated {
                                 HStack(spacing: 10) {
                                     SanctuaryHaloAvatar().frame(width: 44, height: 44)
-                                    Text(resolvedDisplayName).font(AppTheme.rounded(24, weight: .bold)).foregroundStyle(AppTheme.cardText).fixedSize(horizontal: false, vertical: true)
+                                    Text(resolvedDisplayName).font(AppTheme.rounded(24, weight: .bold)).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
                                 }.padding(.horizontal, 10)
-                            } else { Text(localization.t("tab.me")).font(AppTheme.rounded(32, weight: .bold)).foregroundStyle(AppTheme.cardText) }
+                            } else { Text(localization.t("tab.me")).font(AppTheme.rounded(32, weight: .bold)).foregroundStyle(.white) }
                             Spacer()
                             headerAction(localization.t("settings.title"), icon: "gearshape.fill") { showSettings = true }
                         }
@@ -96,13 +94,13 @@ struct MeView: View {
                         SanctuaryHaloAvatar().frame(width: 112, height: 112).frame(maxWidth: .infinity).padding(.vertical, 12)
                     }
                     if settingsMode {
-                        Button { if settingsSection != nil { settingsSection = nil } else { closeSettings?() } } label: {
+                        Button { if settingsSection != nil { settingsSection = nil } else { dismiss() } } label: {
                             Image(systemName: "arrow.left").font(.system(size: 20, weight: .medium))
-                                .foregroundStyle(AppTheme.cardText).frame(width: 42, height: 42)
+                                .foregroundStyle(.white).frame(width: 42, height: 42)
                                 .background(AppTheme.cardBackground).clipShape(Circle())
                                 .overlay(Circle().stroke(AppTheme.tabBorder, lineWidth: 1))
                         }.accessibilityLabel(localization.t("common.close"))
-                        Text(localization.t(settingsSection ?? "settings.title")).font(AppTheme.rounded(32, weight: .bold)).foregroundStyle(AppTheme.cardText)
+                        Text(localization.t(settingsSection ?? "settings.title")).font(AppTheme.rounded(32, weight: .bold)).foregroundStyle(.white)
                         if let section = settingsSection {
                             switch section {
                             case "settings.account":
@@ -128,7 +126,7 @@ struct MeView: View {
                                     HStack(spacing: 14) {
                                         SanctuaryHaloAvatar().frame(width: 60, height: 60)
                                         VStack(alignment: .leading, spacing: 4) {
-                                            Text(resolvedDisplayName).font(AppTheme.rounded(22, weight: .bold)).foregroundStyle(AppTheme.cardText)
+                                            Text(resolvedDisplayName).font(AppTheme.rounded(22, weight: .bold)).foregroundStyle(.white)
                                             if let email = resolvedEmail { Text(email).font(AppTheme.rounded(14, weight: .medium)).foregroundStyle(AppTheme.subtitleText) }
                                         }
                                         Spacer(minLength: 0)
@@ -149,6 +147,7 @@ struct MeView: View {
                     } else if accountStore.isAuthenticated {
                         ScheduledRemindersCard(environment: environment)
                         inProgressCard
+                        completedNovenasCard
                         favoriteNovenasCard
                         favoriteSaintsCard
                         favoritePrayersCard
@@ -161,9 +160,6 @@ struct MeView: View {
                 .padding(.bottom, settingsMode ? 48 : 28)
             }
             .scrollDismissesKeyboard(.interactively)
-        }
-        .leftEdgeSwipeBack(enabled: settingsMode) {
-            if settingsSection != nil { settingsSection = nil } else { closeSettings?() }
         }
         .sheet(isPresented: $showLanguagePicker) {
             LanguagePickerSheet()
@@ -267,17 +263,17 @@ struct MeView: View {
                     .font(.system(size: 23, weight: .semibold))
                     .foregroundStyle(AppTheme.tabActive)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(title).font(AppTheme.rounded(16, weight: .semibold)).foregroundStyle(AppTheme.cardText)
+                    Text(title).font(AppTheme.rounded(16, weight: .semibold)).foregroundStyle(.white)
                     Text(subtitle).font(AppTheme.rounded(13, weight: .medium)).foregroundStyle(AppTheme.subtitleText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: trailingIcon).font(.system(size: 18, weight: .bold)).foregroundStyle(AppTheme.cardText)
+                Image(systemName: trailingIcon).font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
             .background(AppTheme.cardBackgroundSoft, in: RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(AppTheme.cardText.opacity(0.4), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.4), lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 18))
         }
         .buttonStyle(.plain)
@@ -307,7 +303,7 @@ struct MeView: View {
                         RoundedRectangle(cornerRadius: 22, style: .continuous)
                             .fill(
                                 LinearGradient(
-                                    colors: [AppTheme.cardBackgroundSoft, AppTheme.cardBackground],
+                                    colors: [Color.white.opacity(0.12), Color.white.opacity(0.02)],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
@@ -316,13 +312,13 @@ struct MeView: View {
 
                         Text(initials)
                             .font(AppTheme.rounded(22, weight: .bold))
-                            .foregroundStyle(AppTheme.cardText)
+                            .foregroundStyle(.white)
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text(resolvedDisplayName)
                             .font(AppTheme.rounded(30, weight: .bold))
-                            .foregroundStyle(AppTheme.cardText)
+                            .foregroundStyle(.white)
                             .multilineTextAlignment(.leading)
 
                         if let email = resolvedEmail {
@@ -430,6 +426,16 @@ struct MeView: View {
         }
     }
 
+    private var completedNovenasCard: some View {
+        MeCard(title: localization.t("me.completed")) {
+            let completed=progressStore.commitments.filter { $0.status == .completed }
+            if completed.isEmpty { Text(localization.t("me.noCompleted")).foregroundStyle(AppTheme.subtitleText) }
+            ForEach(completed,id:\.novenaID) { item in
+                accountLinkedRow(title: novenaTitle(for:item.novenaID), subtitle:nil) { selectedRoute = .novena(id:item.novenaID) }
+            }
+        }
+    }
+
     private var deleteAccountCard: some View {
         MeCard(title: localization.t("me.deleteAccount.title")) {
             VStack(alignment: .leading, spacing: 12) {
@@ -444,7 +450,7 @@ struct MeView: View {
                     HStack {
                         if isDeletingAccount {
                             ProgressView()
-                                .tint(AppTheme.tabActive)
+                                .tint(.white)
                         }
                         Text(localization.t(isDeletingAccount ? "me.deleteAccount.deleting" : "me.deleteAccount.action"))
                     }
@@ -462,25 +468,25 @@ struct MeView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
                         .font(.system(size: 16, weight: .semibold, design: .rounded))
-                        .foregroundStyle(AppTheme.cardText)
+                        .foregroundStyle(.white)
                         .lineLimit(2)
                     if let subtitle, !subtitle.isEmpty {
                         Text(subtitle)
                             .font(AppTheme.rounded(13, weight: .medium))
-                            .foregroundStyle(AppTheme.subtitleText)
+                            .foregroundStyle(.white.opacity(0.82))
                     }
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(AppTheme.cardText.opacity(0.9))
+                    .foregroundStyle(.white.opacity(0.9))
             }
             .padding(.vertical, 12)
             .padding(.horizontal, 14)
             .background(AppTheme.cardBackgroundSoft)
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(AppTheme.cardText.opacity(0.12), lineWidth: 1)
+                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
             )
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
@@ -495,13 +501,13 @@ struct MeView: View {
                 HStack(alignment: .center, spacing: 8) {
                     Text(title)
                         .font(.system(size: 16, weight: .semibold, design: .rounded))
-                        .foregroundStyle(AppTheme.cardText)
+                        .foregroundStyle(.white)
 
                 }
 
                 Text(subtitle)
                     .font(AppTheme.rounded(13, weight: .medium))
-                    .foregroundStyle(active ? AppTheme.cardText.opacity(0.88) : AppTheme.subtitleText)
+                    .foregroundStyle(active ? .white.opacity(0.88) : .white.opacity(0.78))
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -511,7 +517,7 @@ struct MeView: View {
                 .labelsHidden()
                 .toggleStyle(NotificationSwitchStyle())
                 .accessibilityLabel(title)
-                .tint(AppTheme.tabActive)
+                .tint(Color(red: 0.16, green: 0.65, blue: 0.56))
 
         }
         .padding(.vertical, 12)
@@ -523,7 +529,7 @@ struct MeView: View {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .fill(
                             LinearGradient(
-                                colors: active ? [AppTheme.cardBackground.opacity(0.08), AppTheme.tabActive.opacity(0.02)] : [Color.clear, Color.clear],
+                                colors: active ? [Color.white.opacity(0.08), AppTheme.tabActive.opacity(0.02)] : [Color.clear, Color.clear],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
@@ -532,7 +538,7 @@ struct MeView: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(active ? AppTheme.tabActive : AppTheme.border, lineWidth: 1)
+                .stroke(active ? Color.white.opacity(0.4) : Color.white.opacity(0.24), lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .animation(.spring(response: 0.24, dampingFraction: 0.82), value: active)
@@ -835,16 +841,16 @@ private struct DestructivePillButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(AppTheme.rounded(16, weight: .bold))
-            .foregroundStyle(AppTheme.onAccent)
+            .foregroundStyle(.white)
             .padding(.vertical, 13)
             .padding(.horizontal, 16)
             .background(
                 Capsule()
-                    .fill(AppTheme.errorText.opacity(configuration.isPressed ? 0.78 : 0.92))
+                    .fill(Color(red: 0.62, green: 0.14, blue: 0.18).opacity(configuration.isPressed ? 0.78 : 0.92))
             )
             .overlay(
                 Capsule()
-                    .stroke(AppTheme.cardText.opacity(0.18), lineWidth: 1)
+                    .stroke(Color.white.opacity(0.18), lineWidth: 1)
             )
             .opacity(configuration.isPressed ? 0.86 : 1)
     }
@@ -889,9 +895,9 @@ private struct NotificationSwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
             ZStack(alignment: configuration.isOn ? .trailing : .leading) {
-                Capsule().fill(configuration.isOn ? AppTheme.tabActive : AppTheme.cardBackgroundSoft)
-                Capsule().stroke(AppTheme.cardText.opacity(0.5), lineWidth: 1)
-                Circle().fill(AppTheme.onAccent).padding(4).shadow(color: AppTheme.cardText.opacity(0.25), radius: 2, y: 1)
+                Capsule().fill(configuration.isOn ? Color(red: 0.16, green: 0.65, blue: 0.56) : Color(red: 0.31, green: 0.40, blue: 0.46))
+                Capsule().stroke(Color.white.opacity(0.5), lineWidth: 1)
+                Circle().fill(.white).padding(4).shadow(color: .black.opacity(0.25), radius: 2, y: 1)
                     .frame(width: 32, height: 32)
             }
             .frame(width: 54, height: 32)
@@ -919,7 +925,7 @@ private struct ScheduledRemindersCard: View {
                     Text(localization.t("reminders.manage.legacy")).foregroundStyle(AppTheme.subtitleText)
                     Button(localization.t("common.close")) { reminders.dismissLegacyNotice() }
                 }
-                if let issue = problem ?? reminders.problem { Text(localization.t(issue)).foregroundStyle(AppTheme.warningText) }
+                if let issue = problem ?? reminders.problem { Text(localization.t(issue)).foregroundStyle(.orange) }
                 if reminders.items.isEmpty {
                     Label(localization.t("reminders.manage.empty"), systemImage: "bell.slash").foregroundStyle(AppTheme.subtitleText).padding(.vertical, 12)
                 }
@@ -931,14 +937,14 @@ private struct ScheduledRemindersCard: View {
                             }.frame(width: 56, height: 64).background(AppTheme.cardBackgroundSoft).clipShape(RoundedRectangle(cornerRadius: 12))
                         }.buttonStyle(.plain).accessibilityLabel(record.title)
                         VStack(alignment: .leading, spacing: 5) {
-                            Button { open(record) } label: { Text(record.title) }.buttonStyle(.plain).font(AppTheme.rounded(16, weight: .semibold)).foregroundStyle(AppTheme.cardText)
+                            Button { open(record) } label: { Text(record.title) }.buttonStyle(.plain).font(AppTheme.rounded(16, weight: .semibold)).foregroundStyle(.white)
                             Text(localization.t("reminders.manage.daily") + " · " + record.formattedTime)
                                 .font(AppTheme.rounded(13, weight: .medium)).foregroundStyle(AppTheme.subtitleText)
                         }
                         Spacer(minLength: 0)
                         ContentReminderButton(kind: record.kind, slug: record.slug, title: record.title, compact: true)
                         Button(role: .destructive) { mutate { try await reminders.remove(record, account: accountStore) } } label: {
-                            Image(systemName: "trash").frame(width: 44, height: 44).foregroundStyle(AppTheme.errorText)
+                            Image(systemName: "trash").frame(width: 44, height: 44).foregroundStyle(Color(red: 1, green: 0.65, blue: 0.65))
                         }.accessibilityLabel(localization.t("itemReminder.remove") + ": " + record.title)
                     }.padding(12).background(AppTheme.cardBackgroundSoft, in: RoundedRectangle(cornerRadius: 16))
                 }
@@ -985,18 +991,18 @@ private struct SanctuaryHaloAvatar: View {
             let w = geometry.size.width
             let h = geometry.size.height
             ZStack(alignment: .topLeading) {
-                Circle().fill(AppTheme.homeSurfaceRaised).frame(width: w * 0.96, height: w * 0.96).position(x: w * 0.5, y: h * 0.5)
-                Ellipse().stroke(AppTheme.glowGold, lineWidth: w * 0.035).frame(width: w * 0.42, height: h * 0.10).position(x: w * 0.5, y: h * 0.20)
-                Ellipse().fill(AppTheme.glowBlue).frame(width: w * 0.44, height: h * 0.39).position(x: w * 0.5, y: h * 0.485)
-                Circle().fill(AppTheme.onAccent).frame(width: w * 0.27, height: w * 0.27).position(x: w * 0.5, y: h * 0.46)
+                Circle().fill(Color(red: 36/255, green: 72/255, blue: 84/255)).frame(width: w * 0.96, height: w * 0.96).position(x: w * 0.5, y: h * 0.5)
+                Ellipse().stroke(Color(red: 230/255, green: 197/255, blue: 117/255), lineWidth: w * 0.035).frame(width: w * 0.42, height: h * 0.10).position(x: w * 0.5, y: h * 0.20)
+                Ellipse().fill(Color(red: 74/255, green: 159/255, blue: 174/255)).frame(width: w * 0.44, height: h * 0.39).position(x: w * 0.5, y: h * 0.485)
+                Circle().fill(Color(red: 1, green: 233/255, blue: 184/255)).frame(width: w * 0.27, height: w * 0.27).position(x: w * 0.5, y: h * 0.46)
                 ForEach([0.455, 0.545], id: \.self) { x in
-                    Circle().fill(AppTheme.homeInk).frame(width: w * 0.032, height: w * 0.032).position(x: w * x, y: h * 0.45)
+                    Circle().fill(Color(red: 25/255, green: 59/255, blue: 71/255)).frame(width: w * 0.032, height: w * 0.032).position(x: w * x, y: h * 0.45)
                 }
-                Ellipse().fill(AppTheme.glowBlue).frame(width: w * 0.5, height: h * 0.23).position(x: w * 0.5, y: h * 0.755)
+                Ellipse().fill(Color(red: 74/255, green: 159/255, blue: 174/255)).frame(width: w * 0.5, height: h * 0.23).position(x: w * 0.5, y: h * 0.755)
                 Path { path in
                     path.move(to: CGPoint(x: w * 0.5, y: h * 0.68)); path.addLine(to: CGPoint(x: w * 0.5, y: h * 0.79))
                     path.move(to: CGPoint(x: w * 0.46, y: h * 0.72)); path.addLine(to: CGPoint(x: w * 0.54, y: h * 0.72))
-                }.stroke(AppTheme.christmas, style: StrokeStyle(lineWidth: w * 0.025, lineCap: .round))
+                }.stroke(Color(red: 230/255, green: 197/255, blue: 117/255), style: StrokeStyle(lineWidth: w * 0.025, lineCap: .round))
             }
         }.accessibilityHidden(true)
     }

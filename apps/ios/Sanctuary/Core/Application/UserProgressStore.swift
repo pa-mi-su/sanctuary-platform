@@ -166,7 +166,7 @@ final class UserProgressStore: ObservableObject {
         novenaMutations.insert(novenaID)
         defer { novenaMutations.remove(novenaID) }
         guard !commitments.contains(where: {
-            $0.novenaID == novenaID && $0.status == .active
+            $0.novenaID == novenaID && ($0.status == .active || $0.status == .completed)
         }) else { return }
         revision += 1
         actionError = nil

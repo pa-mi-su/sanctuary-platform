@@ -14,7 +14,7 @@ struct SanctuaryLoadingCard: View {
                     .blur(radius: 10)
 
                 Circle()
-                    .stroke(AppTheme.cardText.opacity(0.1), lineWidth: 1)
+                    .stroke(Color.white.opacity(0.1), lineWidth: 1)
                     .frame(width: 72, height: 72)
 
                 Circle()
@@ -26,7 +26,7 @@ struct SanctuaryLoadingCard: View {
                 SanctuaryCrossShape()
                     .fill(
                         LinearGradient(
-                            colors: [AppTheme.glowGold, AppTheme.tabActive],
+                            colors: [AppTheme.glowGold, Color.white.opacity(0.92)],
                             startPoint: .top,
                             endPoint: .bottom
                         )
@@ -45,7 +45,7 @@ struct SanctuaryLoadingCard: View {
             VStack(spacing: 6) {
                 Text(title)
                     .font(AppTheme.rounded(18, weight: .bold))
-                    .foregroundStyle(AppTheme.cardText)
+                    .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
 
                 if let detail, !detail.isEmpty {

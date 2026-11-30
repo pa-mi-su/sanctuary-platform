@@ -43,7 +43,7 @@ public class LiturgicalCalendarService {
         Entry entry = resolveEntry(date);
         return new LiturgicalDayResult(
             date,
-            seasonResolver.getSeason(date),
+            entry.season(),
             entry.rank(),
             List.of(entry.rank()),
             URI.create(readingsUrl(date)),

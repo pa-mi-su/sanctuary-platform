@@ -251,6 +251,24 @@ type AppLanguage = 'en' | 'es' | 'pl';
               </p>
             }
           </article>
+          <article class="panel-card glass-subtle linked-card">
+            <h3>{{ t('Completed novenas', 'Novenas completadas', 'Ukończone nowenny') }}</h3>
+            @for (item of completedNovenas; track item.id) {
+              <button class="linked-row" (click)="openActiveNovena.emit(item)">
+                {{ item.title }}
+              </button>
+            } @empty {
+              <p>
+                {{
+                  t(
+                    'No completed novenas yet.',
+                    'Todavía no hay novenas completadas.',
+                    'Nie ma jeszcze ukończonych nowenn.'
+                  )
+                }}
+              </p>
+            }
+          </article>
         </section>
       }
       @if (settingsMode) {
@@ -306,6 +324,7 @@ export class MePageComponent {
   @Input() favoriteNovenas: MeLinkedItem[] = [];
   @Input() favoriteSaints: MeLinkedItem[] = [];
   @Input() favoritePrayers: MeLinkedItem[] = [];
+  @Input() completedNovenas: MeLinkedItem[] = [];
   @Input() settingsMode = false;
   @Output() readonly settings = new EventEmitter<void>();
   @Input() deleteAccountPending = false;

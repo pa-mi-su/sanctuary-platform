@@ -16,11 +16,6 @@ actor ProgressRepositoryDouble: UserProgressRepository {
     func setFailure(_ value: Bool) { fail = value }
     func count() -> Int { calls }
     func upsertCount() -> Int { upserts }
-    private var restartFixture: UserNovenaCommitment?
-    func seedCompleted() {
-        restartFixture = UserNovenaCommitment(userID: "first", novenaID: "novena", startedAt: Date(timeIntervalSince1970: 0), currentDay: 9,
-            completedDays: Array(1...9), reminder: initial.reminder, status: .completed, updatedAt: Date())
-    }
     func waitForSave() async { while saveGate == nil { await Task.yield() } }
     func finishSave() { let gate = saveGate; saveGate = nil; gate?.resume() }
     func waitForStop() async { while stopGate == nil { await Task.yield() } }
@@ -28,12 +23,8 @@ actor ProgressRepositoryDouble: UserProgressRepository {
     func listFavorites(userID: String) async throws -> [UserFavorite] { [] }
     func addFavorite(userID: String, itemType: FavoriteItemType, itemID: String) async throws {}
     func removeFavorite(userID: String, itemType: FavoriteItemType, itemID: String) async throws {}
-    func listNovenaCommitments(userID: String) async throws -> [UserNovenaCommitment] { userID == "first" ? [restartFixture ?? initial] : [] }
-    func upsertNovenaCommitment(_ commitment: UserNovenaCommitment) async throws {
-        upserts += 1
-        if fail { throw URLError(.notConnectedToInternet) }
-        if restartFixture != nil { restartFixture = commitment }
-    }
+    func listNovenaCommitments(userID: String) async throws -> [UserNovenaCommitment] { userID == "first" ? [initial] : [] }
+    func upsertNovenaCommitment(_ commitment: UserNovenaCommitment) async throws { upserts += 1 }
     func removeNovenaCommitment(userID: String, novenaID: String) async throws {
         await withCheckedContinuation { stopGate = $0 }
     }
@@ -94,26 +85,6 @@ actor ProgressRepositoryDouble: UserProgressRepository {
         await repository.finishStop(); await stop.value
         let afterStop = await repository.upsertCount()
         precondition(beforeStop == afterStop, "Start must not race an in-flight stop")
-        let restartRepository = ProgressRepositoryDouble()
-        await restartRepository.seedCompleted()
-        let restartStore = UserProgressStore(userProgressRepository: restartRepository)
-        await restartStore.setAuthenticatedUser(id: "first")
-        await restartRepository.setFailure(true)
-        await restartStore.startNovena(novenaID: "novena")
-        precondition(restartStore.activeCommitment(for: "novena") == nil, "Failed restart must not leave a phantom active run")
-        precondition(restartStore.commitments.first?.status == .completed, "Failed restart must retain the old completed record")
-        await restartRepository.setFailure(false)
-        await restartStore.startNovena(novenaID: "novena")
-        precondition(restartStore.activeCommitment(for: "novena")?.currentDay == 1, "Completed novena must restart at day one")
-        precondition(restartStore.activeCommitment(for: "novena")?.completedDays.isEmpty == true, "Restart must clear checked days")
-        let restartWrites = await restartRepository.upsertCount()
-        await restartStore.startNovena(novenaID: "novena")
-        let duplicateWrites = await restartRepository.upsertCount()
-        precondition(restartWrites == duplicateWrites, "Starting an active run must not reset it")
-        let finishAgain = Task { await restartStore.completeCurrentDay(novenaID: "novena", totalDays: 1) }
-        await restartRepository.waitForSave(); await restartRepository.finishSave(); await finishAgain.value
-        await restartStore.startNovena(novenaID: "novena")
-        precondition(restartStore.activeCommitment(for: "novena")?.currentDay == 1, "A second completed cycle must also restart")
-        print("Progress feedback: immediate update, double-tap protection, rollback, account isolation start/stop ordering, completed-run restart, retry rollback and repeated cycles passed")
+        print("Progress feedback: immediate update, double-tap protection, rollback, account isolation and start/stop ordering passed")
     }
 }

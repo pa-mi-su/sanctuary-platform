@@ -14,8 +14,6 @@
       [novenaDetail]="facade.novenaDetail()"
       [selectedNovenaDay]="facade.selectedNovenaDay()"
       [novenaProgress]="facade.selectedNovenaProgress()"
-      [novenaSavePending]="facade.novenaSavePending()"
-      [novenaSaveError]="facade.novenaSaveError()"
       [isAuthenticated]="facade.isAuthenticated()"
       [isSaintFavorite]="facade.selectedSaintIsFavorite()"
       [isNovenaFavorite]="facade.selectedNovenaIsFavorite()"
@@ -124,7 +122,7 @@
         [isEnglish]="facade.isEnglish()"
         [currentLanguage]="facade.language()"
         [isAuthenticated]="facade.isAuthenticated()"
-        (navigate)="clearPendingLearning(); overlay.set(null); facade.handlePrimaryNavigate($event)"
+        (navigate)="overlay.set(null); facade.handlePrimaryNavigate($event)"
         (openSettings)="settingsSection.set(null); overlay.set('settings')"
         (openInbox)="requestedAnnouncement = ''; overlay.set('announcements')"
         [unread]="inbox.unread()"
@@ -132,17 +130,7 @@
         (logout)="facade.logout()"
       />
 
-      @if (overlay() === 'learn') {
-        @defer (on immediate) {
-          <app-learning-page
-            [accountKey]="facade.userProfile()?.userId || ''"
-            (close)="overlay.set(null)"
-            (signIn)="signInForLearning()"
-          />
-        } @placeholder {
-          <p role="status">Opening Learn Your Faith…</p>
-        }
-      } @else if (overlay() === 'announcements') {
+      @if (overlay() === 'announcements') {
         <app-announcements-page
           [requestedId]="requestedAnnouncement"
           [language]="facade.language()"
@@ -150,85 +138,38 @@
       } @else if (overlay() === 'settings') {
         <section class="screen-card glass-card">
           <h2>{{ settingsLabel(settingsSection() || 'Settings') }}</h2>
-          @if (settingsSection()) {
-            <button type="button" (click)="settingsSection.set(null)">
-              ← {{ settingsLabel('Settings') }}
-            </button>
-          } @else {
-            @for (
-              section of ['Account', 'General', 'Notifications', 'Contact & Support', 'Legal'];
-              track section
-            ) {
-              <button class="settings-nav" type="button" (click)="settingsSection.set(section)">
-                {{ settingsLabel(section) }} →
-              </button>
+          @if (settingsSection()) { <button type="button" (click)="settingsSection.set(null)">← {{ settingsLabel('Settings') }}</button> }
+          @else {
+            @for (section of ['Account', 'General', 'Notifications', 'Contact & Support', 'Legal']; track section) {
+              <button class="settings-nav" type="button" (click)="settingsSection.set(section)">{{ settingsLabel(section) }} →</button>
             }
           }
           @if (settingsSection() === 'General') {
-            <label
-              >Language / Idioma / Język
-              <select
-                [value]="facade.language()"
-                (change)="facade.setLanguage($any($event.target).value)"
-              >
-                <option value="en">English</option>
-                <option value="es">Español</option>
-                <option value="pl">Polski</option>
-              </select></label
-            >
+            <label>Language / Idioma / Język <select [value]="facade.language()" (change)="facade.setLanguage($any($event.target).value)"><option value="en">English</option><option value="es">Español</option><option value="pl">Polski</option></select></label>
           }
-          @if (settingsSection() === 'Notifications') {
-            <p>
-              {{
-                settingsText(
-                  'Phone notification permissions and announcement preferences are available in the mobile app’s Settings.',
-                  'Los permisos y las preferencias de notificaciones están en los ajustes de la app móvil.',
-                  'Uprawnienia i preferencje powiadomień znajdziesz w ustawieniach aplikacji mobilnej.'
-                )
-              }}
-            </p>
-          }
-          @if (settingsSection() === 'Contact & Support') {
-            <a href="mailto:info@mydailysanctuary.com">{{
-              settingsText('Contact Sanctuary', 'Contactar con Sanctuary', 'Kontakt z Sanctuary')
-            }}</a>
-          }
-          @if (settingsSection() === 'Legal') {
-            <a href="/privacy">{{
-              settingsText('Privacy policy', 'Política de privacidad', 'Polityka prywatności')
-            }}</a>
-          }
+          @if (settingsSection() === 'Notifications') { <p>{{ settingsText('Phone notification permissions and announcement preferences are available in the mobile app’s Settings.', 'Los permisos y las preferencias de notificaciones están en los ajustes de la app móvil.', 'Uprawnienia i preferencje powiadomień znajdziesz w ustawieniach aplikacji mobilnej.') }}</p> }
+          @if (settingsSection() === 'Contact & Support') { <a href="mailto:info@mydailysanctuary.com">{{ settingsText('Contact Sanctuary', 'Contactar con Sanctuary', 'Kontakt z Sanctuary') }}</a> }
+          @if (settingsSection() === 'Legal') { <a href="/privacy">{{ settingsText('Privacy policy', 'Política de privacidad', 'Polityka prywatności') }}</a> }
         </section>
         @if (settingsSection() === 'Account') {
-          @if (!facade.isAuthenticated()) {
-            <button type="button" (click)="overlay.set(null); facade.openAuth()">
-              {{
-                settingsText(
-                  'Sign up or log in',
-                  'Regístrate o inicia sesión',
-                  'Zarejestruj się lub zaloguj'
-                )
-              }}
-            </button>
-          }
-          @if (facade.isAuthenticated()) {
-            <app-me-page
-              [settingsMode]="true"
-              [currentLanguage]="facade.language()"
-              [userName]="facade.currentUserName()"
-              [profile]="facade.userProfile()"
-              [deleteAccountPending]="facade.deleteAccountPending()"
-              [deleteAccountMessage]="facade.deleteAccountMessage()"
-              [deleteAccountError]="facade.deleteAccountError()"
-              (logout)="facade.logout()"
-              (deleteAccount)="facade.deleteAccount()"
-            />
-          }
+        @if (!facade.isAuthenticated()) { <button type="button" (click)="overlay.set(null); facade.openAuth()">{{ settingsText('Sign up or log in', 'Regístrate o inicia sesión', 'Zarejestruj się lub zaloguj') }}</button> }
+        @if (facade.isAuthenticated()) {
+          <app-me-page
+            [settingsMode]="true"
+            [currentLanguage]="facade.language()"
+            [userName]="facade.currentUserName()"
+            [profile]="facade.userProfile()"
+            [deleteAccountPending]="facade.deleteAccountPending()"
+            [deleteAccountMessage]="facade.deleteAccountMessage()"
+            [deleteAccountError]="facade.deleteAccountError()"
+            (logout)="facade.logout()"
+            (deleteAccount)="facade.deleteAccount()"
+          />
+        }
         }
       } @else {
         @if (facade.currentTab() === 'home') {
           <app-home-page
-            (openLearn)="overlay.set('learn')"
             [isEnglish]="facade.isEnglish()"
             [currentLanguage]="facade.language()"
             (openPrayers)="facade.openPrayersList()"
@@ -385,6 +326,41 @@
           />
         }
 
+        @if (facade.currentTab() === 'liturgical') {
+          <app-liturgical-page
+            [currentLanguage]="facade.language()"
+            [selectedDate]="facade.selectedDate()"
+            [todayDate]="facade.todayDate()"
+            [selectedDateLabel]="facade.selectedDateLabel()"
+            [selectedDateSeasonLabel]="facade.selectedDateSeasonLabel()"
+            [liturgicalView]="facade.liturgicalView()"
+            [weekdayLabels]="facade.weekdayLabels"
+            [calendarDays]="
+              facade.calendarDaysWithLabels(
+                facade.liturgicalCalendarDays(),
+                facade.shortLiturgicalLabel.bind(facade)
+              )
+            "
+            [seasonLegend]="facade.seasonLegend()"
+            [liturgicalLoadFailed]="facade.liturgicalLoadFailed()"
+            [apiErrorCopy]="facade.localizedApiErrorCopy('liturgical')"
+            [todayLiturgical]="facade.previewLiturgical(facade.todayDate())"
+            [selectedLiturgical]="facade.previewLiturgical(facade.selectedDate())"
+            [todaySeasonKey]="facade.seasonKeyForDate(facade.todayDate())"
+            [selectedSeasonKey]="facade.seasonKeyForDate(facade.selectedDate())"
+            [todayPreviewLabel]="facade.previewDateLabel(facade.todayDate())"
+            [selectedPreviewLabel]="facade.previewDateLabel(facade.selectedDate())"
+            [previewTodayTitle]="facade.localizedPreviewTitle('today')"
+            [previewSelectedTitle]="facade.localizedPreviewTitle('selected')"
+            [noLiturgicalCopy]="facade.localizedNoLiturgicalCopy()"
+            [selectedSameAsTodayCopy]="facade.localizedSelectedSameAsTodayCopy()"
+            (shiftDate)="facade.shiftLiturgicalDate($event)"
+            (resetDate)="facade.resetSelectedDate()"
+            (changeView)="facade.setLiturgicalView($event)"
+            (pickDate)="facade.selectDateFromGrid($event)"
+          />
+        }
+
         @if (facade.currentTab() === 'saints') {
           <app-saints-page
             [isEnglish]="facade.isEnglish()"
@@ -437,6 +413,7 @@
             [userName]="facade.currentUserName()"
             [profile]="facade.userProfile()"
             [activeNovenas]="facade.meActiveNovenaItems()"
+            [completedNovenas]="facade.meCompletedNovenaItems()"
             [favoriteNovenas]="facade.meFavoriteNovenaItems()"
             [favoriteSaints]="facade.meFavoriteSaintItems()"
             [favoritePrayers]="facade.meFavoritePrayerItems()"

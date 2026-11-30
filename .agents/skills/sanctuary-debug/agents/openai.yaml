@@ -1,4 +1,0 @@
-interface:
-  display_name: "Sanctuary Debugging"
-  short_description: "Diagnose Sanctuary bugs and CI failures from evidence"
-  default_prompt: "Use $sanctuary-debug to investigate this Sanctuary issue, establish the cause from evidence, and verify the smallest fix."

@@ -42,9 +42,9 @@ declare global {
             <p>
               {{
                 t(
-                  'Take the same prayer companion with you on iPhone for novenas, saints, and reminders.',
-                  'Lleva contigo el mismo acompañante de oración en iPhone para novenas, santos y recordatorios.',
-                  'Zabierz tego samego towarzysza modlitwy na iPhone: nowenny, swieci i przypomnienia.'
+                  'Take the same prayer companion with you on iPhone for novenas, saints, liturgical browsing, and reminders.',
+                  'Lleva contigo el mismo acompañante de oración en iPhone para novenas, santos, calendario litúrgico y recordatorios.',
+                  'Zabierz tego samego towarzysza modlitwy na iPhone: nowenny, swieci, kalendarz liturgiczny i przypomnienia.'
                 )
               }}
             </p>
@@ -62,9 +62,9 @@ declare global {
             <p>
               {{
                 t(
-                  'Take Sanctuary with you on Android for novenas, saints, and reminders.',
-                  'Lleva Sanctuary contigo en Android para novenas, santos y recordatorios.',
-                  'Zabierz Sanctuary ze sobą na Androida: nowenny, święci i przypomnienia.'
+                  'Take Sanctuary with you on Android for novenas, saints, liturgical browsing, and reminders.',
+                  'Lleva Sanctuary contigo en Android para novenas, santos, calendario litúrgico y recordatorios.',
+                  'Zabierz Sanctuary ze sobą na Androida: nowenny, święci, kalendarz liturgiczny i przypomnienia.'
                 )
               }}
             </p>
@@ -78,6 +78,15 @@ declare global {
         <article class="about-card glass-subtle">
           <h3>{{ t('What Sanctuary includes', 'Qué incluye Sanctuary', 'Co zawiera Sanctuary') }}</h3>
           <ul>
+            <li>
+              {{
+                t(
+                  'Liturgical: day, week, and month calendar views with season context and direct daily readings links.',
+                  'Litúrgico: vistas de calendario por día, semana y mes con contexto de temporada y enlaces directos a las lecturas diarias.',
+                  'Liturgia: widoki kalendarza dziennego, tygodniowego i miesięcznego z kontekstem okresu oraz bezpośrednimi linkami do codziennych czytań.'
+                )
+              }}
+            </li>
             <li>
               {{
                 t(

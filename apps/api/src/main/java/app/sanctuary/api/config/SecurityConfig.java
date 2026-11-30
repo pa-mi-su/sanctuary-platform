@@ -42,7 +42,6 @@ public class SecurityConfig {
 
         http
             .authorizeHttpRequests(requests -> requests
-                .requestMatchers("/content/learn/**").authenticated()
                 .requestMatchers("/health", "/actuator/**", "/auth/**", "/calendar/**", "/content/**", "/announcements", "/announcements/**").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.PUT,"/push/installations").permitAll()
                 .requestMatchers("/me/**").authenticated()

@@ -16,7 +16,6 @@ import jakarta.servlet.http.HttpServletResponse;
 public class WebAuthCookieService {
     public static final String ID_COOKIE = "sanctuary_id";
     public static final String REFRESH_COOKIE = "sanctuary_refresh";
-    private static final java.util.List<String> ID_COOKIE_PATHS = java.util.List.of("/me", "/content/learn");
 
     private final AuthProperties authProperties;
 
@@ -25,11 +24,7 @@ public class WebAuthCookieService {
     }
 
     public void setSessionCookies(HttpServletResponse response, AuthSessionResponse session) {
-        // Learning content is private too. Keep the cookie away from ordinary
-        // public content rather than broadening its scope to the API root.
-        for (String path : ID_COOKIE_PATHS) {
-            addCookie(response, ID_COOKIE, session.idToken(), path, Duration.ofSeconds(session.expiresIn()));
-        }
+        addCookie(response, ID_COOKIE, session.idToken(), "/me", Duration.ofSeconds(session.expiresIn()));
         if (session.refreshToken() != null && !session.refreshToken().isBlank()) {
             addCookie(
                 response,
@@ -42,9 +37,7 @@ public class WebAuthCookieService {
     }
 
     public void clearSessionCookies(HttpServletResponse response) {
-        for (String path : ID_COOKIE_PATHS) {
-            addCookie(response, ID_COOKIE, "", path, Duration.ZERO);
-        }
+        addCookie(response, ID_COOKIE, "", "/me", Duration.ZERO);
         addCookie(response, REFRESH_COOKIE, "", "/auth/web/refresh", Duration.ZERO);
     }
 

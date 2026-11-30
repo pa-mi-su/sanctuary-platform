@@ -279,12 +279,10 @@ actor SanctuaryAPIClient {
     private let decoder: JSONDecoder
     private let encoder: JSONEncoder
     private let queryDateFormatter: DateFormatter
-    private let calendarTimeZone: @Sendable () -> TimeZone
 
-    init(baseURL: URL, session: URLSession = .shared, calendarTimeZone: @escaping @Sendable () -> TimeZone = { .autoupdatingCurrent }) {
+    init(baseURL: URL, session: URLSession = .shared) {
         self.baseURL = baseURL
         self.session = session
-        self.calendarTimeZone = calendarTimeZone
 
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -297,7 +295,7 @@ actor SanctuaryAPIClient {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = calendarTimeZone()
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
         formatter.dateFormat = "yyyy-MM-dd"
         self.queryDateFormatter = formatter
     }
@@ -452,8 +450,8 @@ actor SanctuaryAPIClient {
     ) async throws -> [APIContentSaintRangeDateResponse] {
         let queryItems = [
             URLQueryItem(name: "lang", value: locale.rawValue),
-            URLQueryItem(name: "start", value: queryDate(startDate)),
-            URLQueryItem(name: "end", value: queryDate(endDate)),
+            URLQueryItem(name: "start", value: queryDateFormatter.string(from: startDate)),
+            URLQueryItem(name: "end", value: queryDateFormatter.string(from: endDate)),
         ]
 
         return try await performRequest(
@@ -548,8 +546,8 @@ actor SanctuaryAPIClient {
     ) async throws -> [APIContentNovenaCalendarDateResponse] {
         let queryItems = [
             URLQueryItem(name: "lang", value: locale.rawValue),
-            URLQueryItem(name: "start", value: queryDate(startDate)),
-            URLQueryItem(name: "end", value: queryDate(endDate))
+            URLQueryItem(name: "start", value: queryDateFormatter.string(from: startDate)),
+            URLQueryItem(name: "end", value: queryDateFormatter.string(from: endDate))
         ]
 
         return try await performRequest(
@@ -580,16 +578,9 @@ actor SanctuaryAPIClient {
         )
     }
 
-    private func queryDate(_ date: Date) -> String {
-        // These endpoints accept civil dates, not UTC instants. Refresh the zone
-        // for a long-lived client when the user travels or changes phone settings.
-        queryDateFormatter.timeZone = calendarTimeZone()
-        return queryDateFormatter.string(from: date)
-    }
-
     func fetchLiturgicalDay(date: Date) async throws -> APILiturgicalDayResponse {
         try await performRequest(
-            path: "/calendar/day/\(queryDate(date))",
+            path: "/calendar/day/\(queryDateFormatter.string(from: date))",
             method: "GET",
             body: Optional<String>.none,
             token: nil
@@ -601,8 +592,8 @@ actor SanctuaryAPIClient {
         endDate: Date
     ) async throws -> [APILiturgicalDayResponse] {
         let queryItems = [
-            URLQueryItem(name: "start", value: queryDate(startDate)),
-            URLQueryItem(name: "end", value: queryDate(endDate))
+            URLQueryItem(name: "start", value: queryDateFormatter.string(from: startDate)),
+            URLQueryItem(name: "end", value: queryDateFormatter.string(from: endDate))
         ]
 
         return try await performRequest(
@@ -700,13 +691,6 @@ actor SanctuaryAPIClient {
         }
     }
 
-    func learningGet<Response: Decodable>(path: String, token: String?) async throws -> Response {
-        try await performRequest(path: path, method: "GET", body: Optional<APIAuthRefreshRequest>.none, token: token)
-    }
-    func learningSend<Response: Decodable, Body: Encodable>(path: String, method: String = "POST", body: Body, token: String) async throws -> Response {
-        try await performRequest(path: path, method: method, body: body, token: token)
-    }
-
     private func performRequest<Response: Decodable, Body: Encodable>(
         path: String,
         queryItems: [URLQueryItem] = [],
@@ -775,25 +759,11 @@ actor SanctuaryAPIClient {
     }
 
     private func execute(_ request: URLRequest) async throws -> (Data, URLResponse) {
-        let retryable: Set<URLError.Code> = [.timedOut, .networkConnectionLost, .cannotConnectToHost, .dnsLookupFailed, .cannotFindHost]
         do {
             return try await session.data(for: request)
-        } catch let error as URLError where request.httpMethod == "GET" && retryable.contains(error.code) {
-            // Retry a transient connection failure once; never replay account or progress mutations.
-            try await Task.sleep(nanoseconds: 350_000_000)
-            do { return try await session.data(for: request) }
-            catch { throw connectionError(error) }
         } catch {
-            throw connectionError(error)
+            throw SanctuaryAPIError.transport(message: "Sanctuary could not reach the API right now.")
         }
-    }
-
-    private func connectionError(_ error: Error) -> Error {
-        if error is CancellationError || (error as? URLError)?.code == .cancelled { return CancellationError() }
-        if (error as? URLError)?.code == .notConnectedToInternet {
-            return SanctuaryAPIError.transport(message: "You appear to be offline. Check your connection and try again.")
-        }
-        return SanctuaryAPIError.transport(message: "Sanctuary could not reach the API right now. Please try again.")
     }
 
     private func validate(response: URLResponse, data: Data) throws {

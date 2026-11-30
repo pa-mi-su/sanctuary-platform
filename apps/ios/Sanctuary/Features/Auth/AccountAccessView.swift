@@ -10,7 +10,7 @@ private enum AccountAccessStep: Equatable {
     case resetPassword
 }
 
-private enum AccountAccessField: String, Hashable {
+private enum AccountAccessField: Hashable {
     case loginEmail
     case loginPassword
     case registerFirstName
@@ -48,7 +48,6 @@ struct AccountAccessView: View {
     @State private var isRegisterPasswordConfirmationVisible = false
     @State private var isResetPasswordVisible = false
     @State private var isResetPasswordConfirmationVisible = false
-    @State private var pendingPasswordFocus: AccountAccessField?
     @FocusState private var focusedField: AccountAccessField?
 
     init(startAtRegistration: Bool = false, startAtLogin: Bool = false) {
@@ -68,7 +67,7 @@ struct AccountAccessView: View {
 
             Text(heading)
                 .font(AppTheme.rounded(36, weight: .bold))
-                .foregroundStyle(AppTheme.cardText)
+                .foregroundStyle(.white)
 
             Text(supportingCopy)
                 .font(AppTheme.rounded(18, weight: .medium))
@@ -77,13 +76,13 @@ struct AccountAccessView: View {
             if let message = accountStore.message, !message.isEmpty {
                 Text(message)
                     .font(AppTheme.rounded(15, weight: .semibold))
-                    .foregroundStyle(accountStore.isErrorMessage ? AppTheme.errorText : AppTheme.tabActive)
+                    .foregroundStyle(accountStore.isErrorMessage ? Color(red: 1, green: 0.86, blue: 0.86) : AppTheme.tabActive)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(accountStore.isErrorMessage ? AppTheme.errorSurface : AppTheme.cardBackgroundSoft)
+                            .fill(accountStore.isErrorMessage ? Color.red.opacity(0.16) : AppTheme.cardBackgroundSoft)
                     )
             }
 
@@ -99,7 +98,7 @@ struct AccountAccessView: View {
                         )
                     ) {
                         step = .login
-                    }.accessibilityIdentifier("sanctuary.auth.login-choice")
+                    }
 
                     authChoiceButton(
                         eyebrow: copy("New to Sanctuary", "Nuevo en Sanctuary", "Nowe konto Sanctuary"),
@@ -131,7 +130,6 @@ struct AccountAccessView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
         .appGlassCard(cornerRadius: 28)
-        .leftEdgeSwipeBack(enabled: step != .landing) { if !isBusy { goBack() } }
         .onReceive(accountStore.$pendingConfirmationEmail) { newValue in
             if newValue != nil {
                 step = .confirm
@@ -146,7 +144,6 @@ struct AccountAccessView: View {
             }
         }
         .onChange(of: step) { _ in
-            pendingPasswordFocus = nil
             clearSecrets(preserveRegistration: step == .confirm)
             focusedField = nil
         }
@@ -533,7 +530,7 @@ struct AccountAccessView: View {
             HStack {
                 Text(copy("Password strength", "Seguridad de contraseña", "Siła hasła"))
                     .font(AppTheme.rounded(15, weight: .bold))
-                    .foregroundStyle(AppTheme.cardText)
+                    .foregroundStyle(.white)
                 Spacer()
                 Text(passwordStrengthLabel(for: rules))
                     .font(AppTheme.rounded(14, weight: .semibold))
@@ -548,7 +545,7 @@ struct AccountAccessView: View {
                             .foregroundStyle(rule.met ? AppTheme.tabActive : AppTheme.subtitleText)
                         Text(rule.label)
                             .font(AppTheme.rounded(14, weight: .medium))
-                            .foregroundStyle(rule.met ? AppTheme.cardText : AppTheme.subtitleText)
+                            .foregroundStyle(rule.met ? .white : AppTheme.subtitleText)
                     }
                 }
             }
@@ -567,7 +564,7 @@ struct AccountAccessView: View {
                 .fill(AppTheme.cardBackgroundSoft)
                 .overlay(
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .stroke(AppTheme.cardText.opacity(0.12), lineWidth: 1)
+                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
                 )
         )
     }
@@ -585,7 +582,7 @@ struct AccountAccessView: View {
                     .foregroundStyle(AppTheme.tabActive)
                 Text(title)
                     .font(AppTheme.rounded(24, weight: .bold))
-                    .foregroundStyle(AppTheme.cardText)
+                    .foregroundStyle(.white)
                 Text(body)
                     .font(AppTheme.rounded(16, weight: .medium))
                     .foregroundStyle(AppTheme.subtitleText)
@@ -603,7 +600,7 @@ struct AccountAccessView: View {
             if isBusy {
                 ProgressView()
                     .progressViewStyle(.circular)
-                    .tint(AppTheme.onAccent)
+                    .tint(.white)
                     .scaleEffect(0.9)
             }
             Text(isBusy ? busyTitle : idleTitle)
@@ -742,10 +739,9 @@ struct AccountAccessView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(AppTheme.rounded(15, weight: .bold))
-                .foregroundStyle(AppTheme.cardText)
+                .foregroundStyle(.white)
             HStack(spacing: 8) {
                 TextField("", text: text)
-                    .accessibilityLabel(title)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(keyboardType)
@@ -754,7 +750,7 @@ struct AccountAccessView: View {
                     .submitLabel(submitLabel)
                     .onSubmit(onSubmit)
                     .font(AppTheme.rounded(16, weight: .medium))
-                    .foregroundStyle(AppTheme.cardText)
+                    .foregroundStyle(.white)
                 if !text.wrappedValue.isEmpty {
                     Button {
                         text.wrappedValue = ""
@@ -775,12 +771,10 @@ struct AccountAccessView: View {
                         .fill(AppTheme.cardBackgroundSoft)
                         .overlay(
                             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .stroke(AppTheme.cardText.opacity(0.12), lineWidth: 1)
+                                .stroke(Color.white.opacity(0.12), lineWidth: 1)
                         )
                 )
         }
-        .id(focus.rawValue)
-        .preference(key: FocusedInputPreferenceKey.self, value: focusedField == focus ? focus.rawValue : nil)
     }
 
     private func authSecureField(
@@ -795,30 +789,26 @@ struct AccountAccessView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(AppTheme.rounded(15, weight: .bold))
-                .foregroundStyle(AppTheme.cardText)
+                .foregroundStyle(.white)
             HStack(spacing: 8) {
                 Group {
                     if isRevealed.wrappedValue {
                         TextField("", text: text)
                             .textContentType(textContentType)
-                            .task { await restorePasswordFocus(focus) }
                     } else {
                         SecureField("", text: text)
                             .textContentType(textContentType)
-                            .task { await restorePasswordFocus(focus) }
                     }
                 }
-                .accessibilityLabel(title)
                 .focused($focusedField, equals: focus)
                 .submitLabel(submitLabel)
                 .onSubmit(onSubmit)
                 .font(AppTheme.rounded(16, weight: .medium))
-                .foregroundStyle(AppTheme.cardText)
+                .foregroundStyle(.white)
 
                 if !text.wrappedValue.isEmpty {
                     Button {
                         text.wrappedValue = ""
-                        if isRevealed.wrappedValue { pendingPasswordFocus = focus }
                         isRevealed.wrappedValue = false
                         focusedField = focus
                     } label: {
@@ -832,9 +822,8 @@ struct AccountAccessView: View {
                 }
 
                 Button {
-                    pendingPasswordFocus = focus
-                    focusedField = nil
                     isRevealed.wrappedValue.toggle()
+                    focusedField = focus
                 } label: {
                     Image(systemName: isRevealed.wrappedValue ? "eye.slash.fill" : "eye.fill")
                         .font(.system(size: 18, weight: .semibold))
@@ -855,22 +844,10 @@ struct AccountAccessView: View {
                     .fill(AppTheme.cardBackgroundSoft)
                     .overlay(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .stroke(AppTheme.cardText.opacity(0.12), lineWidth: 1)
+                            .stroke(Color.white.opacity(0.12), lineWidth: 1)
                     )
             )
         }
-        .id(focus.rawValue)
-        .preference(key: FocusedInputPreferenceKey.self, value: focusedField == focus ? focus.rawValue : nil)
-    }
-
-    private func restorePasswordFocus(_ field: AccountAccessField) async {
-        guard pendingPasswordFocus == field else { return }
-        // Let the removed secure/plain field finish resigning before the
-        // replacement claims focus; otherwise its deferred blur can win.
-        try? await Task.sleep(nanoseconds: 50_000_000)
-        guard !Task.isCancelled, pendingPasswordFocus == field else { return }
-        focusedField = field
-        pendingPasswordFocus = nil
     }
 
     private func benefitLine(_ text: String) -> some View {
@@ -901,7 +878,6 @@ struct AccountAccessView: View {
     }
 
     private func clearForm() {
-        pendingPasswordFocus = nil
         clearSecrets()
         loginEmail = ""
         registerFirstName = ""
@@ -968,7 +944,7 @@ private struct AccountRequiredModifier: ViewModifier {
             .fullScreenCover(isPresented: $isShowingAccountAccess) {
                 ZStack(alignment: .topTrailing) {
                     AppBackdrop()
-                    KeyboardAwareScrollView {
+                    ScrollView(showsIndicators: false) {
                         AccountAccessView(
                             startAtRegistration: startAtRegistration,
                             startAtLogin: !startAtRegistration
@@ -983,14 +959,10 @@ private struct AccountRequiredModifier: ViewModifier {
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 34, weight: .semibold))
-                            .foregroundStyle(AppTheme.cardText)
+                            .foregroundStyle(.white)
                             .padding(16)
                     }
                     .accessibilityLabel(localization.t("common.close"))
-                }
-                .leftEdgeSwipeBack {
-                    isShowingAccountAccess = false
-                    onDismiss()
                 }
             }
             .onChange(of: accountStore.isAuthenticated) { authenticated in

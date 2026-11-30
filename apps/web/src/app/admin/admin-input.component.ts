@@ -87,10 +87,10 @@ import {
       font-size: 13px;
       font-weight: 650;
       margin-bottom: 8px;
-      color: var(--admin-label, var(--sanctuary-text));
+      color: var(--admin-label, #d9edf2);
     }
     label span {
-      color: var(--sanctuary-text-muted);
+      color: #f0cd7b;
     }
     .input-wrap {
       position: relative;
@@ -99,10 +99,10 @@ import {
       box-sizing: border-box;
       width: 100%;
       padding: 13px 88px 13px 14px;
-      border: 1px solid var(--admin-border, var(--sanctuary-border));
+      border: 1px solid var(--admin-border, #416373);
       border-radius: 10px;
-      background: var(--sanctuary-surface-card);
-      color: var(--admin-text, var(--sanctuary-text));
+      background: var(--admin-input, #12384b);
+      color: var(--admin-text, #edf6f7);
       font: inherit;
       min-height: 48px;
     }
@@ -111,7 +111,7 @@ import {
     }
     input:focus-visible,
     button:focus-visible {
-      outline: 2px solid var(--sanctuary-primary);
+      outline: 2px solid #e7c575;
       outline-offset: 3px;
     }
     .actions {
@@ -129,15 +129,15 @@ import {
       background: transparent;
       border: 0;
       border-radius: 7px;
-      color: var(--admin-muted, var(--sanctuary-text));
+      color: var(--admin-muted, #b2cbd5);
       padding: 7px;
       cursor: pointer;
       min-width: 32px;
       min-height: 32px;
     }
     button:hover {
-      background: var(--sanctuary-surface-raised);
-      color: var(--sanctuary-text);
+      background: #ffffff12;
+      color: #fff;
     }
     .clear {
       font-size: 23px;

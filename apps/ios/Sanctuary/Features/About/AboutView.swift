@@ -21,7 +21,7 @@ struct AboutView: View {
         ScrollView(showsIndicators: false) {
           VStack(alignment: .leading, spacing: 14) {
             Text(localization.t("about.heroTitle"))
-              .font(AppTheme.rounded(34, weight: .bold)).foregroundStyle(AppTheme.cardText)
+              .font(AppTheme.rounded(34, weight: .bold)).foregroundStyle(.white)
             Text(localization.t("about.subtitle"))
               .font(AppTheme.rounded(16, weight: .medium)).foregroundStyle(AppTheme.heroEyebrow)
 
@@ -34,7 +34,7 @@ struct AboutView: View {
 
                 Text(localization.t("about.heroTitle"))
                   .font(AppTheme.rounded(28, weight: .bold))
-                  .foregroundStyle(AppTheme.cardText)
+                  .foregroundStyle(.white)
 
                 Text(localization.t("about.subtitle"))
                   .foregroundStyle(AppTheme.cardText.opacity(0.9))
@@ -55,6 +55,7 @@ struct AboutView: View {
             }
 
             AboutCard(title: localization.t("about.whatsInApp")) {
+              Text(localization.t("about.item.liturgical"))
               Text(localization.t("about.item.saints"))
               Text(localization.t("about.item.novenas"))
             }
@@ -100,7 +101,7 @@ struct AboutView: View {
           dismiss()
         } label: {
           Image(systemName: "arrow.left").font(.system(size: 20, weight: .medium))
-            .foregroundStyle(AppTheme.cardText).frame(width: 42, height: 42)
+            .foregroundStyle(.white).frame(width: 42, height: 42)
             .background(AppTheme.cardBackground).clipShape(Circle())
             .overlay(Circle().stroke(AppTheme.tabBorder, lineWidth: 1))
         }
@@ -170,14 +171,17 @@ private struct AboutActionStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .font(AppTheme.rounded(14, weight: .semibold))
-      .foregroundStyle(secondary ? AppTheme.cardText : AppTheme.onAccent)
+      .foregroundStyle(.white)
       .padding(.horizontal, 16).padding(.vertical, 10)
       .frame(maxWidth: .infinity, minHeight: 44)
       .background {
         if secondary { AppTheme.cardBackgroundSoft } else { AppTheme.primaryButtonGradient }
       }
-      .clipShape(Capsule())
-      .overlay(Capsule().strokeBorder(AppTheme.border, lineWidth: 1))
+      .clipShape(RoundedRectangle(cornerRadius: 20))
+      .overlay(
+        RoundedRectangle(cornerRadius: 20).stroke(
+          secondary ? AppTheme.purpleOutline.opacity(0.6) : Color.white.opacity(0.16), lineWidth: 1)
+      )
       .opacity(configuration.isPressed ? 0.82 : 1)
   }
 }
@@ -192,7 +196,7 @@ struct AboutDocumentView: View {
       AppBackdrop()
       ScrollView(showsIndicators: false) {
         VStack(alignment: .leading, spacing: 16) {
-          Text(title).font(AppTheme.rounded(34, weight: .bold)).foregroundStyle(AppTheme.cardText)
+          Text(title).font(AppTheme.rounded(34, weight: .bold)).foregroundStyle(.white)
           if destination == .privacy {
             Text(localization.t("about.privacyEffectiveDate"))
               .font(AppTheme.rounded(16, weight: .medium)).foregroundStyle(AppTheme.heroEyebrow)
@@ -216,14 +220,13 @@ struct AboutDocumentView: View {
         dismiss()
       } label: {
         Image(systemName: "arrow.left").font(.system(size: 20, weight: .medium))
-          .foregroundStyle(AppTheme.cardText).frame(width: 42, height: 42)
+          .foregroundStyle(.white).frame(width: 42, height: 42)
           .background(AppTheme.cardBackground).clipShape(Circle())
           .overlay(Circle().stroke(AppTheme.tabBorder, lineWidth: 1))
       }.accessibilityLabel(localization.t("common.close"))
         .padding(.leading, 18).padding(.top, 12)
     }
     .toolbar(.hidden, for: .navigationBar)
-    .leftEdgeSwipeBack(dismiss.callAsFunction)
   }
 
   private var title: String {

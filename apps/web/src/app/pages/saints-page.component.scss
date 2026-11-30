@@ -1,23 +1,23 @@
 :host {
   display: block;
   width: 100%;
-  color: var(--sanctuary-text);
+  color: #ffffff;
 }
 
 .glass-card {
   background: var(--glass-fill);
   border: 1px solid var(--glass-stroke);
   box-shadow:
-    inset 0 1px 0 var(--sanctuary-shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
     inset 0 0 0 999px var(--glass-overlay),
-    0 18px 36px var(--sanctuary-shadow);
+    0 18px 36px rgba(3, 10, 18, 0.22);
   backdrop-filter: blur(18px);
 }
 
 .glass-subtle {
-  background: var(--sanctuary-surface-card);
-  border: 1px solid var(--sanctuary-border);
-  box-shadow: inset 0 1px 0 var(--sanctuary-shadow);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .screen-card {
@@ -41,7 +41,7 @@
 
 .meta-text {
   margin: 6px 0 0;
-  color: var(--sanctuary-text-muted);
+  color: rgba(255, 255, 255, 0.74);
   font-size: 0.92rem;
 }
 
@@ -64,7 +64,7 @@
 
 .screen-title p {
   margin: 6px 0 0;
-  color: var(--sanctuary-text-muted);
+  color: rgba(255, 255, 255, 0.74);
   font-size: 0.92rem;
 }
 
@@ -73,8 +73,8 @@
   height: 42px;
   border: 0;
   border-radius: 50%;
-  background: var(--sanctuary-surface-raised);
-  color: var(--sanctuary-text);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
   font-size: 1.5rem;
   cursor: pointer;
 }
@@ -87,7 +87,7 @@
   align-items: center;
   gap: 10px;
   padding: 0 16px;
-  color: var(--sanctuary-text-muted);
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .search-input {
@@ -96,12 +96,12 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: var(--sanctuary-text);
+  color: #ffffff;
   font: inherit;
 }
 
 .search-input::placeholder {
-  color: var(--sanctuary-text-muted);
+  color: rgba(255, 255, 255, 0.58);
 }
 
 .list-stack {
@@ -116,7 +116,7 @@
   grid-template-columns: 88px minmax(0, 1fr);
   gap: 16px;
   align-items: stretch;
-  color: var(--sanctuary-text);
+  color: #ffffff;
   min-height: 172px;
 }
 
@@ -127,7 +127,8 @@
   display: grid;
   place-items: center;
   background:
-    var(--sanctuary-hero);
+    linear-gradient(180deg, rgba(76, 182, 216, 0.2), rgba(13, 36, 53, 0.74)),
+    rgba(255, 255, 255, 0.05);
   background-position: center;
   background-size: cover;
   overflow: hidden;
@@ -149,7 +150,7 @@
 
 .content-card__body p {
   margin: 0;
-  color: var(--sanctuary-text-muted);
+  color: rgba(255, 255, 255, 0.74);
   font-size: 0.9rem;
   line-height: 1.42;
   display: -webkit-box;
@@ -169,8 +170,8 @@
   min-height: 42px;
   border: 0;
   border-radius: 999px;
-  background: var(--sanctuary-surface-raised);
-  color: var(--sanctuary-text);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.92);
   font-weight: 600;
   cursor: pointer;
 }
@@ -181,8 +182,8 @@
 }
 
 .chip.active-blue {
-  background: var(--sanctuary-primary);
-  color: var(--sanctuary-on-accent);
+  background: linear-gradient(180deg, #3e9fc1, #195e78);
+  color: white;
 }
 
 .season-legend {
@@ -198,8 +199,8 @@
   gap: 8px;
   padding: 6px 12px;
   border-radius: 999px;
-  background: var(--sanctuary-surface-raised);
-  color: var(--sanctuary-text-muted);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.88);
   font-size: 0.76rem;
 }
 
@@ -208,7 +209,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--season-color);
+  background: var(--season-color, rgba(255, 255, 255, 0.35));
 }
 
 .calendar-headings {
@@ -216,7 +217,7 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
   margin: 2px 0 10px;
-  color: var(--sanctuary-text-muted);
+  color: rgba(255, 255, 255, 0.64);
   font-size: 0.72rem;
   text-align: center;
 }
@@ -234,31 +235,27 @@
 .calendar-day {
   --season-color: transparent;
   min-height: 74px;
-  border-radius: 12px;
-  border: 1px solid var(--sanctuary-border-strong);
-  background: var(--sanctuary-surface-raised);
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
   padding: 8px 6px;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  color: var(--sanctuary-text);
-  box-shadow: none;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 2px var(--season-color);
   min-width: 0;
   overflow: hidden;
-  position: relative;
-  padding-bottom: 14px;
 }
 
 .calendar-day.selected {
-  background: var(--sanctuary-primary);
-  border-color: var(--sanctuary-primary);
-  box-shadow: none;
-  color: var(--sanctuary-on-accent);
+  background: linear-gradient(180deg, rgba(76, 182, 216, 0.28), rgba(17, 52, 70, 0.9));
+  border-color: rgba(142, 224, 242, 0.86);
+  box-shadow: inset 0 0 0 2px var(--season-color), 0 0 0 2px rgba(142, 224, 242, 0.62);
 }
 
 .calendar-day.today {
-  box-shadow: none;
-  border-color: var(--sanctuary-primary);
+  box-shadow: inset 0 0 0 2px var(--season-color), inset 0 0 0 4px rgba(229, 198, 106, 0.82);
 }
 
 .calendar-day.empty {
@@ -277,7 +274,7 @@
 
 .calendar-day span {
   margin: 0;
-  color: var(--sanctuary-text-muted);
+  color: rgba(255, 255, 255, 0.74);
   font-size: 0.6rem;
   line-height: 1.15;
   min-width: 0;
@@ -300,10 +297,10 @@
 }
 
 .saint-highlight[data-season] {
-  border-color: var(--season-color, var(--sanctuary-border));
+  border-color: var(--season-color, rgba(255, 255, 255, 0.1));
   box-shadow:
     inset 0 0 0 2px var(--season-color, transparent),
-    inset 0 1px 0 var(--sanctuary-shadow);
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .content-button {
@@ -329,7 +326,7 @@
 
 .saint-date span {
   margin: 0;
-  color: var(--sanctuary-text-muted);
+  color: rgba(255, 255, 255, 0.74);
   font-size: 0.9rem;
   line-height: 1.42;
 }
@@ -338,7 +335,7 @@
   width: min(240px, 100%);
   aspect-ratio: 1 / 1;
   border-radius: 16px;
-  background: var(--sanctuary-hero);
+  background: linear-gradient(180deg, rgba(111, 197, 244, 0.18), rgba(19, 32, 46, 0.7));
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
@@ -348,7 +345,7 @@
 .saint-action {
   display: grid;
   place-items: center;
-  color: var(--sanctuary-text-muted);
+  color: rgba(255, 255, 255, 0.66);
 }
 
 .mode-panel {
@@ -368,7 +365,7 @@
 
 .mode-panel p {
   margin: 0;
-  color: var(--sanctuary-text-muted);
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .preview-grid {
@@ -381,16 +378,17 @@
   width: 100%;
   min-height: 54px;
   margin-top: 16px;
-  border: 1px solid var(--sanctuary-border);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 22px;
   padding: 0 16px;
   display: flex;
   align-items: center;
   gap: 10px;
-  color: var(--sanctuary-text);
+  color: #ffffff;
   background:
-    var(--sanctuary-surface-card);
-  box-shadow: 0 14px 28px var(--sanctuary-shadow);
+    linear-gradient(100deg, rgba(85, 183, 220, 0.94), rgba(30, 127, 155, 0.82), rgba(255, 255, 255, 0.08)),
+    rgba(255, 255, 255, 0.08);
+  box-shadow: 0 14px 28px rgba(30, 127, 155, 0.2);
   cursor: pointer;
 }
 
@@ -408,12 +406,12 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--sanctuary-surface-card);
+  background: rgba(255, 255, 255, 0.14);
   font-weight: 800;
 }
 
 .calendar-search-arrow {
-  color: var(--sanctuary-text-muted);
+  color: rgba(255, 255, 255, 0.78);
   font-size: 1.4rem;
   line-height: 1;
 }
@@ -439,7 +437,7 @@
 
 .preview-header p {
   margin: 4px 0 0;
-  color: var(--sanctuary-text-muted);
+  color: rgba(255, 255, 255, 0.74);
   font-size: 0.85rem;
 }
 
@@ -454,8 +452,8 @@
   border-radius: 18px;
   padding: 12px 14px;
   text-align: left;
-  background: var(--sanctuary-surface-card);
-  color: var(--sanctuary-text);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr);
   gap: 12px;
@@ -473,7 +471,8 @@
   height: 56px;
   border-radius: 14px;
   background:
-    var(--sanctuary-hero);
+    linear-gradient(180deg, rgba(76, 182, 216, 0.2), rgba(13, 36, 53, 0.74)),
+    rgba(255, 255, 255, 0.05);
   background-position: center;
   background-size: cover;
   display: grid;
@@ -489,7 +488,7 @@
 
 .preview-item span,
 .preview-empty {
-  color: var(--sanctuary-text-muted);
+  color: rgba(255, 255, 255, 0.74);
   font-size: 0.86rem;
   line-height: 1.45;
 }
@@ -503,15 +502,15 @@
   margin-top: 10px;
   padding: 6px 10px;
   border-radius: 999px;
-  background: var(--sanctuary-surface-card);
-  color: var(--sanctuary-text-muted);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.82);
   font-size: 0.74rem;
 }
 
 .content-card__fallback {
-  color: var(--sanctuary-on-accent);
+  color: #dff7ff;
   font-size: 1.35rem;
-  text-shadow: 0 4px 18px var(--sanctuary-shadow);
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
 }
 
 @media (min-width: 900px) {
@@ -590,70 +589,21 @@
 }
 
 [data-season='ADVENT'] {
-  --season-color: var(--sanctuary-advent);
+  --season-color: #7858b9;
 }
 
 [data-season='CHRISTMAS'] {
-  --season-color: var(--sanctuary-christmas);
+  --season-color: #ffffff;
 }
 
 [data-season='LENT'] {
-  --season-color: var(--sanctuary-lent);
+  --season-color: #9b5087;
 }
 
 [data-season='EASTER'] {
-  --season-color: var(--sanctuary-easter);
+  --season-color: #ffffff;
 }
 
 [data-season='ORDINARY'] {
-  --season-color: var(--sanctuary-ordinary);
-}
-
-.calendar-day::after {
-  content: '';
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  left: calc(50% - 2.5px);
-  bottom: 5px;
-  border-radius: 50%;
-  background: var(--season-color, transparent);
-}
-
-.calendar-day.selected span {
-  color: var(--sanctuary-on-accent);
-}
-
-.calendar-day:not([data-season])::after,
-.calendar-day.empty::after {
-  display: none;
-}
-
-/* Shared calendar hierarchy: sage tiles, teal selection, separate season markers. */
-.calendar-day:hover:not(.selected):not(.empty) {
-  background: var(--sanctuary-surface-elevated);
-  border-color: var(--sanctuary-primary);
-}
-.calendar-day:focus-visible {
-  outline: 3px solid var(--sanctuary-primary);
-  outline-offset: 3px;
-}
-.calendar-day.today:not(.selected) { border: 2px solid var(--sanctuary-primary); }
-.calendar-day::after { width: 7px; height: 7px; left: calc(50% - 3.5px); border: 1px solid var(--sanctuary-border-strong); }
-.season-pill::before { border: 1px solid var(--sanctuary-border-strong); }
-.saint-highlight { color: var(--sanctuary-text); border-color: var(--sanctuary-border-strong); }
-.saint-highlight[data-season] { border-color: var(--sanctuary-border-strong); box-shadow: none; }
-@media (min-width: 641px) {
-  .calendar-day { min-height: 96px; padding: 12px 10px 20px; }
-  .calendar-day span { font-size: 0.78rem; line-height: 1.3; }
-  .week-grid .calendar-day { min-height: 128px; }
-}
-
-/* Names remain inside each calendar tile at narrow widths and browser zoom. */
-.calendar-day { min-width: 0; min-height: 84px; padding: 10px 6px; box-sizing: border-box; }
-.calendar-day span { max-width: 100%; overflow-wrap: anywhere; -webkit-line-clamp: 2; }
-.saint-date, .preview-item__body { min-width: 0; }
-.saint-date span, .preview-item__body strong { overflow-wrap: anywhere; }
-@media (max-width: 640px) {
-  .calendar-day span { font-size: 0.65rem; line-height: 1.25; }
+  --season-color: #3c9b5f;
 }

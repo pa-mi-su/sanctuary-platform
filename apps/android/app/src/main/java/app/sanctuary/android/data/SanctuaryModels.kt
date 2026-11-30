@@ -321,9 +321,7 @@ data class SaintDetail(
     val imageUrl: String?,
     val patronages: List<String>,
     val intentions: List<String>,
-    val sources: List<SaintSource>,
-    val feastMonth: Int,
-    val feastDay: Int
+    val sources: List<SaintSource>
 )
 
 data class SaintSource(
