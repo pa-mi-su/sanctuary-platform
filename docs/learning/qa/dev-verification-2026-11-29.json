@@ -2,13 +2,12 @@
   "scopeCompleted": [
     1,
     2,
-    3,
     4
   ],
   "step5Started": false,
   "branch": "codex/learning-recovery-and-dev-readiness",
   "deployedCodeRevision": "fd14f45831c967516de9416099de1fdc5630963a",
-  "apiDeployment": "https://github.com/pa-mi-su/sanctuary-platform/actions/runs/46340472925",
+  "apiDeployment": "https://github.com/pa-mi-su/sanctuary-platform/actions/runs/46342956332",
   "webDeployment": "https://github.com/pa-mi-su/sanctuary-platform/actions/runs/46340926894",
   "memberChecks": {
     "environment": "DEV",
@@ -69,7 +68,7 @@
   },
   "validation": {
     "api": {
-      "tests": 136,
+      "tests": 139,
       "failures": 0,
       "errors": 0,
       "skipped": 1
@@ -91,11 +90,20 @@
       "tests": 14,
       "assertions": 218
     },
-    "sharedPaletteContrastArtwork": true
+    "sharedPaletteContrastArtwork": true,
+    "midnightObserverUnitTests": 3
   },
   "limits": [
     "Cross-device durability was exercised with independent real API sign-ins, not a physical multi-device UAT journey.",
     "Content was source-checked by Codex against official Vatican texts; no separate human theological approval is claimed.",
     "The seven-day schedule deliberately reuses reviewed questions."
-  ]
+  ],
+  "scopePartiallyVerified": [
+    3
+  ],
+  "remainingStep3Checks": [
+    "Observe the actual UTC boundary at 2026-12-01T00:00:00Z; controlled-clock tests do not count as this live observation."
+  ],
+  "browserStep3Evidence": "dev-browser-step3-2026-11-29.json",
+  "deployedApiCodeRevision": "27fe111c89850cf5724fd53d461885d86c8b6bf1"
 }

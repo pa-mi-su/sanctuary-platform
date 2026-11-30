@@ -113,3 +113,18 @@ python3 scripts/learning/verify-dev.py --create-test-accounts --output /tmp/lear
 ```
 
 The second command checks the current UTC day's challenge, so it will correctly report missing daily coverage after December 6 unless further reviewed sets are scheduled. It creates and removes only its own ordinary-member DEV fixtures, with messages suppressed. `--hold-for-admin` optionally pauses fixture cleanup for normal owner-admin inspection; press Enter afterward to complete cleanup.
+
+
+### Step 3 follow-up: real browser verification and actual midnight observation
+
+The earlier completion flag was broader than the evidence: API password sessions did not exercise the browser's cookie path matching, and controlled-clock tests did not constitute an observed real UTC midnight. Step 3 remains open until both live checks have evidence.
+
+The Firefox journey exposed a real additional defect. `sanctuary_id` was issued only at `/me`, so the browser could save a profile but could not authenticate `/content/learn/**`. The existing refresh interceptor could not repair that path mismatch. The cookie service now issues the identity cookie separately at `/me` and `/content/learn`, and clears both at logout; Secure, HttpOnly and SameSite settings remain in force. Public prayers/calendar and admin routes do not receive the member identity cookie. Three regression tests use real cookie-jar path selection; the learning-content case failed before the fix. The full API package passes 139 tests, with zero failures/errors and one existing skip.
+
+The fix was deployed only to DEV from API commit `27fe111c89850cf5724fd53d461885d86c8b6bf1`: [successful rollout](https://github.com/pa-mi-su/sanctuary-platform/actions/runs/46342956332). The actual Firefox flow then passed: guest learning prompt, normal account login, automatic return to the loaded family library with both lessons and the daily challenge, and opening a real lesson. An existing pre-fix browser session also recovered through normal refresh. A separate standard cookie jar verified login, private content/progress access without bearer headers, removal of all session-cookie paths on logout, and subsequent guest denial. The disposable member was deleted through normal account deletion, its old token was rejected, temporary credentials were removed, and only the created test tab was closed. The owner's admin session remained intact.
+
+Evidence: [browser/cookie check record](qa/dev-browser-step3-2026-11-29.json), [actual returned library screenshot](qa/dev-browser-learning-return-2026-11-29.png).
+
+The real UTC rollover observer is running against DEV for **2026-12-01 00:00 UTC (November 30, 7:00 p.m. America/New_York)**. `scripts/learning/verify-dev-midnight.py` does not alter any clock. It waits for the actual boundary, creates one ordinary message-suppressed fixture immediately before midnight, captures server HTTP dates, verifies all three curated sets change to the next UTC date, checks that unanswered old-run questions are rejected while saved answers/start aliases remain stable, verifies distinct next-day daily runs shared across sessions, and cleans up only its fixture. If the normal overnight DEV suspension leaves the API unavailable, the explicit `--start-dev-if-unavailable` option uses the existing DEV start workflow before the observation window; it does not disable or change the nightly shutdown schedule.
+
+The observer's current output is `/private/tmp/sanctuary-learning-real-midnight.json`. A waiting record is not a pass. No completion of step 3 or start of step 5 is claimed while this real boundary is still pending.
