@@ -48,7 +48,7 @@ jobs:
   validate:
     name: Validate iOS Build
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
-    timeout-minutes: 30
+    timeout-minutes: 45
     runs-on: macos-15
     outputs:
       has_ios_app_changes: ${{ steps.changes.outputs.has_ios_app_changes }}
@@ -207,7 +207,7 @@ jobs:
 
       - name: Verify native learning and navigation behavior
         if: steps.changes.outputs.has_ios_app_changes == 'true'
-        timeout-minutes: 12
+        timeout-minutes: 20
         run: |
           set -euo pipefail
           xctestrun=$(python3 -c 'import pathlib,sys; files=list(pathlib.Path(sys.argv[1]).glob("*.xctestrun")); assert len(files)==1, "Expected exactly one fresh test manifest"; print(files[0])' "${RUNNER_TEMP}/SanctuaryGestureDerivedData/Build/Products")
@@ -217,7 +217,7 @@ jobs:
             -resultBundlePath "${RUNNER_TEMP}/ios-ui-results.xcresult" \
             -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
             -test-timeouts-enabled YES \
-            -default-test-execution-time-allowance 300 \
+            -default-test-execution-time-allowance 600 \
             -maximum-test-execution-time-allowance 600
 
       - name: Preserve simulator test diagnostics

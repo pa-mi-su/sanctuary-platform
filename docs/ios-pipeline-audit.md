@@ -13,6 +13,7 @@ In iOS run 46321793405 attempt 1, the generic simulator build took about 8 minut
 - Compile the navigation and learning suites together once with `build-for-testing`; execute that same product with `test-without-building`. The isolated test app keeps real account data untouched. Target-specific Debug configurations remain validated.
 - Cache the actual UI-test build directory. Generate stable QA project identifiers so unchanged generated projects can reuse compilation products. Retain SDK, architecture and configuration separation in cache keys.
 - Explicitly boot an available iPhone on the newest installed runtime supported by the selected SDK. Avoid selecting an incompatible newer runtime or unnecessarily large simulator.
+- Stabilize learning UI automation by resolving scroll containers dynamically during transitions and dismissing the optional system save-password prompt after fixture sign-in. Neither change bypasses learning assertions or changes production sign-in behavior.
 - Bound simulator boot, build, test and release time. Compiler failures are reported without blindly recompiling three times. Keep full logs and test results as artifacts, with concise console output and a one-minute elapsed-time heartbeat.
 - Separate PR concurrency from releases. Serialize releases per environment without canceling a signing/upload job when another run arrives.
 - Bound and retry read-only App Store Connect lookups. Preserve existing signing/profile isolation, authenticated upload, and secret cleanup.
@@ -28,3 +29,7 @@ Local routing tests exercise every release environment, PR isolation, cancellati
 Hosted PR validation is the final check of the pinned GitHub runner image. A successful upload receipt must be checked separately from Apple's subsequent TestFlight processing. Deployment after merge is not authorized merely by opening this PR.
 
 Runner references: [GitHub runner labels](https://github.com/actions/runner-images/blob/main/README.md), [macOS 15 ARM image and installed Xcode versions](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-arm64-Readme.md).
+
+Local combined UI verification passed on iPhone 18 Pro / iOS 27.2: all three test methods (navigation Back, calendar gestures, and all three learning audiences) ran from the single build in 227 seconds. Initial clean combined build: 21 seconds; incremental test-only rebuild: 8 seconds. These are local measurements, not a promise of hosted durations.
+
+The preceding DEV release, still using the old workflow, subsequently completed successfully: App Store Connect accepted build 217 at 00:26:19 UTC on November 30. Its signing/archive/export/upload step started at 00:21:13 UTC (about five minutes). This confirms that the earlier long wait was mostly validation, not the upload itself. Android DEV build 343 had already uploaded successfully.

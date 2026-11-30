@@ -176,6 +176,9 @@ final class LearningUITests: XCTestCase {
       app.secureTextFields["Password"].typeText("FixtureOnly123!")
       if app.buttons["Done"].exists { app.buttons["Done"].tap() }
       tap(app.buttons["Login"], in: app)
+      // iOS may offer to save the fixture password over the onboarding screen.
+      let passwordPrompt = app.buttons["Not Now"]
+      if passwordPrompt.waitForExistence(timeout: 3) { passwordPrompt.tap() }
       XCTAssertTrue(
         app.buttons["sanctuary.learn.path.family"].waitForExistence(timeout: 10),
         app.debugDescription)
