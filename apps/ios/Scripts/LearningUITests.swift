@@ -149,8 +149,14 @@ final class LearningUITests: XCTestCase {
         lower.press(forDuration: 0.05, thenDragTo: upper)
       }
     }
-    dismissFixturePasswordPrompt(app)
-    XCTAssertTrue(element.isHittable, app.debugDescription)
+    // Hittability may change while the system presents its asynchronous save sheet.
+    // Keep resolving/dismissing that sheet until the intended control is ready;
+    // the interruption monitor also handles presentation during the actual tap.
+    let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+      self.dismissFixturePasswordPrompt(app)
+      return element.isHittable
+    }, object: nil)
+    XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed, app.debugDescription)
     element.tap()
   }
   @MainActor private func back(_ app: XCUIApplication) {
