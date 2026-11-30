@@ -1,5 +1,7 @@
 # Learn Your Faith: release and validation
 
+**Current sign-off:** steps 1–4 are complete for the DEV starter release, using the user-approved simulated UTC rollover check. Step 5 is on hold. The final evidence is in [the completion record](qa/dev-verification-2026-11-29.json) and [the UTC simulation record](qa/dev-utc-rollover-simulation-2026-11-29.json). Earlier sections retain their historical validation scope.
+
 ## Delivered on the carousel branch
 
 English onboarding offers Children & family, Exploring Catholicism, and Growing in my faith. Each path supports ordered units, reading, sourced exercises, repeat lessons, flashcards, scheduled review and curated daily challenges. The starting-level recommendation is a self-assessment, not a diagnostic placement test. Users can change their path without deleting saved progress.
@@ -117,7 +119,7 @@ The second command checks the current UTC day's challenge, so it will correctly 
 
 ### Step 3 follow-up: real browser verification and actual midnight observation
 
-The earlier completion flag was broader than the evidence: API password sessions did not exercise the browser's cookie path matching, and controlled-clock tests did not constitute an observed real UTC midnight. Step 3 remains open until both live checks have evidence.
+The earlier completion flag was broader than the evidence: API password sessions did not exercise the browser's cookie path matching, and controlled-clock tests did not constitute an observed real UTC midnight. The browser journey and rollover behavior required separate evidence. The user subsequently approved simulated UTC rollover for the final check; see the completion sign-off below.
 
 The Firefox journey exposed a real additional defect. `sanctuary_id` was issued only at `/me`, so the browser could save a profile but could not authenticate `/content/learn/**`. The existing refresh interceptor could not repair that path mismatch. The cookie service now issues the identity cookie separately at `/me` and `/content/learn`, and clears both at logout; Secure, HttpOnly and SameSite settings remain in force. Public prayers/calendar and admin routes do not receive the member identity cookie. Three regression tests use real cookie-jar path selection; the learning-content case failed before the fix. The full API package passes 139 tests, with zero failures/errors and one existing skip.
 
@@ -125,6 +127,21 @@ The fix was deployed only to DEV from API commit `27fe111c89850cf5724fd53d461885
 
 Evidence: [browser/cookie check record](qa/dev-browser-step3-2026-11-29.json), [actual returned library screenshot](qa/dev-browser-learning-return-2026-11-29.png).
 
-The real UTC rollover observer is running against DEV for **2026-12-01 00:00 UTC (November 30, 7:00 p.m. America/New_York)**. `scripts/learning/verify-dev-midnight.py` does not alter any clock. It waits for the actual boundary, creates one ordinary message-suppressed fixture immediately before midnight, captures server HTTP dates, verifies all three curated sets change to the next UTC date, checks that unanswered old-run questions are rejected while saved answers/start aliases remain stable, verifies distinct next-day daily runs shared across sessions, and cleans up only its fixture. If the normal overnight DEV suspension leaves the API unavailable, the explicit `--start-dev-if-unavailable` option uses the existing DEV start workflow before the observation window; it does not disable or change the nightly shutdown schedule.
+The real UTC rollover observer was started for 2026-12-01 00:00 UTC, then **cancelled at the user's request** before any midnight fixture was created or any future DEV start workflow was dispatched. No observer is running and no delayed DEV action remains scheduled. The manual-only observer utility remains available in the repository, but it is not the verification used for this sign-off. See [the cancellation record](qa/real-midnight-observer-cancellation-2026-11-29.json).
 
-The observer's current output is `/private/tmp/sanctuary-learning-real-midnight.json`. A waiting record is not a pass. No completion of step 3 or start of step 5 is claimed while this real boundary is still pending.
+The observer's output at `/private/tmp/sanctuary-learning-real-midnight.json` records cancellation, not a real-midnight pass. The simulated verification below replaces that waiting requirement by explicit user instruction.
+
+
+### Final sign-off through step 4: simulated UTC rollover verified
+
+The user explicitly requested simulation instead of waiting for real midnight. `LearningUtcRolloverHttpIntegrationTest` uses a mutable clock only in its isolated Spring test context and the real learning controllers, security filters, transaction proxies and PostgreSQL persistence. It adds no clock override endpoint or flag to the deployed API. Neither the DEV nor production clock was changed, and no production deployment was needed for this test-only follow-up.
+
+Three parameterized scenarios advance from 23:59:59 UTC to exactly midnight, then one second after: November 30 to December 1, December 31 to January 1, and February 28 to February 29 in leap year 2028. Each scenario exercises **family, explore and deepen**, for nine path journeys. The test clock advertises the Los Angeles zone, so the assertions also establish that the daily boundary follows UTC even while the local civil date is still the previous day.
+
+All nine journeys verify the exact curated next-day question order and next reset timestamp; HTTP 409 for new answers to an expired run; first-answer-wins and saved scores after expiry; readable immutable old snapshots; stable resumed-start request aliases; idempotent review stage/due dates; monotonic reading progress; distinct new-day runs shared across two sessions; full five-answer grading and durable completion; old-run preservation after new-day completion; and isolation from another account. The learning profiles also remain unchanged across the boundary.
+
+The full Maven package now passes **142 tests, zero failures/errors, one existing skip**. All three HTTP rollover scenarios passed with no skips. Cleanup queries confirmed zero remaining rollover test users, lessons, daily sets or audit rows. The real browser sign-in/return and cookie-only checks remain passed in DEV, and a fresh readback reconfirmed all six published lessons, 30 exercises, 21 daily sets, migrations V28–V33 and 27 owner publication audits.
+
+**Steps 1–4 are complete under the revised verification scope. Step 5 has not started.** Physical-device/UAT journeys, broader curriculum growth and production promotion remain outside this sign-off. The existing content-review limits still apply: source verification by Codex is recorded honestly, with publication responsibility assigned to the Sanctuary owner; no separate human theological approval is claimed.
+
+Evidence: [final completion record](qa/dev-verification-2026-11-29.json), [simulated rollover details](qa/dev-utc-rollover-simulation-2026-11-29.json), [live browser verification](qa/dev-browser-step3-2026-11-29.json).

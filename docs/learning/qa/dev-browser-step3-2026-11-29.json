@@ -26,6 +26,7 @@
   "disposableMemberCleanupVerified": true,
   "temporaryCredentialsRemoved": true,
   "step5Started": false,
-  "realMidnightStatus": "pending",
-  "realMidnightTargetUtc": "2026-12-01T00:00:00+00:00"
+  "realMidnightStatus": "cancelled at user request; replaced by verified simulated rollover",
+  "rolloverVerificationCompleted": true,
+  "rolloverEvidence": "dev-utc-rollover-simulation-2026-11-29.json"
 }
