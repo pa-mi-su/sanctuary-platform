@@ -89,6 +89,7 @@ struct LearningView: View {
           }.frame(maxWidth: 760, alignment: .leading).padding(20).padding(.bottom, 36).id(
             "learning-top")
         }.scrollDismissesKeyboard(.interactively)
+          .accessibilityIdentifier("sanctuary.learn.scroll")
           .onChange(of: pageKey) { _ in proxy.scrollTo("learning-top", anchor: .top) }
       }.safeAreaInset(edge: .top, spacing: 0) {
         HStack {
@@ -117,8 +118,8 @@ struct LearningView: View {
   private func illustration(_ name: String, height: CGFloat = 180) -> some View {
     GeometryReader { proxy in
       Image(name).resizable().scaledToFill().frame(width: proxy.size.width, height: height)
-        .clipped()
-    }.frame(height: height).accessibilityHidden(true)
+        .clipped().contentShape(Rectangle()).allowsHitTesting(false).accessibilityHidden(true)
+    }.frame(height: height).contentShape(Rectangle()).accessibilityHidden(true)
   }
   private func cover(_ title: String, subtitle: String, image: String) -> some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -214,6 +215,7 @@ struct LearningView: View {
                 Image(systemName: "arrow.right").frame(width: 32, height: 44)
               }.padding(20)
             }.background(AppTheme.cardBackground).clipShape(RoundedRectangle(cornerRadius: 22))
+              .contentShape(RoundedRectangle(cornerRadius: 22))
               .overlay(
                 RoundedRectangle(cornerRadius: 22).strokeBorder(AppTheme.border, lineWidth: 1))
           }.buttonStyle(.plain).multilineTextAlignment(.leading).disabled(store.busy)
@@ -251,6 +253,7 @@ struct LearningView: View {
           "Daily challenge", subtitle: "Five questions. A fresh discovery.", icon: "sun.max",
           image: "LearningExplore"
         ) { store.start(daily: true) }
+        .accessibilityIdentifier("sanctuary.learn.daily")
       }
       if !store.library.isEmpty {
         HStack(alignment: .top, spacing: 12) {
@@ -400,6 +403,7 @@ struct LearningView: View {
               RoundedRectangle(cornerRadius: 18).strokeBorder(
                 AppTheme.border, lineWidth: store.feedback?.selected == index ? 2 : 1))
           }.buttonStyle(.plain).disabled(store.busy || store.feedback != nil)
+            .accessibilityIdentifier("sanctuary.learn.answer.\(index)")
         }
         if let feedback = store.feedback {
           VStack(alignment: .leading, spacing: 14) {

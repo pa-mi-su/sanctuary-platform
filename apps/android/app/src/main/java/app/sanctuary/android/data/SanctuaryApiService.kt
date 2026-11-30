@@ -213,7 +213,8 @@ class AuthHeaderInterceptor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val token = tokenProvider()
         val path = chain.request().url.encodedPath.trimStart('/')
-        val requiresAuth = path == "me" || path.startsWith("me/")
+        val requiresAuth = path == "me" || path.startsWith("me/") ||
+            path == "content/learn" || path.startsWith("content/learn/")
         val request = if (!requiresAuth || token.isNullOrBlank()) {
             chain.request()
         } else {

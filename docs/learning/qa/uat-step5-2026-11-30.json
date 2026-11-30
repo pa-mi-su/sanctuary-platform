@@ -1,0 +1,61 @@
+{
+  "completedAtUtc": "2026-11-30T04:13:14.931587+00:00",
+  "scopeCompleted": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "step6Started": false,
+  "branch": "codex/learning-recovery-and-dev-readiness",
+  "status": "Passed within the explicitly recorded simulator/emulator/live-DEV matrix",
+  "productFixes": [
+    "Android bearer authentication for protected learning content",
+    "iOS password reveal focus race",
+    "iOS tablet learning card hit/accessibility bounds"
+  ],
+  "ios": {
+    "learningResults": [
+      "uat-ios-se-2026-11-30.json",
+      "uat-ios-modern-2026-11-30.json",
+      "uat-ios-tablet-2026-11-30.json"
+    ],
+    "passwordResults": [
+      "uat-ios-password-2026-11-30.json",
+      "uat-ios-se-password-2026-11-30.json"
+    ],
+    "nativeBackSettingsLegalAndCalendarGestures": "passed",
+    "keyboardGeometryAssertions": 9,
+    "calendarLayoutCases": 180,
+    "calendarCivilDateAndTimeZoneCases": 54,
+    "productionLearningRecoveryHarness": "passed",
+    "liveProductionApiClientAgainstDev": "passed",
+    "uatSimulatorBuild": "passed"
+  },
+  "androidEvidence": "uat-android-2026-11-30.json",
+  "webEvidence": "uat-web-2026-11-30.json",
+  "liveDevEvidence": "uat-live-dev-2026-11-30.json",
+  "workflowIsolation": {
+    "tests": 14,
+    "assertions": 218,
+    "failures": 0
+  },
+  "artworkParity": "passed across all three clients",
+  "cleanup": {
+    "allThreeDisposableDevLearnersDeleted": true,
+    "credentialFilesRemoved": true,
+    "browserTestTabClosed": true,
+    "emulatorStopped": true,
+    "temporaryLocalReminderFixtureStopped": true
+  },
+  "limits": [
+    "No physical iOS/Android devices were available; real-device push delivery is not certified.",
+    "UAT flavors were compiled only because they target production; runtime acceptance used DEV or isolated local fixtures.",
+    "Existing web bundle/style size and qrcode CommonJS warnings remain."
+  ],
+  "step6OnHold": true,
+  "productionPromotion": false,
+  "mergePerformed": false,
+  "storeSubmissionPerformed": false
+}

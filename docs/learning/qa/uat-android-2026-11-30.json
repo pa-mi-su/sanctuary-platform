@@ -1,0 +1,58 @@
+{
+  "environment": "DEV and isolated local fixtures",
+  "device": "Sanctuary_Appearance_API35 emulator, Android 15/API 35",
+  "physicalDevice": false,
+  "unit": {
+    "tests": 63,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "instrumentation": [
+    {
+      "check": "normal interactions",
+      "passed": 10,
+      "failed": 0,
+      "sourceLog": "sanctuary-step5-android-five-normal.log"
+    },
+    {
+      "check": "320dp / 150% text interactions",
+      "passed": 10,
+      "failed": 0,
+      "sourceLog": "sanctuary-step5-android-five-320.log"
+    },
+    {
+      "check": "learning and reminder outage/mutation fixture",
+      "passed": 11,
+      "failed": 0,
+      "sourceLog": "sanctuary-step5-android-expanded-ui.log"
+    },
+    {
+      "check": "live DEV interoperability and notification channel recovery",
+      "passed": 2,
+      "failed": 0,
+      "sourceLog": "sanctuary-step5-android-live-final.log"
+    },
+    {
+      "check": "denied exact access recovery",
+      "passed": 1,
+      "failed": 0,
+      "sourceLog": "sanctuary-step5-android-alarm-denied.log"
+    },
+    {
+      "check": "granted exact access, native delivery during forced idle and alarm recovery",
+      "passed": 5,
+      "failed": 0,
+      "note": "The class contains mutually exclusive granted/denied preconditions. Its one denied-precondition failure was rerun separately with access denied and passed.",
+      "sourceLog": "sanctuary-step5-android-native-alarm.log"
+    }
+  ],
+  "devAndUatBuilds": "passed",
+  "productionRequests": false,
+  "disposableCredentialCacheRemoved": true,
+  "emulatorStopped": true,
+  "localFixtureStopped": true,
+  "fiveQuestionPracticeAndDailyForAllAudiences": true,
+  "dailyStartedThroughRenderedEntryButton": true,
+  "temporaryDisplayOverridesCleared": true
+}

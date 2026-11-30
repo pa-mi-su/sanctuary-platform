@@ -4,7 +4,7 @@
 Usage: python3 apps/ios/Scripts/prepare-gesture-ui-tests.py /tmp/sanctuary-gesture-qa
 Then: xcodebuild -project <output>/Sanctuary.xcodeproj -scheme EdgeBackQA
       -configuration Debug-Dev -destination 'platform=iOS Simulator,id=<UDID>'
-      CODE_SIGNING_ALLOWED=NO test
+      CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- test
 """
 import pathlib
 import re
