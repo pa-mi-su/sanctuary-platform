@@ -156,6 +156,7 @@ class WorkflowPathIsolationTest < Minitest::Test
     assert_equal 1, scripts.scan('test-without-building').size
     assert_includes scripts, 'apps/ios/Scripts/GestureUITests.swift apps/ios/Scripts/LearningUITests.swift'
     assert_includes scripts, 'simctl bootstatus'
+    assert_includes scripts, '--runtime-version 18.6'
     assert_includes scripts, '-test-timeouts-enabled YES'
     refute_includes scripts, 'for attempt in 1 2 3'
     refute_includes scripts, '-only-testing:'

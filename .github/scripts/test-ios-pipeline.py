@@ -17,22 +17,32 @@ spec.loader.exec_module(selector)
 
 class SimulatorSelectionTest(unittest.TestCase):
     def fixtures(self):
-        runtimes = {'runtimes': [dict(identifier='com.apple.CoreSimulator.SimRuntime.iOS-' + v.replace('.', '-'), version=v, isAvailable=available) for v, available in [('18.2', True), ('26.2', True), ('27.0', True), ('26.1', False)]]}
+        runtimes = {'runtimes': [dict(identifier='com.apple.CoreSimulator.SimRuntime.iOS-' + v.replace('.', '-'), version=v, isAvailable=available) for v, available in [('18.2', True), ('18.6', True), ('26.2', True), ('27.0', True), ('26.1', False)]]}
         devices = {'devices': {r['identifier']: [dict(name='iPhone 17 Pro Max', udid=r['version']+'-max', isAvailable=True), dict(name='iPhone 17', udid=r['version']+'-phone', isAvailable=True)] for r in runtimes['runtimes']}}
         return runtimes, devices
 
     def test_matches_sdk_and_prefers_standard_phone(self):
         runtimes, devices = self.fixtures()
-        self.assertEqual('26.2-phone', selector.select(runtimes, devices, '26.2'))
+        self.assertEqual('26.2-phone', selector.select(runtimes, devices, '26.2', '26.2'))
 
-    def test_falls_back_only_to_available_supported_runtime(self):
+    def test_preserves_pinned_baseline_even_when_newer_runtimes_exist(self):
         runtimes, devices = self.fixtures()
-        devices['devices']['com.apple.CoreSimulator.SimRuntime.iOS-26-2'] = []
-        self.assertEqual('18.2-phone', selector.select(runtimes, devices, '26.2'))
+        self.assertEqual('18.6-phone', selector.select(runtimes, devices, '26.2', '18.6'))
 
-    def test_rejects_missing_compatible_phone(self):
+    def test_rejects_missing_phone_on_pinned_runtime_without_fallback(self):
         runtimes, devices = self.fixtures()
-        with self.assertRaises(ValueError): selector.select(runtimes, devices, '17.0')
+        devices['devices']['com.apple.CoreSimulator.SimRuntime.iOS-18-6'] = []
+        with self.assertRaisesRegex(ValueError, 'refusing to change runtime'):
+            selector.select(runtimes, devices, '26.2', '18.6')
+
+    def test_rejects_missing_pinned_runtime(self):
+        runtimes, devices = self.fixtures()
+        with self.assertRaisesRegex(ValueError, 'Pinned iOS 18.7'):
+            selector.select(runtimes, devices, '26.2', '18.7')
+
+    def test_rejects_runtime_newer_than_sdk(self):
+        runtimes, devices = self.fixtures()
+        with self.assertRaises(ValueError): selector.select(runtimes, devices, '17.0', '18.6')
 
 class PhaseRunnerTest(unittest.TestCase):
     def test_preserves_success_and_failure_diagnostics(self):
