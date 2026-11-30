@@ -184,3 +184,19 @@ the novena returns to day one with no completed days and can be started again.
 A failed reset preserves the completed cycle for retry. Previously completed
 cycles remain removable with Stop Novena. Me no longer lists completed novenas.
 Prayer/novena reminder definitions remain separate from this cycle reset.
+
+## Compact search screens
+
+Prayer, rosary, saint and novena search use one compact header with a 52 dp Back
+control and centered title, followed by a rounded search field with a leading
+search icon. Results filter while typing; the keyboard Search action submits and
+dismisses the keyboard. Clear restores the empty query. There is no additional
+Search card or submit button. The results list owns scrolling and fills the
+remaining viewport, including when the keyboard is visible.
+
+`SearchListSheetTest` exercises the isolated Compose controls without launching
+MainActivity or accessing accounts/content APIs. With a disposable emulator:
+
+```bash
+./gradlew connectedDevDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.sanctuary.android.SearchListSheetTest
+```

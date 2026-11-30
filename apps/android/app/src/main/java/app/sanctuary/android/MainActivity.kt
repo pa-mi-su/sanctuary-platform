@@ -3,6 +3,8 @@ package app.sanctuary.android
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import android.annotation.SuppressLint
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.DropdownMenu
@@ -28,6 +30,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
@@ -42,6 +45,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -116,6 +121,10 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -315,7 +324,7 @@ private enum class AuthStep {
     ResetPassword
 }
 
-private enum class AppTab {
+internal enum class AppTab {
     Home,
     Novenas,
     Liturgical,
@@ -1094,52 +1103,9 @@ private fun AuthenticatedShell(
     Scaffold(
         containerColor = Color.Transparent,
         bottomBar = {
-            if (!showSettings && !showInbox) Surface(
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .shadow(18.dp, RoundedCornerShape(26.dp), clip = false),
-                shape = RoundedCornerShape(26.dp),
-                color = SanctuaryTabBackground,
-                border = androidx.compose.foundation.BorderStroke(1.dp, SanctuaryTabBorder.copy(alpha = 0.55f))
-            ) {
-                NavigationBar(
-                    containerColor = Color.Transparent,
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                    tonalElevation = 0.dp
-                ) {
-                    AppTab.entries.forEach { tab ->
-                        NavigationBarItem(
-                            modifier = Modifier.weight(1f),
-                            selected = selectedTab == tab,
-                            onClick = { onTabSelected(tab) },
-                            label = {
-                                Text(
-                                    tab.label(l10n),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    fontSize = 11.sp,
-                                    lineHeight = 12.sp,
-                                    textAlign = TextAlign.Center
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = SanctuaryTabActive,
-                                selectedTextColor = SanctuaryTabActive,
-                                indicatorColor = SanctuaryTabActive.copy(alpha = 0.16f),
-                                unselectedIconColor = SanctuaryTabInactive,
-                                unselectedTextColor = SanctuaryTabInactive
-                            ),
-                            icon = {
-                                Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-                                    Icon(imageVector = tab.icon(), contentDescription = tab.label(l10n), modifier = Modifier.size(26.dp))
-                                    if (tab != AppTab.Home && tab != AppTab.Me) Icon(Icons.Filled.Schedule, contentDescription = null,
-                                        modifier = Modifier.align(Alignment.BottomEnd).size(12.dp).background(SanctuaryTabBackground, CircleShape))
-                                }
-                            }
-                        )
-                    }
-                }
+            val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            if (!showSettings && !showInbox && !keyboardVisible) {
+                SanctuaryBottomNavigation(selectedTab = selectedTab, onTabSelected = onTabSelected)
             }
         }
     ) { padding ->
@@ -1408,8 +1374,10 @@ private fun AuthenticatedShell(
         }
 
         if (showSaintSearch) {
-            SanctuaryModalSheet(onDismissRequest = { showSaintSearch = false }) {
+            SanctuaryModalSheet(onDismissRequest = { showSaintSearch = false }, scrollContent = false, showBackControl = false) {
                 SearchListSheet(
+                    onBack = { showSaintSearch = false },
+                    placeholder = l10n.t("search.saintsPrompt"),
                     title = l10n.t("search.saintsTitle"),
                     query = saints.query,
                     onQueryChanged = onSaintQueryChanged,
@@ -1433,8 +1401,10 @@ private fun AuthenticatedShell(
         }
 
         if (showNovenaSearch) {
-            SanctuaryModalSheet(onDismissRequest = { showNovenaSearch = false }) {
+            SanctuaryModalSheet(onDismissRequest = { showNovenaSearch = false }, scrollContent = false, showBackControl = false) {
                 SearchListSheet(
+                    onBack = { showNovenaSearch = false },
+                    placeholder = l10n.t("search.novenasPrompt"),
                     title = l10n.t("search.novenasTitle"),
                     query = novenas.query,
                     onQueryChanged = onNovenaQueryChanged,
@@ -1458,8 +1428,10 @@ private fun AuthenticatedShell(
         }
 
         if (showPrayerSearch) {
-            SanctuaryModalSheet(onDismissRequest = { showPrayerSearch = false }) {
+            SanctuaryModalSheet(onDismissRequest = { showPrayerSearch = false }, scrollContent = false, showBackControl = false) {
                 SearchListSheet(
+                    onBack = { showPrayerSearch = false },
+                    placeholder = l10n.t("search.prayersPrompt"),
                     title = l10n.t("search.prayersTitle"),
                     query = prayers.query,
                     onQueryChanged = onPrayerQueryChanged,
@@ -1483,8 +1455,10 @@ private fun AuthenticatedShell(
         }
 
         if (showRosarySearch) {
-            SanctuaryModalSheet(onDismissRequest = { showRosarySearch = false }) {
+            SanctuaryModalSheet(onDismissRequest = { showRosarySearch = false }, scrollContent = false, showBackControl = false) {
                 SearchListSheet(
+                    onBack = { showRosarySearch = false },
+                    placeholder = l10n.t("search.rosaryPrompt"),
                     title = l10n.t("search.rosaryTitle"),
                     query = rosaries.query,
                     onQueryChanged = onRosaryQueryChanged,
@@ -3628,6 +3602,7 @@ private fun SanctuaryModalSheet(
     onDismissRequest: () -> Unit,
     heroContent: Boolean = false,
     scrollContent: Boolean = true,
+    showBackControl: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Dialog(
@@ -3663,7 +3638,7 @@ private fun SanctuaryModalSheet(
             ) {
                 content()
             }
-            Surface(
+            if (showBackControl) Surface(
         border = BorderStroke(1.dp, SanctuaryCardBorder),
                 color = Color(0xCC102232),
                 shape = CircleShape,
@@ -4326,11 +4301,54 @@ private fun DetailSectionLabel(text: String) {
     )
 }
 
+@Composable
+internal fun SanctuaryBottomNavigation(selectedTab: AppTab, onTabSelected: (AppTab) -> Unit) {
+    val strings = sanctuaryStrings()
+    Surface(color = SanctuaryTabBackground.copy(alpha = 1f), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.navigationBarsPadding()) {
+            HorizontalDivider(color = SanctuaryTabBorder.copy(alpha = 0.45f), thickness = 0.5.dp)
+            NavigationBar(
+                modifier = Modifier.height(72.dp),
+                containerColor = Color.Transparent,
+                windowInsets = WindowInsets(0, 0, 0, 0),
+                tonalElevation = 0.dp
+            ) {
+                AppTab.entries.forEach { tab ->
+                    val selected = tab == selectedTab
+                    NavigationBarItem(
+                        modifier = Modifier.weight(1f),
+                        selected = selected,
+                        onClick = { onTabSelected(tab) },
+                        label = {
+                            Text(strings.t(when (tab) {
+                                AppTab.Home -> "tab.home"
+                                AppTab.Novenas -> "tab.novenas"
+                                AppTab.Liturgical -> "tab.liturgical"
+                                AppTab.Saints -> "tab.saints"
+                                AppTab.Me -> "tab.me"
+                            }), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                        },
+                        icon = { Icon(tab.icon(), contentDescription = null, modifier = Modifier.size(26.dp)) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = SanctuaryTabActive,
+                            selectedTextColor = SanctuaryTabActive,
+                            indicatorColor = Color.Transparent,
+                            unselectedIconColor = SanctuaryTabInactive,
+                            unselectedTextColor = SanctuaryTabInactive
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
 private fun AppTab.icon(): ImageVector = when (this) {
     AppTab.Home -> Icons.Filled.Home
-    AppTab.Novenas -> Icons.Filled.CalendarMonth
+    AppTab.Novenas -> Icons.AutoMirrored.Filled.MenuBook
     AppTab.Liturgical -> Icons.Filled.CalendarMonth
-    AppTab.Saints -> Icons.Filled.CalendarMonth
+    AppTab.Saints -> Icons.Filled.People
     AppTab.Me -> Icons.Filled.Person
 }
 
@@ -4527,8 +4545,10 @@ private fun termResultLabel(term: SearchTerm, l10n: SanctuaryStrings): String {
 }
 
 @Composable
-private fun <T> SearchListSheet(
+internal fun <T> SearchListSheet(
     title: String,
+    onBack: () -> Unit,
+    placeholder: String,
     query: String,
     onQueryChanged: (String) -> Unit,
     onSubmit: () -> Unit,
@@ -4544,12 +4564,51 @@ private fun <T> SearchListSheet(
         onSubmit()
     }
 
-    DetailSheetScaffold(title = title) {
-        SearchCard(
-            title = title,
-            query = query,
-            onQueryChanged = onQueryChanged,
-            onSubmit = onSubmit
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    Column(
+        modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                onClick = onBack,
+                shape = CircleShape,
+                color = SanctuaryCardSoft,
+                border = BorderStroke(1.dp, SanctuaryCardBorder),
+                modifier = Modifier.size(52.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = l10n.t("common.back"), tint = Color.White)
+                }
+            }
+            Text(title, modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center)
+            Spacer(Modifier.size(52.dp))
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChanged,
+            placeholder = { Text(placeholder) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = {
+                if (query.isNotEmpty()) IconButton(onClick = { onQueryChanged("") }) {
+                    Icon(Icons.Filled.Cancel, contentDescription = l10n.t("search.clear"))
+                }
+            },
+            singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
+            keyboardActions = KeyboardActions(onSearch = {
+                onSubmit()
+                keyboard?.hide()
+                focus.clearFocus()
+            }),
+            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier.fillMaxWidth()
         )
         Text(
             text = "${items.size} ${l10n.t("search.results")}",
@@ -4564,9 +4623,9 @@ private fun <T> SearchListSheet(
             else -> LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 520.dp),
+                    .weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 8.dp)
+                contentPadding = PaddingValues(bottom = 24.dp)
             ) {
                 items(items) { item -> itemContent(item) }
             }

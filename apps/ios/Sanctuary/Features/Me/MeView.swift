@@ -37,6 +37,7 @@ struct MeView: View {
                     }
                     .toolbar(.hidden, for: .navigationBar)
             }
+            .preference(key: SanctuaryBottomBarHiddenKey.self, value: showSettings || showInbox)
         }
     }
 
