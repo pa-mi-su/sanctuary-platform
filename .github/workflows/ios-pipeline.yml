@@ -130,8 +130,9 @@ jobs:
 
       # Xcode invalidates changed sources/project settings; release version bumps retain reusable objects.
       - name: Cache simulator compilation
+        id: simulator-cache
         if: steps.changes.outputs.has_ios_app_changes == 'true'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: ${{ runner.temp }}/SanctuaryGestureDerivedData
           key: ios-ui-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.cache-key }}-${{ steps.resolve.outputs.scheme }}-${{ hashFiles('apps/ios/**/Package.resolved', 'apps/ios/**/*.xcconfig', 'apps/ios/**/*.xcscheme') }}-${{ github.sha }}
@@ -188,6 +189,7 @@ jobs:
           xcrun simctl bootstatus "$device_id" -b
 
       - name: Build iOS app for simulator
+        id: simulator-build
         if: steps.changes.outputs.has_ios_app_changes == 'true'
         timeout-minutes: 15
         run: |
@@ -230,6 +232,14 @@ jobs:
             ${{ runner.temp }}/ios-logs/
           retention-days: 7
           if-no-files-found: ignore
+
+      # A UI failure must not discard a successfully compiled app and force another cold build.
+      - name: Preserve successful simulator compilation
+        if: always() && !cancelled() && steps.simulator-build.outcome == 'success' && steps.simulator-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/SanctuaryGestureDerivedData
+          key: ${{ steps.simulator-cache.outputs.cache-primary-key }}
 
 
   upload-dev:

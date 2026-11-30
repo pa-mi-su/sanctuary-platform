@@ -38,6 +38,18 @@ class IOSPipelineTest < Minitest::Test
     assert selected?(rule, event: 'workflow_dispatch')
   end
 
+  def test_successful_compilation_survives_a_ui_test_failure
+    steps = config.fetch('jobs').fetch('validate').fetch('steps')
+    restore = steps.find { |step| step['id'] == 'simulator-cache' }
+    save = steps.find { |step| step['name'] == 'Preserve successful simulator compilation' }
+    assert_includes restore.fetch('uses'), 'actions/cache/restore@'
+    assert_includes save.fetch('uses'), 'actions/cache/save@'
+    assert_includes save.fetch('if'), 'always()'
+    assert_includes save.fetch('if'), "steps.simulator-build.outcome == 'success'"
+    assert_equal restore.fetch('with').fetch('path'), save.fetch('with').fetch('path')
+    assert_includes save.fetch('with').fetch('key'), 'cache-primary-key'
+  end
+
   def test_every_embedded_shell_script_parses
     config.fetch('jobs').each_value do |job|
       job.fetch('steps').each do |step|

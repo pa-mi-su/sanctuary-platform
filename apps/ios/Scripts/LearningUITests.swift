@@ -118,12 +118,18 @@ private final class LearningFixtureServer: @unchecked Sendable {
 }
 
 final class LearningUITests: XCTestCase {
+  @MainActor private func dismissFixturePasswordPrompt(_ app: XCUIApplication) {
+    let sheet = app.sheets["Save Password?"]
+    if sheet.exists { sheet.buttons["Not Now"].tap() }
+  }
   @MainActor private func tap(_ element: XCUIElement, in app: XCUIApplication) {
     XCTAssertTrue(element.waitForExistence(timeout: 8), app.debugDescription)
     // A partially visible Home card can be hittable while its center is
     // covered by the bottom navigation. Scroll the whole target into view.
     let window = app.windows.firstMatch.frame
     for _ in 0..<6 {
+      // This system sheet can arrive after sign-in has already rendered onboarding.
+      dismissFixturePasswordPrompt(app)
       let frame = element.frame
       if element.isHittable && frame.minY > window.minY
         && frame.maxY < window.maxY - window.height * 0.15
@@ -143,6 +149,7 @@ final class LearningUITests: XCTestCase {
         lower.press(forDuration: 0.05, thenDragTo: upper)
       }
     }
+    dismissFixturePasswordPrompt(app)
     XCTAssertTrue(element.isHittable, app.debugDescription)
     element.tap()
   }
@@ -164,6 +171,13 @@ final class LearningUITests: XCTestCase {
     let port = try server.start()
     defer { server.stop() }
     let app = XCUIApplication()
+    let passwordInterruption = addUIInterruptionMonitor(withDescription: "Fixture password save sheet") { sheet in
+      guard sheet.label == "Save Password?" || sheet.staticTexts["Save Password?"].exists else { return false }
+      guard sheet.buttons["Not Now"].exists else { return false }
+      sheet.buttons["Not Now"].tap()
+      return true
+    }
+    defer { removeUIInterruptionMonitor(passwordInterruption) }
     app.launchEnvironment["SANCTUARY_API_BASE_URL"] = "http://127.0.0.1:\(port)"
     app.launchArguments = [
       "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-sanctuary.announcements", "NO",
