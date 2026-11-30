@@ -214,13 +214,15 @@ final class LearningUITests: XCTestCase {
     element.exists || element.waitForExistence(timeout: timeout)
   }
   @MainActor private func tap(_ element: XCUIElement, in app: XCUIApplication, home: Bool = false, auth: Bool = false) {
+    // iOS can present password saving after login has already revealed learning.
+    // Handle that system sheet before the fast path as well as scroll targeting.
+    if app.sheets["Save Password?"].exists { app.sheets["Save Password?"].buttons["Not Now"].tap() }
     // Learning is a full-screen cover, so its already-hittable controls need
     // neither another polling interval nor Home/navigation geometry queries.
     if !home && !auth && element.exists && element.isHittable {
       element.tap()
       return
     }
-    if app.sheets["Save Password?"].exists { app.sheets["Save Password?"].buttons["Not Now"].tap() }
     XCTAssertTrue(appeared(element), app.debugDescription)
     let window = app.windows.firstMatch.frame
     for _ in 0..<6 {
@@ -293,7 +295,9 @@ final class LearningUITests: XCTestCase {
       app.secureTextFields["Password"].typeText("FixtureOnly123!")
       if app.buttons["Done"].exists { app.buttons["Done"].tap() }
       tap(app.buttons["Login"], in: app, auth: true)
-      if appeared(app.buttons["Not Now"], timeout: 3) { app.buttons["Not Now"].tap() }
+      if appeared(app.sheets["Save Password?"], timeout: 8) {
+        app.sheets["Save Password?"].buttons["Not Now"].tap()
+      }
       XCTAssertTrue(
         appeared(app.buttons["sanctuary.learn.path.family"], timeout: 10),
         app.debugDescription)
@@ -356,7 +360,9 @@ final class LearningUITests: XCTestCase {
       app.secureTextFields["Password"].typeText("FixtureOnly123!")
       if app.buttons["Done"].exists { app.buttons["Done"].tap() }
       tap(app.buttons["Login"], in: app, auth: true)
-      if appeared(app.buttons["Not Now"], timeout: 3) { app.buttons["Not Now"].tap() }
+      if appeared(app.sheets["Save Password?"], timeout: 8) {
+        app.sheets["Save Password?"].buttons["Not Now"].tap()
+      }
     }
     for audience in ["family", "explore", "deepen"] {
       tap(app.buttons["sanctuary.learn.path." + audience], in: app)
