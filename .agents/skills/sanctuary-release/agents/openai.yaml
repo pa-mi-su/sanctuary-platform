@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sanctuary Release"
+  short_description: "Verify Sanctuary builds, uploads, and release readiness"
+  default_prompt: "Use $sanctuary-release to verify Sanctuary release readiness and carry out only the release actions I requested."
