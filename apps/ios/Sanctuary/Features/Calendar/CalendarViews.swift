@@ -667,108 +667,120 @@ private struct CalendarScaffold<Content: View>: View {
             ZStack {
                 AppBackdrop()
 
-                VStack(spacing: 10 * scale) {
-                    VStack(spacing: 12 * scale) {
-                        HStack {
-                            Button(action: onPrev) {
-                                Image(systemName: "chevron.left")
-                                    .font(.system(size: 17 * scale, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 42 * scale, height: 42 * scale)
-                                    .background(Color.white.opacity(0.08))
-                                    .clipShape(Circle())
-                            }
-                            Spacer()
-                            Button {
-                                onHeaderTap?()
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Text(headerTitle)
-                                        .font(AppTheme.rounded(27 * scale, weight: .bold))
+                ScrollView {
+                    VStack(spacing: 10 * scale) {
+                        VStack(spacing: 12 * scale) {
+                            HStack {
+                                Button(action: onPrev) {
+                                    Image(systemName: "chevron.left")
+                                        .font(.system(size: 17 * scale, weight: .bold))
                                         .foregroundStyle(.white)
-                                        .lineLimit(1)
-                                        .minimumScaleFactor(0.75)
-                                    if onHeaderTap != nil {
-                                        Image(systemName: "chevron.down")
-                                            .font(.system(size: 16 * scale, weight: .semibold))
-                                            .foregroundStyle(.white.opacity(0.9))
+                                        .frame(width: 42 * scale, height: 42 * scale)
+                                        .background(Color.white.opacity(0.08))
+                                        .clipShape(Circle())
+                                }
+                                Spacer()
+                                Button {
+                                    onHeaderTap?()
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Text(headerTitle)
+                                            .font(AppTheme.rounded(27 * scale, weight: .bold))
+                                            .foregroundStyle(.white)
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.75)
+                                        if onHeaderTap != nil {
+                                            Image(systemName: "chevron.down")
+                                                .font(.system(size: 16 * scale, weight: .semibold))
+                                                .foregroundStyle(.white.opacity(0.9))
+                                        }
                                     }
                                 }
+                                .buttonStyle(.plain)
+                                Spacer()
+                                Button(action: onNext) {
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 17 * scale, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 42 * scale, height: 42 * scale)
+                                        .background(Color.white.opacity(0.08))
+                                        .clipShape(Circle())
+                                }
                             }
-                            .buttonStyle(.plain)
-                            Spacer()
-                            Button(action: onNext) {
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 17 * scale, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 42 * scale, height: 42 * scale)
-                                    .background(Color.white.opacity(0.08))
-                                    .clipShape(Circle())
+                            .padding(.horizontal, 14 * scale)
+                            .padding(.top, 10 * scale)
+
+                            Text(subtitle)
+                                .font(AppTheme.rounded(14 * scale, weight: .medium))
+                                .foregroundStyle(AppTheme.subtitleText)
+                        }
+                        .padding(.bottom, 12 * scale)
+                        .appGlassCard(cornerRadius: 28 * scale)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 28 * scale, style: .continuous)
+                                .strokeBorder(AppTheme.tabInactive.opacity(0.45), lineWidth: 1.5)
+                        }
+
+                        HStack(spacing: 8 * scale) {
+                            pillModeButton(localization.t("calendar.today"), isActive: false, action: onToday)
+                            Spacer(minLength: 6 * scale)
+                            pillModeButton(localization.t("calendar.day"), isActive: mode == .day) {
+                                onModeChanged()
+                                mode = .day
+                            }
+                            pillModeButton(localization.t("calendar.week"), isActive: mode == .week) {
+                                onModeChanged()
+                                mode = .week
+                            }
+                            pillModeButton(localization.t("calendar.month"), isActive: mode == .month) {
+                                onModeChanged()
+                                mode = .month
                             }
                         }
-                        .padding(.horizontal, 14 * scale)
-                        .padding(.top, 10 * scale)
+                        .padding(.horizontal, 12 * scale)
+                        .padding(.vertical, 8 * scale)
+                        .appGlassCard(cornerRadius: 26 * scale)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 26 * scale, style: .continuous)
+                                .strokeBorder(AppTheme.tabInactive.opacity(0.45), lineWidth: 1.5)
+                        }
 
-                        Text(subtitle)
-                            .font(AppTheme.rounded(14 * scale, weight: .medium))
-                            .foregroundStyle(AppTheme.subtitleText)
-                    }
-                    .padding(.bottom, 12 * scale)
-                    .appGlassCard(cornerRadius: 28 * scale)
+                        content
+                            .padding(.horizontal, 12 * scale)
 
-                    HStack(spacing: 8 * scale) {
-                        pillModeButton(localization.t("calendar.today"), isActive: false, action: onToday)
                         Spacer(minLength: 6 * scale)
-                        pillModeButton(localization.t("calendar.day"), isActive: mode == .day) {
-                            onModeChanged()
-                            mode = .day
+
+                        if let searchTitle {
+                            CalendarSearchActionButton(
+                                title: searchTitle,
+                                systemImage: "magnifyingglass",
+                                tint: AppTheme.glowBlue,
+                                scale: scale
+                            ) {
+                                onSearchTap?()
+                            }
+                            .padding(.horizontal, 12 * scale)
                         }
-                        pillModeButton(localization.t("calendar.week"), isActive: mode == .week) {
-                            onModeChanged()
-                            mode = .week
+
+                        if let secondarySearchTitle {
+                            CalendarSearchActionButton(
+                                title: secondarySearchTitle,
+                                systemImage: "magnifyingglass",
+                                tint: AppTheme.glowGold,
+                                scale: scale
+                            ) {
+                                onSecondarySearchTap?()
+                            }
+                            .padding(.horizontal, 12 * scale)
                         }
-                        pillModeButton(localization.t("calendar.month"), isActive: mode == .month) {
-                            onModeChanged()
-                            mode = .month
-                        }
+
                     }
-                    .padding(.horizontal, 12 * scale)
-                    .padding(.vertical, 8 * scale)
-                    .appGlassCard(cornerRadius: 26 * scale)
-
-                    content
-                        .padding(.horizontal, 12 * scale)
-
-                    Spacer(minLength: 6 * scale)
-
-                    if let searchTitle {
-                        CalendarSearchActionButton(
-                            title: searchTitle,
-                            systemImage: "magnifyingglass",
-                            tint: AppTheme.glowBlue,
-                            scale: scale
-                        ) {
-                            onSearchTap?()
-                        }
-                        .padding(.horizontal, 12 * scale)
-                    }
-
-                    if let secondarySearchTitle {
-                        CalendarSearchActionButton(
-                            title: secondarySearchTitle,
-                            systemImage: "magnifyingglass",
-                            tint: AppTheme.glowGold,
-                            scale: scale
-                        ) {
-                            onSecondarySearchTap?()
-                        }
-                        .padding(.horizontal, 12 * scale)
-                    }
-
+                    .padding(.top, 4 * scale)
+                    .padding(.bottom, 14 * scale)
+                    .frame(maxWidth: contentWidth)
+                    .frame(minHeight: proxy.size.height, alignment: .top)
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: contentWidth)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .padding(.top, 4 * scale)
                 .contentShape(Rectangle())
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 24)
@@ -865,7 +877,7 @@ private struct CalendarSearchActionButton: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 22 * scale, style: .continuous)
-                    .stroke(Color.white.opacity(0.18), lineWidth: 1)
+                    .strokeBorder(AppTheme.tabInactive.opacity(0.6), lineWidth: 1.5)
             )
             .clipShape(RoundedRectangle(cornerRadius: 22 * scale, style: .continuous))
             .shadow(color: tint.opacity(0.22), radius: 18 * scale, x: 0, y: 10 * scale)
@@ -885,12 +897,14 @@ private struct DayCard: View {
     var actionLabel: String? = nil
     var showsAction = true
     let onTap: () -> Void
-    private let cardHeight: CGFloat = 142
+    // Leave room for a two-line title, the date, and the details action inside the border.
+    private let cardHeight: CGFloat = 180
 
     var body: some View {
         let outerShape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         let innerShape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-        let borderWidth: CGFloat = borderColor == nil ? 0 : 8
+        let borderWidth: CGFloat = 5
+        let outline = borderColor ?? AppTheme.tabInactive.opacity(0.55)
 
         let card = ZStack {
             outerShape
@@ -930,29 +944,10 @@ private struct DayCard: View {
                                 AsyncImage(url: imageURL) { phase in
                                     switch phase {
                                     case .success(let image):
-                                        ZStack {
-                                            image
-                                                .resizable()
-                                                .scaledToFit()
-                                                .frame(
-                                                    width: max(0, geo.size.width - 18),
-                                                    height: max(0, geo.size.height - 18)
-                                                )
-                                                .mask(
-                                                    LinearGradient(
-                                                        stops: [
-                                                            .init(color: .clear, location: 0.0),
-                                                            .init(color: .white.opacity(0.9), location: 0.18),
-                                                            .init(color: .white, location: 0.5),
-                                                            .init(color: .white.opacity(0.9), location: 0.82),
-                                                            .init(color: .clear, location: 1.0)
-                                                        ],
-                                                        startPoint: .leading,
-                                                        endPoint: .trailing
-                                                    )
-                                                )
-                                                .shadow(color: .black.opacity(0.22), radius: 6, x: 0, y: 2)
-                                        }
+                                        image
+                                            .resizable()
+                                            .scaledToFit()
+                                            .frame(width: geo.size.width, height: geo.size.height)
                                     case .empty:
                                         Color.white.opacity(0.08)
                                     case .failure:
@@ -1017,10 +1012,8 @@ private struct DayCard: View {
                 }
                 .padding(borderWidth)
 
-            if let borderColor {
-                outerShape
-                    .strokeBorder(borderColor.opacity(0.98), lineWidth: 6)
-            }
+            outerShape
+                .strokeBorder(outline, lineWidth: 4)
         }
         .frame(maxWidth: .infinity)
         .frame(height: cardHeight)
