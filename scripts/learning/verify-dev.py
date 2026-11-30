@@ -38,6 +38,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--create-test-accounts', action='store_true', required=True)
     parser.add_argument('--output', type=pathlib.Path, required=True)
+    parser.add_argument('--hold-for-admin', action='store_true', help='Keep only the disposable fixtures until Enter so their reports can be inspected in admin')
     args = parser.parse_args()
     identity = subprocess.run(['aws', 'sts', 'get-caller-identity', '--output', 'json'],capture_output=True,text=True,check=True)
     if json.loads(identity.stdout)['Account'] != '160885294528': raise RuntimeError('Unexpected AWS account')
@@ -82,6 +83,8 @@ def main():
             assert earlier['highestStep'] == end['highestStep']
             body={'requestId':str(uuid.uuid4()),'lessonId':lesson['id'],'daily':False,'audience':audience}
             run=request('/me/learn/runs',first,'POST',body)
+            resumed_body={**body,'requestId':str(uuid.uuid4())}
+            assert request('/me/learn/runs',another,'POST',resumed_body)['id']==run['id']
             request('/me/learn/runs/'+run['id'],second,expected=404)
             for prompt in run['questions']:
                 path='/me/learn/runs/'+run['id']+'/answers/'+prompt['id']
@@ -90,7 +93,10 @@ def main():
                 assert saved['answers']==retried['answers']
             assert request('/me/learn/runs/'+run['id'],another)['completed']
             assert request('/me/learn/runs',another,'POST',body)['id']==run['id']
-            report['checks'].append(audience+': monotonic reading, grading, completion, cross-session resume, answer idempotency and run isolation')
+            assert request('/me/learn/runs',another,'POST',resumed_body)['id']==run['id']
+            review_body={'eventId':str(uuid.uuid4()),'questionId':run['questions'][0]['id'],'remembered':True}
+            assert request('/me/learn/review',first,'POST',review_body)==request('/me/learn/review',another,'POST',review_body)
+            report['checks'].append(audience+': monotonic reading, grading, completion, cross-session resume, start/answer/review idempotency and run isolation')
             if len(daily['questions']) != 5:
                 report['blocked'].append(audience+': no curated daily set for current UTC date')
             else:
@@ -99,6 +105,9 @@ def main():
                 repeat=request('/me/learn/runs',another,'POST',{**daily_body,'requestId':str(uuid.uuid4())})
                 assert run['id']==repeat['id']
                 report['checks'].append(audience+': daily run shared across independent sign-ins')
+        if args.hold_for_admin:
+            print(json.dumps({'disposableFixtureSearch':'learning-qa-','checks':report['checks'],'blocked':report['blocked']}),flush=True)
+            input('Disposable DEV fixtures ready for admin inspection. Press Enter to clean them up: ')
     finally:
         clean = True
         for item in created:

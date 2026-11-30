@@ -3,7 +3,7 @@
   "language": "en",
   "scope": "Initial DEV curriculum; two short lessons and ten exercises per audience.",
   "reviewMethod": "Source verification by Codex against the cited official Vatican texts; not an ecclesiastical imprimatur or a claim of human editorial review.",
-  "publicationStatus": "Pending authenticated owner publication",
+  "publicationStatus": "Published in DEV through the existing owner MFA session in Firefox; source verification by Codex recorded in all six publication reasons.",
   "editorialOwner": "Sanctuary account owner; must designate a qualified ongoing curriculum reviewer before expansion.",
   "lessons": [
     {
@@ -103,5 +103,15 @@
     "uniqueQuestionsPerAudience": 10,
     "reusesReviewedQuestions": true,
     "noClaimOfUniqueYearLongCoverage": true
+  },
+  "sourceCheckedOnUTC": "2026-11-30",
+  "devPublication": {
+    "lessons": 6,
+    "exercises": 30,
+    "dailySets": 21,
+    "firstUtcDate": "2026-11-30",
+    "lastUtcDate": "2026-12-06",
+    "ownerPublicationAudits": 27,
+    "productionChanged": false
   }
 }

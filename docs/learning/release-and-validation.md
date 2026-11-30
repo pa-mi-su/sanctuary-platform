@@ -91,3 +91,25 @@ The initial seven-day schedule deliberately reuses ten reviewed exercises per au
 `scripts/learning/verify-dev.py --create-test-accounts --output /tmp/learning-dev-check.json` checks real DEV password sign-in, account isolation and durable learning using two disposable members. Cognito messages are suppressed. Only the created fixtures are removed, using normal account deletion, and cleanup status is recorded. When no published content exists, the report marks dependent checks blocked rather than inventing results. No credentials or tokens are written to the report.
 
 Local verification: 136 API tests with zero failures/errors and one existing skip, including V32/V33 PostgreSQL migrations and exact draft-content parity; 101 web tests and production build; 61 Android unit tests and DEV APK build; iOS DEV simulator build and the production LearningStore recovery harness; five publication-tool tests; 14 workflow-isolation tests/218 assertions; shared palette, contrast and learning-artwork checks. New regressions cover abandoned activity responses, failed reviews, next-page recovery without duplicate writes, answer identity, account switching and durable resumed-start request aliases. Full UAT device journeys (step 5) have not been started.
+
+
+### DEV completion evidence for steps 1–4
+
+The API and web from commit `fd14f45831c967516de9416099de1fdc5630963a` were deployed to DEV from this feature branch without merging DEV/main or changing production. Both workflows succeeded: [API rollout](https://github.com/pa-mi-su/sanctuary-platform/actions/runs/46340472925), [web rollout](https://github.com/pa-mi-su/sanctuary-platform/actions/runs/46340926894). DEV has successful migrations V28–V33 and a healthy API.
+
+All six lessons were explicitly reviewed and published through the owner's existing normal MFA session in Firefox. Each audit reason accurately records Codex source verification at the owner's request. All 21 daily sets were curated and published through the same UI for **2026-11-30 through 2026-12-06 inclusive, UTC**, with five questions per path/day. A separate read-only database check verified every lesson body, every ordered question, every selected daily question ID and all 27 owner publication audit records against the checked bundle and seven-day plan. Editorial publication responsibility remains with the Sanctuary owner; appoint a qualified continuing curriculum reviewer before expansion.
+
+Two disposable DEV members signed in through the real password API. Independent sign-ins verified profile persistence/isolation, monotonic reading, server grading/completion, first-answer-wins, request-to-run identity after completion, review-event idempotency, cross-account run denial, ordinary-member denial of admin reports, and one daily run per account/path/date. The owner admin UI showed the expected three unique completed lessons, three completed attempts, 15 saved answers (eight correct), three reading records, 15 saved cards and three review events; individual saved prompts, choices and explanations were inspected. Individual inspection was audited. Both disposable accounts were then removed through normal account deletion; cleanup passed. Existing members' progress was not used as a fixture.
+
+This establishes live DEV server/session behavior. The full UAT/physical-device journeys remain **step 5**, which has not been started. No production promotion or mobile store release was performed. Existing web budget/CommonJS warnings remain.
+
+Evidence: [machine-readable verification](qa/dev-verification-2026-11-29.json), [actual DEV admin publication screenshot](qa/dev-publication-2026-11-29.png). The screenshot contains the published lessons and the real seven-day schedule, not synthetic content presented as published.
+
+Future recheck commands:
+
+```bash
+python3 scripts/learning/verify-dev-publication.py --start 2026-11-30 --output /tmp/learning-publication-check.json
+python3 scripts/learning/verify-dev.py --create-test-accounts --output /tmp/learning-member-check.json
+```
+
+The second command checks the current UTC day's challenge, so it will correctly report missing daily coverage after December 6 unless further reviewed sets are scheduled. It creates and removes only its own ordinary-member DEV fixtures, with messages suppressed. `--hold-for-admin` optionally pauses fixture cleanup for normal owner-admin inspection; press Enter afterward to complete cleanup.
