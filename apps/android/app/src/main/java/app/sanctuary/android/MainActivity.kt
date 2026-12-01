@@ -1,5 +1,16 @@
 package app.sanctuary.android
 
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -357,7 +368,7 @@ private enum class AboutDocument {
     Privacy
 }
 
-private enum class HomeAction(
+internal enum class HomeAction(
     val titleKey: String,
     val subtitleKey: String,
     val icon: ImageVector,
@@ -1103,6 +1114,56 @@ private fun AuthenticatedShell(
         onTabSelected(AppTab.Me)
     }
 
+    fun openHomeFeature(action: HomeAction) {
+        when (action) {
+            HomeAction.Daily -> {
+                isLoadingDailyReadings = true
+                scope.launch {
+                    val today = LocalDate.now().toString()
+                    runCatching { fetchLiturgicalRange(today, today) }
+                        .onSuccess { days ->
+                            isLoadingDailyReadings = false
+                            val readingsUrl = days.firstOrNull()?.readingsUrl
+                            if (!readingsUrl.isNullOrBlank()) {
+                                dailyReadingsUrl = readingsUrl
+                            } else {
+                                dailyReadingError = l10n.t("calendar.dailyReadingsMissing")
+                            }
+                        }
+                        .onFailure {
+                            isLoadingDailyReadings = false
+                            dailyReadingError = it.message ?: l10n.t("calendar.dailyReadingsOpenError")
+                        }
+                }
+            }
+            HomeAction.Prayers -> {
+                showPrayerSearch = true
+                if (prayers.items.isEmpty() && !prayers.isLoading) {
+                    onReloadPrayers()
+                }
+            }
+            HomeAction.Patronage -> {
+                showPatronageSearch = true
+                if (patronageTerms.terms.isEmpty() && !patronageTerms.isLoading) {
+                    onReloadPatronageTerms()
+                }
+            }
+            HomeAction.Intentions -> {
+                showIntentionsSearch = true
+                if (intentionTerms.terms.isEmpty() && !intentionTerms.isLoading) {
+                    onReloadIntentionTerms()
+                }
+            }
+            HomeAction.Rosary -> {
+                showRosarySearch = true
+                if (rosaries.items.isEmpty() && !rosaries.isLoading) {
+                    onReloadRosaries()
+                }
+            }
+            else -> Unit
+        }
+    }
+
     Scaffold(
         containerColor = Color.Transparent,
         bottomBar = {
@@ -1123,75 +1184,40 @@ private fun AuthenticatedShell(
             when (selectedTab) {
                 AppTab.Home, AppTab.Liturgical -> {
                     item {
-                        HomeHeroCard(session)
+                        HomeFeaturedCarousel(
+                            isObscured = showSettings || showInbox || showPrayerSearch || showRosarySearch
+                                || showPatronageSearch || showIntentionsSearch || dailyReadingsUrl != null,
+                            onOpen = ::openHomeFeature
+                        )
                     }
                     item {
                         HomeFeatureCard(
                             action = HomeAction.Daily,
-                            onClick = {
-                                isLoadingDailyReadings = true
-                                scope.launch {
-                                    val today = LocalDate.now().toString()
-                                    runCatching { fetchLiturgicalRange(today, today) }
-                                        .onSuccess { days ->
-                                            isLoadingDailyReadings = false
-                                            val readingsUrl = days.firstOrNull()?.readingsUrl
-                                            if (!readingsUrl.isNullOrBlank()) {
-                                                dailyReadingsUrl = readingsUrl
-                                            } else {
-                                                dailyReadingError = l10n.t("calendar.dailyReadingsMissing")
-                                            }
-                                        }
-                                        .onFailure {
-                                            isLoadingDailyReadings = false
-                                            dailyReadingError = it.message ?: l10n.t("calendar.dailyReadingsOpenError")
-                                        }
-                                }
-                            }
+                            onClick = { openHomeFeature(HomeAction.Daily) }
                         )
                     }
                     item {
                         HomeFeatureCard(
                             action = HomeAction.Prayers,
-                            onClick = {
-                                showPrayerSearch = true
-                                if (prayers.items.isEmpty() && !prayers.isLoading) {
-                                    onReloadPrayers()
-                                }
-                            }
+                            onClick = { openHomeFeature(HomeAction.Prayers) }
                         )
                     }
                     item {
                         HomeFeatureCard(
                             action = HomeAction.Patronage,
-                            onClick = {
-                                showPatronageSearch = true
-                                if (patronageTerms.terms.isEmpty() && !patronageTerms.isLoading) {
-                                    onReloadPatronageTerms()
-                                }
-                            }
+                            onClick = { openHomeFeature(HomeAction.Patronage) }
                         )
                     }
                     item {
                         HomeFeatureCard(
                             action = HomeAction.Intentions,
-                            onClick = {
-                                showIntentionsSearch = true
-                                if (intentionTerms.terms.isEmpty() && !intentionTerms.isLoading) {
-                                    onReloadIntentionTerms()
-                                }
-                            }
+                            onClick = { openHomeFeature(HomeAction.Intentions) }
                         )
                     }
                     item {
                         HomeFeatureCard(
                             action = HomeAction.Rosary,
-                            onClick = {
-                                showRosarySearch = true
-                                if (rosaries.items.isEmpty() && !rosaries.isLoading) {
-                                    onReloadRosaries()
-                                }
-                            }
+                            onClick = { openHomeFeature(HomeAction.Rosary) }
                         )
                     }
                 }
@@ -2321,62 +2347,6 @@ private fun initialsFor(name: String): String {
     val parts = name.split(" ").filter { it.isNotBlank() }
     if (parts.isEmpty()) return "S"
     return parts.take(2).mapNotNull { it.firstOrNull()?.uppercase() }.joinToString("").ifBlank { "S" }
-}
-
-@Composable
-private fun HomeHeroCard(session: SessionUiState) {
-    val l10n = sanctuaryStrings()
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCard),
-        shape = RoundedCornerShape(28.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = l10n.t("home.eyebrow"),
-                modifier = Modifier.fillMaxWidth(),
-                color = Color(0xFF7AC8EA),
-                style = MaterialTheme.typography.labelLarge,
-                textAlign = TextAlign.Center
-            )
-            Box(
-                modifier = Modifier
-                    .size(156.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                BrandLogoMark(size = 132.dp, corner = 30.dp, glowExtra = 44.dp)
-            }
-            Text(
-                text = l10n.t("home.welcome"),
-                modifier = Modifier.fillMaxWidth(),
-                color = Color.White,
-                fontSize = 34.sp,
-                lineHeight = 38.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = l10n.t("home.connect"),
-                modifier = Modifier.fillMaxWidth(),
-                color = Color(0xFFE7F2FA),
-                fontSize = 22.sp,
-                lineHeight = 28.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = l10n.t("home.supporting"),
-                modifier = Modifier.fillMaxWidth(),
-                color = Color(0xFFD0DFEA),
-                lineHeight = 22.sp,
-                textAlign = TextAlign.Center
-            )
-        }
-    }
 }
 
 @Composable
@@ -6050,5 +6020,155 @@ private fun DetailMetaChip(text: String) {
     Row(Modifier.clip(RoundedCornerShape(12.dp)).background(SanctuaryCardSoft).border(1.dp, SanctuaryCardBorder, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.Filled.CalendarMonth, contentDescription = null, tint = Color(0xFFD0DFEA), modifier = Modifier.size(16.dp))
         Text(text, color = Color(0xFFD0DFEA), fontSize = 14.sp)
+    }
+}
+
+private val homeFeaturedActions = listOf(
+    HomeAction.Daily, HomeAction.Prayers, HomeAction.Patronage,
+    HomeAction.Intentions, HomeAction.Rosary
+)
+
+@Composable
+internal fun HomeFeaturedCarousel(isObscured: Boolean, onOpen: (HomeAction) -> Unit) {
+    val l10n = sanctuaryStrings()
+    val pageCount = homeFeaturedActions.size + 1
+    // Start on a welcome page near the midpoint, leaving room to swipe either way.
+    val initialPage = (Int.MAX_VALUE / 2 / pageCount) * pageCount
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { Int.MAX_VALUE })
+    val scope = rememberCoroutineScope()
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val context = LocalContext.current
+    val view = LocalView.current
+    var windowFocused by remember { mutableStateOf(view.hasWindowFocus()) }
+    var paused by rememberSaveable { mutableStateOf(false) }
+    var manualSelection by remember { mutableStateOf(0) }
+    val isDragged by pagerState.interactionSource.collectIsDraggedAsState()
+    val selectedPage = pagerState.currentPage % pageCount
+    DisposableEffect(view) {
+        val listener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { windowFocused = it }
+        view.viewTreeObserver.addOnWindowFocusChangeListener(listener)
+        onDispose { if (view.viewTreeObserver.isAlive) view.viewTreeObserver.removeOnWindowFocusChangeListener(listener) }
+    }
+    LaunchedEffect(pagerState, isDragged, paused, isObscured, windowFocused, manualSelection) {
+        val accessibility = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+        if (!paused && !isObscured && !isDragged && windowFocused
+            && !accessibility.isTouchExplorationEnabled && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                while (true) {
+                    delay(7_000)
+                    pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                }
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))) {
+        Column(Modifier.background(Color(0xFF081724))) {
+            Box {
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth().height((470 * fontScale).dp).testTag("home-featured-pager")
+                ) { index ->
+                    val logicalPage = index % pageCount
+                    if (logicalPage == 0) {
+                        HomeWelcomeSlide()
+                    } else {
+                        val action = homeFeaturedActions[logicalPage - 1]
+                        Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = l10n.t("common.openDetails")) { onOpen(action) }) {
+                            HomeEditorialBackground(action.editorialAsset())
+                            Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 90.dp, bottom = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Spacer(Modifier.weight(1f))
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null,
+                                        tint = Color(0xFF081724), modifier = Modifier.size(60.dp)
+                                            .background(Color.White, CircleShape).padding(18.dp))
+                                }
+                                Spacer(Modifier.weight(1f))
+                                Text(l10n.t(action.subtitleKey), color = Color.White, fontSize = 12.sp,
+                                    modifier = Modifier.background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(5.dp))
+                                        .padding(horizontal = 9.dp, vertical = 5.dp))
+                                Text(l10n.t(action.titleKey), color = Color.White,
+                                    fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold)
+                                Text(l10n.t("common.openDetails"), color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp)
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(l10n.t("tab.home"), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Image(painterResource(R.drawable.brand_logo), "Sanctuary",
+                        Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)))
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically) {
+                repeat(pageCount) { index ->
+                    val isSelected = selectedPage == index
+                    Box(
+                        Modifier.size(width = 44.dp, height = 48.dp)
+                            .semantics {
+                                contentDescription = if (index == 0) l10n.t("home.welcome") else l10n.t(homeFeaturedActions[index - 1].titleKey)
+                                selected = isSelected
+                                stateDescription = "${index + 1} / $pageCount"
+                            }
+                            .clickable(role = Role.Tab) {
+                                manualSelection += 1
+                                scope.launch { pagerState.scrollToPage(pagerState.currentPage - selectedPage + index) }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(Modifier.size(width = if (isSelected) 20.dp else 5.dp, height = 5.dp)
+                            .background(Color.White.copy(alpha = if (isSelected) 0.95f else 0.3f), CircleShape))
+                    }
+                }
+                IconButton(onClick = { paused = !paused }) {
+                    Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                        l10n.t(if (paused) "home.resumeCarousel" else "home.pauseCarousel"),
+                        tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(14.dp))
+                }
+            }
+        }
+    }
+}
+
+private fun HomeAction.editorialAsset(): String = when (this) {
+    HomeAction.Rosary -> "rosary"
+    HomeAction.Patronage -> "welcome"
+    else -> "scripture"
+}
+
+@Composable
+private fun HomeEditorialArtwork(asset: String, modifier: Modifier = Modifier) {
+    AsyncImage(model = "file:///android_asset/home_editorial/$asset.png", contentDescription = null,
+        contentScale = ContentScale.Crop, modifier = modifier)
+}
+
+@Composable
+private fun HomeEditorialBackground(asset: String) {
+    Box(Modifier.fillMaxSize()) {
+        HomeEditorialArtwork(asset, Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            0f to Color.Black.copy(alpha = 0.25f), 0.38f to Color.Transparent,
+            0.73f to Color(0xFF081724).copy(alpha = 0.8f), 1f to Color(0xFF081724))))
+    }
+}
+
+@Composable
+private fun HomeWelcomeSlide() {
+    val l10n = sanctuaryStrings()
+    Box(Modifier.fillMaxSize()) {
+        HomeEditorialBackground("welcome")
+        Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom)) {
+            Text(l10n.t("home.eyebrow"), color = Color.White, fontSize = 12.sp,
+                modifier = Modifier.background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(5.dp))
+                    .padding(horizontal = 9.dp, vertical = 5.dp))
+            Text(l10n.t("home.welcome"), color = Color.White, fontSize = 28.sp, lineHeight = 34.sp,
+                fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            Text(l10n.t("home.connect"), color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp, lineHeight = 23.sp)
+        }
     }
 }

@@ -4,6 +4,7 @@ struct HomeView: View {
     let environment: AppEnvironment
     @EnvironmentObject private var localization: LocalizationManager
 
+    @State private var heroVisible = true
     @State private var revealContent = false
     @State private var showPrayersSearch = false
     @State private var showRosarySearch = false
@@ -71,7 +72,6 @@ struct HomeView: View {
             GeometryReader { proxy in
                 let width = proxy.size.width
                 let scale = ResponsiveLayout.scale(for: width)
-                let logoSize = ResponsiveLayout.value(146, width: width)
                 let contentWidth = max(0, min(width - 24, 760))
 
                 ZStack {
@@ -79,56 +79,19 @@ struct HomeView: View {
 
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 16 * scale) {
-                            VStack(spacing: 16 * scale) {
-                                Text(localization.t("home.eyebrow"))
-                                    .font(AppTheme.rounded(13 * scale, weight: .bold))
-                                    .tracking(1.8 * scale)
-                                    .foregroundStyle(AppTheme.heroEyebrow)
-                                    .multilineTextAlignment(.center)
-
-                                ZStack {
-                                    Circle()
-                                        .fill(AppTheme.glowGold.opacity(0.22))
-                                        .frame(width: logoSize + (44 * scale), height: logoSize + (44 * scale))
-                                        .blur(radius: 16)
-
-                                    Image("BrandLogo")
-                                        .resizable()
-                                        .scaledToFit()
-                                        .frame(width: logoSize, height: logoSize)
-                                        .clipShape(RoundedRectangle(cornerRadius: 30 * scale, style: .continuous))
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 30 * scale, style: .continuous)
-                                                .stroke(Color.white.opacity(0.14), lineWidth: 1)
-                                        )
-                                        .shadow(color: Color.black.opacity(0.26), radius: 22, x: 0, y: 12)
+                            HomeFeaturedCarousel(
+                                actions: primaryActions,
+                                isObscured: !heroVisible || showPrayersSearch || showRosarySearch || showIntentionsSearch
+                                    || showPatronageSearch || showDailyReadings
+                            )
+                            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                            .background {
+                                GeometryReader { hero in
+                                    Color.clear.preference(key: HomeCarouselVisibilityKey.self,
+                                        value: hero.frame(in: .named("homeScroll")).maxY > 0
+                                            && hero.frame(in: .named("homeScroll")).minY < proxy.size.height)
                                 }
-                                .padding(.top, 6 * scale)
-
-                                VStack(spacing: 10 * scale) {
-                                    Text(localization.t("home.welcome"))
-                                        .font(AppTheme.rounded(31 * scale, weight: .bold))
-                                        .minimumScaleFactor(0.7)
-                                        .multilineTextAlignment(.center)
-                                        .foregroundStyle(.white)
-
-                                    Text(localization.t("home.connect"))
-                                        .font(AppTheme.rounded(17 * scale, weight: .semibold))
-                                        .multilineTextAlignment(.center)
-                                        .foregroundStyle(AppTheme.subtitleText)
-                                }
-
-                                Text(localization.t("home.supporting"))
-                                    .font(AppTheme.rounded(14 * scale, weight: .medium))
-                                    .foregroundStyle(Color.white.opacity(0.65))
-                                    .multilineTextAlignment(.center)
                             }
-                            .padding(.horizontal, 20 * scale)
-                            .padding(.vertical, 18 * scale)
-                            .frame(maxWidth: .infinity)
-                            .appGlassCard(cornerRadius: 30 * scale)
-                            .opacity(revealContent ? 1 : 0)
-                            .offset(y: revealContent ? 0 : 14)
 
                             VStack(spacing: 16 * scale) {
                                 ForEach(Array(primaryActions.enumerated()), id: \.offset) { index, action in
@@ -152,6 +115,8 @@ struct HomeView: View {
                         .padding(.top, 6 * scale)
                         .padding(.bottom, 16 * scale)
                     }
+                    .coordinateSpace(name: "homeScroll")
+                    .onPreferenceChange(HomeCarouselVisibilityKey.self) { heroVisible = $0 }
                 }
             }
             .task {
@@ -380,4 +345,217 @@ struct HomeView_Previews: PreviewProvider {
     static var previews: some View {
         HomeView(environment: .local())
     }
+}
+
+/// Sentinel pages at both ends make manual swipes and automatic advances loop forward.
+private struct HomeFeaturedCarousel: View {
+    let actions: [HomeAction]
+    let isObscured: Bool
+    @EnvironmentObject private var localization: LocalizationManager
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @ScaledMetric(relativeTo: .body) private var heroHeight: CGFloat = 470
+    @GestureState private var isDragging = false
+    @State private var position = 1
+    @State private var isPaused = false
+    @State private var isVisible = false
+
+    private var pageCount: Int { actions.count + 1 }
+    private var selectedPage: Int { logicalPage(position) }
+    private func logicalPage(_ position: Int) -> Int { (position - 1 + pageCount) % pageCount }
+    private func title(for page: Int) -> String {
+        page == 0 ? localization.t("home.welcome") : actions[page - 1].title
+    }
+    private var playbackKey: String {
+        "\(position)-\(isPaused)-\(isVisible)-\(scenePhase)-\(isObscured)-\(isDragging)-\(reduceMotion)-\(voiceOverEnabled)"
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TabView(selection: $position) {
+                ForEach(0..<(pageCount + 2), id: \.self) { index in
+                    Group {
+                        if logicalPage(index) == 0 {
+                            HomeWelcomeSlide()
+                        } else {
+                            HomeHeroSlide(action: actions[logicalPage(index) - 1], openLabel: localization.t("calendar.openDetails"))
+                        }
+                    }
+                    .tag(index)
+                    .accessibilityHidden(logicalPage(index) != selectedPage)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: heroHeight)
+            .overlay(alignment: .top) {
+                HStack {
+                    Text(localization.t("tab.home")).font(.title.bold()).foregroundStyle(.white)
+                    Spacer()
+                    Image("BrandLogo").resizable().scaledToFit().frame(width: 42, height: 42)
+                        .clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityLabel("Sanctuary")
+                }
+                .padding(.horizontal, 24).padding(.top, 12)
+                .allowsHitTesting(false)
+            }
+            .simultaneousGesture(DragGesture(minimumDistance: 10).updating($isDragging) { _, state, _ in state = true })
+
+            ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 0) {
+                ForEach(0..<pageCount, id: \.self) { index in
+                    Button {
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { position = index + 1 }
+                    } label: {
+                        Capsule()
+                            .fill(Color.white.opacity(selectedPage == index ? 0.95 : 0.25))
+                            .frame(width: selectedPage == index ? 20 : 5, height: 5)
+                            .frame(width: 40, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(title(for: index))
+                    .accessibilityValue("\(index + 1) / \(pageCount)")
+                    .accessibilityAddTraits(selectedPage == index ? .isSelected : [])
+                }
+                Button {
+                    isPaused.toggle()
+                } label: {
+                    Image(systemName: isPaused ? "play.fill" : "pause.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Color.white.opacity(0.6))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(localization.t(isPaused ? "home.resumeCarousel" : "home.pauseCarousel"))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 12)
+            }.frame(maxWidth: .infinity)
+            .minimumScaleFactor(0.8)
+        }
+        .background(AppTheme.gradientTop)
+        .onAppear { isVisible = true }
+        .onDisappear { isVisible = false }
+        .task(id: position) {
+            guard position == 0 || position == pageCount + 1 else { return }
+            let boundary = position
+            do { try await Task.sleep(nanoseconds: reduceMotion ? 0 : 400_000_000) } catch { return }
+            guard position == boundary else { return }
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { position = boundary == 0 ? pageCount : 1 }
+        }
+        .task(id: playbackKey) {
+            guard isVisible, scenePhase == .active, !isPaused, !isObscured,
+                  !isDragging, !reduceMotion, !voiceOverEnabled else { return }
+            do { try await Task.sleep(nanoseconds: 7_000_000_000) } catch { return }
+            withAnimation(.easeInOut(duration: 0.4)) { position += 1 }
+        }
+    }
+}
+
+private extension HomeAction {
+    var editorialAsset: String {
+        switch illustrationAssetName {
+        case "HomeCardRosary": return "HomeEditorialRosary"
+        case "HomeCardSaints": return "HomeEditorialWelcome"
+        default: return "HomeEditorialScripture"
+        }
+    }
+}
+
+private struct HomeEditorialBackground: View {
+    let asset: String
+
+    var body: some View {
+        GeometryReader { proxy in
+            Image(asset)
+                .resizable().scaledToFill()
+                .frame(width: proxy.size.width, height: proxy.size.height)
+                .clipped()
+                .overlay {
+                    LinearGradient(
+                        stops: [.init(color: .black.opacity(0.25), location: 0),
+                                .init(color: .clear, location: 0.38),
+                                .init(color: AppTheme.gradientTop.opacity(0.8), location: 0.73),
+                                .init(color: AppTheme.gradientTop, location: 1)],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private struct HomeWelcomeSlide: View {
+    @EnvironmentObject private var localization: LocalizationManager
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Spacer()
+            Text(localization.t("home.eyebrow"))
+                .font(.caption.weight(.medium))
+                .padding(.horizontal, 9).padding(.vertical, 5)
+                .background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 5))
+            Text(localization.t("home.welcome"))
+                .font(.system(.title, weight: .bold))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(localization.t("home.connect"))
+                .font(.body)
+                .foregroundStyle(Color.white.opacity(0.85))
+        }
+        .foregroundStyle(Color.white)
+        .padding(.horizontal, 24)
+        .padding(.bottom, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .background { HomeEditorialBackground(asset: "HomeEditorialWelcome") }
+    }
+}
+
+private struct HomeHeroSlide: View {
+    let action: HomeAction
+    let openLabel: String
+
+    var body: some View {
+        Button(action: action.action) {
+            VStack(alignment: .leading, spacing: 12) {
+                Spacer()
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 23, weight: .semibold))
+                    .foregroundStyle(AppTheme.gradientTop)
+                    .frame(width: 60, height: 60)
+                    .background(.white, in: Circle())
+                    .frame(maxWidth: .infinity)
+                Spacer()
+                Text(action.subtitle)
+                    .font(.caption.weight(.medium))
+                    .padding(.horizontal, 9).padding(.vertical, 5)
+                    .background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 5))
+                Text(action.title)
+                    .font(.system(.title, weight: .bold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(openLabel)
+                    .font(.body)
+                    .foregroundStyle(Color.white.opacity(0.85))
+            }
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 24)
+            .padding(.top, 90)
+            .padding(.bottom, 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .background { HomeEditorialBackground(asset: action.editorialAsset) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(action.title). \(action.subtitle)")
+        .accessibilityHint(openLabel)
+    }
+}
+
+
+private struct HomeCarouselVisibilityKey: PreferenceKey {
+    static var defaultValue = true
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = nextValue() }
 }
