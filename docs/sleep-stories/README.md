@@ -9,7 +9,7 @@ Sanctuary editorial artwork and existing feature destinations. Each topic and sl
 All six entries have distinct Sanctuary artwork, descriptions, full English transcripts,
 and detail/player screens on iOS, Android, and web. Three original stories and three
 Sleep Scripture readings are initially **Coming soon** for signed-in registered users.
-Guests can browse both shelves and open a large cover/summary preview. Each guest preview offers Sign in, Register, and Dismiss; Dismiss returns to Home. Full transcripts and audio remain member-only.
+Guests can browse both shelves and open a large cover/summary preview. Each guest preview shows a Play Session button. Tapping it opens an unlock modal with Sign in, Register, and Dismiss. Dismiss closes only the modal and leaves the preview open; Close on the preview returns to Home. Full transcripts and audio remain member-only.
 No recording is invented or published.
 
 The Scripture readings use the public-domain Catholic Douay–Rheims, Challoner revision.

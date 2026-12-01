@@ -60,6 +60,11 @@ describe('Web Home carousel', () => {
     expect(c.page()).toBe(1); c.openSlide(c.actions()[0]); expect(opened).toBe(false);
     fixture.destroy();
   });
+  it('does not page on vertical scrolling or a cancelled touch', () => {
+    const fixture=TestBed.createComponent(HomePageComponent);fixture.detectChanges();const c=fixture.componentInstance;
+    c.startSwipe({clientX:200,clientY:40} as PointerEvent);c.endSwipe({clientX:180,clientY:240} as PointerEvent);expect(c.page()).toBe(0);
+    c.startSwipe({clientX:200,clientY:40} as PointerEvent);c.cancelSwipe();c.endSwipe({clientX:50,clientY:40} as PointerEvent);expect(c.page()).toBe(0);fixture.destroy();
+  });
   it('keeps Scripture separate and displays its passage and translation', () => {
     const scripture = { id: 'bible', slug: 'bible', title: 'The Good Shepherd', kind: 'scripture', scriptureReference: 'Psalm 23', bibleTranslation: 'Approved test translation', imageUrl: 'https://example.org/cover.jpg', audioUrl: 'https://example.org/audio.mp3' };
     TestBed.overrideProvider(SanctuaryApiService, { useValue: { listSaints: () => of([]), getSleepStories: () => of([scripture]) } });
@@ -79,12 +84,14 @@ describe('Web Home carousel', () => {
     const c=fixture.componentInstance; c.openSleep(item); fixture.detectChanges();
     const el=fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.sleep-detail')?.textContent).toContain('A peaceful walk');
+    expect(el.querySelector('.sleep-unlock')).toBeNull();
+    el.querySelector<HTMLButtonElement>('.play-session')!.click();fixture.detectChanges();
     expect(el.querySelector('.sleep-unlock')?.textContent).toContain('Register');
     expect(detail).not.toHaveBeenCalled(); expect(el.querySelector('audio')).toBeNull(); expect(el.textContent).not.toContain('PRIVATE');
-    el.querySelectorAll<HTMLButtonElement>('.sleep-unlock button')[2].click();fixture.detectChanges();expect(c.player()).toBeNull();
+    el.querySelectorAll<HTMLButtonElement>('.sleep-unlock button')[2].click();fixture.detectChanges();expect(c.player()?.id).toBe('one'); expect(el.querySelector('.sleep-unlock')).toBeNull(); expect(detail).not.toHaveBeenCalled();
     let mode='';c.requireAccount.subscribe(value=>mode=value);
-    c.openSleep(item);fixture.detectChanges();el.querySelectorAll<HTMLButtonElement>('.sleep-unlock button')[0].click();expect(mode).toBe('login');expect(c.player()).toBeNull();
-    c.openSleep(item);fixture.detectChanges();el.querySelectorAll<HTMLButtonElement>('.sleep-unlock button')[1].click();expect(mode).toBe('register');
+    c.openSleep(item);fixture.detectChanges();el.querySelector<HTMLButtonElement>('.play-session')!.click();fixture.detectChanges();el.querySelectorAll<HTMLButtonElement>('.sleep-unlock button')[0].click();expect(mode).toBe('login');expect(c.player()).toBeNull();
+    c.openSleep(item);fixture.detectChanges();el.querySelector<HTMLButtonElement>('.play-session')!.click();fixture.detectChanges();el.querySelectorAll<HTMLButtonElement>('.sleep-unlock button')[1].click();expect(mode).toBe('register');
     fixture.componentRef.setInput('isAuthenticated',true);fixture.detectChanges();expect(list).toHaveBeenCalledWith('en','story',false);
     c.openSleep(item);fixture.detectChanges();expect(detail).toHaveBeenCalled();
     fixture.componentRef.setInput('isAuthenticated',false);fixture.detectChanges();expect(c.player()).toBeNull();fixture.destroy();
