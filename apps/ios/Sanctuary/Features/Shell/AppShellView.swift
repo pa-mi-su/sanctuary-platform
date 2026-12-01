@@ -44,7 +44,7 @@ struct AppShellView: View {
             // A single custom navigation bar owns tab switching. No native TabView bar is created.
             ZStack {
                 LazyTabContent(activeTab: $selectedTab, tab: .home) {
-                    HomeView(environment: environment, isActive: selectedTab == .home)
+                    HomeView(environment: environment, isActive: selectedTab == .home, onRequireAccount: { selectedTab = .me })
                 }
                 LazyTabContent(activeTab: $selectedTab, tab: .novenas) {
                     NovenasCalendarView(environment: environment)

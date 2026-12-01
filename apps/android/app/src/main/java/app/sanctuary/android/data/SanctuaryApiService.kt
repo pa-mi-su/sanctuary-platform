@@ -104,7 +104,10 @@ interface SanctuaryApiService {
     )
 
     @GET("content/sleep-stories")
-    suspend fun listSleepStories(@Query("lang") lang: String = "en"): List<SleepStory>
+    suspend fun listSleepStories(@Query("lang") lang: String = "en", @Query("kind") kind: String = "story"): List<SleepStory>
+
+    @GET("content/sleep-stories/{slug}")
+    suspend fun sleepStoryDetail(@Path("slug") slug: String, @Query("lang") lang: String): SleepStory
 
     @GET("content/saints/search")
     suspend fun listSaints(
@@ -202,7 +205,7 @@ class AuthHeaderInterceptor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val token = tokenProvider()
         val path = chain.request().url.encodedPath.trimStart('/')
-        val requiresAuth = path == "me" || path.startsWith("me/")
+        val requiresAuth = path == "me" || path.startsWith("me/") || path == "content/sleep-stories" || path.startsWith("content/sleep-stories/")
         val request = if (!requiresAuth || token.isNullOrBlank()) {
             chain.request()
         } else {

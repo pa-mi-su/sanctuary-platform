@@ -1238,3 +1238,8 @@ footer {
     grid-column: auto;
   }
 }
+
+.sleep-admin-media { display:grid; gap:16px; }
+.sleep-admin-cover { width:min(100%,600px); aspect-ratio:1.5; object-fit:cover; border-radius:16px; }
+.sleep-admin-media audio { width:min(100%,600px); }
+.sleep-admin-transcript { white-space:pre-wrap; line-height:1.8; max-height:420px; overflow:auto; }

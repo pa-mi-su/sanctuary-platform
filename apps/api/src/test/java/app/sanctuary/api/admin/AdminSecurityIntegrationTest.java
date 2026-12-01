@@ -21,6 +21,11 @@ class AdminSecurityIntegrationTest {
         registry.add("spring.datasource.username", () -> "sanctuary_test");
         registry.add("spring.datasource.password", () -> "sanctuary_test");
     }
+    @Test void sleepLibraryFailsClosedEvenWhenOptionalPublicAuthIsDisabled() throws Exception {
+        mvc.perform(get("/content/sleep-stories")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/content/sleep-stories/the-good-shepherd")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/sleep-media/unknown")).andExpect(status().isUnauthorized());
+    }
     @Test void disablingPublicAuthCannotOpenAdminRoutes() throws Exception {
         mvc.perform(get("/admin-api/users").header("X-Sanctuary-Admin", "1"))
             .andExpect(status().isServiceUnavailable()).andExpect(header().string("Cache-Control", "no-store"));

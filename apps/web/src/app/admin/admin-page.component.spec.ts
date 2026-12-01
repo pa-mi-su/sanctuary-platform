@@ -237,12 +237,34 @@ describe('Admin workspace behavior', () => {
     ];
     await component.create();
     expect(component.values?.['status']).toBe('draft');
+    expect(component.values?.['kind']).toBe('story');
+    expect(component.longField('transcript_en')).toBe(true);
     expect(component.isSleepDraft()).toBe(true);
     expect(component.values?.['sort_order']).toBe(0);
-    expect(component.generalFields().map(field => field.name)).toContain('audio_url');
+    expect(component.generalFields().map(field => field.name)).not.toContain('audio_url');
+    expect(component.sleepSaveLabel()).toBe('Save draft');
     expect(component.readonlyField(component.fields[3])).toBe(false);
   });
 
+  it('uploads private narration directly from the sleep editor and previews it', async () => {
+    component.entity='sleep-stories'; component.values={ id:'one',title_en:'One',status:'coming_soon',cover_key:'garden-v1',audio_media_id:null };
+    const file=new File(['ID3synthetic'], 'narration.mp3', {type:'audio/mpeg'});
+    const pending=component.uploadSleepMedia({target:{files:[file],value:'selected'}} as unknown as Event,'audio');
+    await Promise.resolve();
+    const upload=http.expectOne(base+'/sleep-media/audio');expect(upload.request.body instanceof FormData).toBe(true); expect(upload.request.withCredentials).toBe(true);
+    upload.flush({id:'11111111-1111-1111-1111-111111111111'});
+    await vi.waitFor(() => { http.expectOne(base+'/sleep-media/preview').flush({imageUrl:'https://example.org/sleep-media/cover-ticket',audioUrl:'https://example.org/sleep-media/audio-ticket'}); });
+    await pending;expect(component.values?.['audio_media_id']).toBe('11111111-1111-1111-1111-111111111111');
+    expect(component.sleepPreview()?.audioUrl).toContain('/sleep-media/');
+    component.removeSleepAudio(); await Promise.resolve();
+    http.expectOne(base+'/sleep-media/preview').flush({imageUrl:'https://example.org/sleep-media/cover-ticket',audioUrl:''});
+    await Promise.resolve();expect(component.values?.['audio_media_id']).toBeNull();
+  });
+  it('archives through the existing reviewed save flow and can be restored', () => {
+    component.entity='sleep-stories'; component.values={status:'published'};
+    component.archiveSleepRecording();expect(component.values?.['status']).toBe('archived');expect(component.sleepSaveLabel()).toBe('Archive recording');
+    component.values!['status']='coming_soon';expect(component.sleepSaveLabel()).toBe('Save members-only preview');
+  });
   it('keeps days inside their parent and preserves dirty edits on cancelled navigation', async () => {
     expect(component.collections.some(([id]) => id === 'novena-days')).toBe(false);
     component.entity = 'novenas';

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { HomePageComponent, chooseSaint, localDay } from './home-page.component';
+import { HomePageComponent, chooseSaint, localDay, sleepMediaUrlAllowed } from './home-page.component';
 import { SanctuaryApiService, SaintSummary } from '../core/api/sanctuary-api.service';
 const saint = (slug: string): SaintSummary => ({ id: slug, slug, name: slug, feastMonth: 1, feastDay: 1, feastLabel: '', summary: '', imageUrl: 'https://example.org/saint.jpg' });
 describe('Web Home carousel', () => {
@@ -9,6 +9,11 @@ describe('Web Home carousel', () => {
     TestBed.configureTestingModule({ imports: [HomePageComponent], providers: [{ provide: SanctuaryApiService, useValue: { listSaints: () => of([]), getSleepStories: () => of([]) } }] });
   });
   afterEach(() => { localStorage.removeItem('sanctuary.web.featured-saint'); });
+  it('requires HTTPS for remote sleep media', () => {
+    expect(sleepMediaUrlAllowed('https://example.org/sleep-media/token')).toBe(true);
+    expect(sleepMediaUrlAllowed('http://example.org/audio.mp3')).toBe(false);
+    expect(sleepMediaUrlAllowed('javascript:alert(1)')).toBe(false);
+  });
   it('rejects missing photos and avoids the prior saint when possible', () => {
     expect(chooseSaint([{ ...saint('bad'), imageUrl: null }])).toBeNull();
     expect(chooseSaint([saint('one'), saint('two')], 'one')?.slug).toBe('two');
@@ -39,7 +44,7 @@ describe('Web Home carousel', () => {
     let opened = false; c.openDaily.subscribe(() => opened = true);
     const root = fixture.nativeElement as HTMLElement;
     (root.querySelector('.shelf-card') as HTMLButtonElement).click(); expect(opened).toBe(true);
-    expect(root.querySelectorAll('.placeholder').length).toBe(3);
+    expect(root.querySelectorAll('.placeholder').length).toBe(0);
     expect(root.querySelectorAll('button.placeholder').length).toBe(0);
     c.select(1); fixture.detectChanges();
     let openedSaint = ''; c.openSaint.subscribe(s => openedSaint = s.slug);
@@ -55,12 +60,40 @@ describe('Web Home carousel', () => {
     expect(c.page()).toBe(1); c.openSlide(c.actions()[0]); expect(opened).toBe(false);
     fixture.destroy();
   });
+  it('keeps Scripture separate and displays its passage and translation', () => {
+    const scripture = { id: 'bible', slug: 'bible', title: 'The Good Shepherd', kind: 'scripture', scriptureReference: 'Psalm 23', bibleTranslation: 'Approved test translation', imageUrl: 'https://example.org/cover.jpg', audioUrl: 'https://example.org/audio.mp3' };
+    TestBed.overrideProvider(SanctuaryApiService, { useValue: { listSaints: () => of([]), getSleepStories: () => of([scripture]) } });
+    const fixture = TestBed.createComponent(HomePageComponent); fixture.componentRef.setInput('isAuthenticated', true); fixture.detectChanges();
+    expect(fixture.componentInstance.stories()).toEqual([]);
+    expect(fixture.componentInstance.scripture().length).toBe(1);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Psalm 23 · Approved test translation');
+    fixture.destroy();
+  });
+  it('does not fetch member content for guests and clears it on logout', () => {
+    let calls = 0;
+    TestBed.overrideProvider(SanctuaryApiService, { useValue: { listSaints: () => of([]), getSleepStories: () => { calls++; return of([]); } } });
+    const fixture = TestBed.createComponent(HomePageComponent); fixture.detectChanges();
+    expect(calls).toBe(0); expect((fixture.nativeElement as HTMLElement).querySelector('.sleep-lock')).not.toBeNull();
+    fixture.componentRef.setInput('isAuthenticated', true); fixture.detectChanges(); expect(calls).toBe(2);
+    fixture.componentInstance.player.set({id:'one',slug:'one',title:'Private',imageUrl:'',audioUrl:''});
+    fixture.componentRef.setInput('isAuthenticated', false); fixture.detectChanges();
+    expect(fixture.componentInstance.player()).toBeNull(); expect(fixture.componentInstance.stories()).toEqual([]); fixture.destroy();
+  });
+  it('opens a member-only coming-soon screen with a transcript and no audio element', () => {
+    const item = { id:'preview',slug:'preview',title:'Prepared story',imageUrl:'https://example.org/cover.jpg',audioUrl:'',availability:'coming_soon',description:'A peaceful story',transcript:'Complete script' };
+    TestBed.overrideProvider(SanctuaryApiService, { useValue: { listSaints: () => of([]), getSleepStories: (_lang: string,kind: string) => of(kind === 'scripture' ? [] : [item]), sleepStoryDetail: () => of(item) } });
+    const fixture=TestBed.createComponent(HomePageComponent); fixture.componentRef.setInput('isAuthenticated',true); fixture.detectChanges();
+    fixture.componentInstance.openSleep(item); fixture.detectChanges();
+    const root=fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.sleep-detail')?.textContent).toContain('Complete script');
+    expect(root.querySelector('.sleep-detail audio')).toBeNull(); fixture.destroy();
+  });
   it('only offers published catalog records with HTTPS media for audio playback', () => {
-    TestBed.overrideProvider(SanctuaryApiService, { useValue: { listSaints: () => of([]), getSleepStories: () => of([
+    TestBed.overrideProvider(SanctuaryApiService, { useValue: { listSaints: () => of([]), sleepStoryDetail: () => of({ id: 'ready', slug: 'ready', title: 'Ready story', imageUrl: 'https://example.org/cover.jpg', audioUrl: 'https://example.org/audio.mp3', transcript: 'The full recording transcript.' }), getSleepStories: () => of([
       { id: 'ready', slug: 'ready', title: 'Ready story', imageUrl: 'https://example.org/cover.jpg', audioUrl: 'https://example.org/audio.mp3' },
       { id: 'invalid', title: 'Invalid', imageUrl: '', audioUrl: '' }
     ]) } });
-    const fixture = TestBed.createComponent(HomePageComponent); fixture.detectChanges();
+    const fixture = TestBed.createComponent(HomePageComponent); fixture.componentRef.setInput('isAuthenticated', true); fixture.detectChanges();
     expect(fixture.componentInstance.stories().map(s => s.id)).toEqual(['ready']);
     const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.shelf-card')];
     buttons.find(b => b.textContent?.includes('Ready story'))!.click(); fixture.detectChanges();

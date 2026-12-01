@@ -1,39 +1,64 @@
-# Sleep Stories catalog and mobile shelves
+# Sleep Stories and Sleep Scripture
 
-Home on iOS and Android contains Discover (Daily Readings, Patronage, Intentions),
+Home on iOS, Android, and web contains Discover (Daily Readings, Patronage, Intentions),
 Sleep Stories, and Routines (Rosary, Prayers). The horizontal shelves reuse the
 Sanctuary editorial artwork and existing feature destinations. Each topic and sleep placeholder has a distinct cover; the generated artwork prompts and native file paths are recorded in `docs/design/home-artwork-v2.json`.
 
-## Add a recording
+## Ready for your audio
 
-1. Deploy the API with migration `V28__sleep_stories.sql`. It creates the catalog
-   and three draft editorial placeholders; it does not publish recordings.
-2. Sign into the existing admin workspace and select **Sleep Stories**.
-3. Edit a draft or create a story. Enter the English title and optional Spanish
-   and Polish titles. Empty translated titles fall back to English.
-4. Upload the cover using the existing image tool, or enter its HTTPS URL.
-5. Enter a stable HTTPS **Audio URL** for the hosted narration. Audio upload and
-   hosting are not introduced by this change; recordings must already be hosted.
-   Avoid temporary signed URLs that will expire.
-6. Set the display order. Save as **Draft** until the recording and cover are ready.
-7. Set availability to **Published**, review, and save with a change reason.
+All six entries have distinct Sanctuary artwork, descriptions, full English transcripts,
+and detail/player screens on iOS, Android, and web. Three original stories and three
+Sleep Scripture readings are initially **Coming soon** for signed-in registered users.
+Guests cannot retrieve the catalog or transcripts and see a sign-in/register prompt.
+No recording is invented or published.
 
-Publishing requires both media references. The existing admin authentication,
-optimistic concurrency checks, and audit history apply to Sleep Stories. Returning
-a record to Draft removes it from the public catalog on the next client refresh.
+The Scripture readings use the public-domain Catholic Douay–Rheims, Challoner revision.
+Their annotated and spoken-only scripts, source links, and recording notes are in
+`docs/sleep-stories/scripture/`. The Good Shepherd uses Psalm 22:1–6 (23 in modern
+numbering); the other readings are Psalm 4:2–10 and Matthew 11:28–30. Original fiction
+scripts remain in `docs/sleep-stories/scripts/`.
 
-`GET /content/sleep-stories?lang=en|es|pl` returns only published records, ordered by
-display order and ID, with `id`, `slug`, `title`, `imageUrl`, and `audioUrl`. Media
-files remain outside PostgreSQL; the database stores their references.
+## Add, edit, publish, or remove content
 
-When no published stories load, mobile clients show three local cards marked
-**Coming soon**. These cards cannot start playback. Ready stories open native
-foreground playback controls. Background playback, offline downloads, sleep
-timers, and audio-upload tooling are not part of this implementation.
+1. Deploy the API migrations V34, V35, and V36 and matching app/web updates.
+2. Sign into the existing admin workspace and choose **Sleep Stories & Scripture**.
+3. Open one of the six prepared entries. Its title, description, cover, transcript,
+   category, and Scripture attribution are already populated. All remain editable.
+4. Upload your **MP3 or M4A recording, up to 64 MB**, using the private audio upload.
+   Preview it before publishing. No separate hosting setup or public URL is needed.
+5. Select **Published**, review the confirmation, and save with a change reason.
+   Publishing requires a cover, English transcript, uploaded audio, and (for Scripture)
+   passage reference and translation. Keep **Coming soon** to show a member preview
+   without playback, or **Draft** to hide unfinished content.
+6. To add content, create an entry in the same collection, choose its category, fill
+   its content, choose a supplied cover or upload a JPEG/PNG up to 5 MB, then upload
+   audio. Optional Spanish/Polish text falls back to English when empty.
+7. **Remove entry** archives it; it disappears on the next client refresh and its
+   existing media links are revoked. Restore it by changing Availability and saving.
+   No app release is required for catalog changes.
+
+Existing admin authentication, optimistic concurrency, and audit history apply.
+Media is stored privately in PostgreSQL, following the platform's existing database
+image-storage pattern. Built-in covers are private API resources. Member/admin
+requests mint opaque media credentials valid for two hours; tokens are hashed in
+storage, responses disable caching, and audio supports byte-range seeking with
+bounded 256 KiB database reads. These are bearer links: a copied link remains usable
+until expiry or withdrawal. They are not permanent public media URLs or DRM.
+
+`GET /content/sleep-stories?lang=en|es|pl&kind=story|scripture` requires a valid member
+session and returns visible Coming soon/Published entries. Omitting kind defaults
+to stories. `GET /content/sleep-stories/{slug}?lang=...` is also authenticated and
+includes the full transcript. Draft/archived records are hidden. Clients clear
+member content on logout and pause/close playback.
+
+Player screens support foreground play/pause and seeking once an approved recording
+is uploaded. Your actual recording still needs a listening check on all three clients
+before publication. Background playback, offline downloads, and sleep timers are
+outside this change.
 
 ## Featured saint
 
-The saint appears directly after Welcome in the main carousel, with a localized gold-accented Featured Saint badge. Its gentle floating motion respects reduced-motion/system animation settings. A shared bundled
+The saint appears directly after Welcome in the main carousel, with a localized gold-accented Featured Saint badge. Its static gold label sits below the softly framed image, matching the other slides. A shared bundled
 fallback contains 40 real saint records derived from the existing repository
 catalog, with localized names and real photo references. The live catalog replaces
 the fallback when available. The selected record is cached to preserve the same
@@ -41,18 +66,10 @@ choice through a catalog failure or restart; remote photos still need connectivi
 Local-midnight selection, foreground catch-up, DST handling, and repeat avoidance
 remain in place.
 
-## Validation
+## Migration and production safety
 
-- iOS DEV simulator build passed; executable saint checks decode all 40 fallback
-  records and verify daily persistence, rollover, local date, and DST boundaries.
-- Android DEV build and 67 unit tests passed. Shelf routing, placeholder, carousel,
-  and navigation instrumented tests compile; they were not run on a device.
-- Web: 78 tests and production build passed (existing budget/CommonJS warnings).
-- API: clean test run against an isolated local PostgreSQL database: 114 passed,
-  one skipped. The new integration checks cover draft creation, required media,
-  publication, title fallback, withdrawal, URL constraints, and audit history.
-- Workflow isolation: 12 tests, 204 assertions passed.
+The old Sleep Stories migration reused V28, a number previously used by a removed feature in DEV. It is now V34, followed by additive V35 metadata/transcript and V36 private member-library migrations. V1–V27 remain byte-compatible with the audited production history. There are no learning migrations, broad validation ignores, startup history repairs, or live-data cleanup operations in application startup.
 
-Interactive device/screenshot parity and real-recording playback remain to be
-verified with actual published media. No live database or deployment was changed
-during local validation.
+The user-approved one-time DEV cleanup is documented in `docs/releases/2026-11-30-sleep-library-migration-audit.md`. It is not part of deployment. Fresh databases and the production V27 baseline migrate directly to V34/V35/V36 without creating learning tables.
+
+The API PR and deployment workflows run the PostgreSQL integration suite, including the V27 upgrade, preservation of accounts/favorites/reminders/novena progress, six member previews, private media, category separation, required Scripture metadata, and rejection of unexpected checksum changes. Do not edit a migration after it has been applied; use the next unused version for future changes.

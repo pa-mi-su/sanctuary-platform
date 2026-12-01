@@ -27,13 +27,32 @@ class HomeLayoutTest {
         }
     }
 
-    @Test fun unpublishedSleepStoriesAreClearlyMarkedAndCannotPlay() {
+    @Test fun comingSoonEntriesOpenDetailsButDoNotClaimAudioIsReady() {
         var opened = false
-        compose.setContent { MaterialTheme { HomeSleepShelf(emptyList()) { opened = true } } }
+        val item = app.sanctuary.android.data.SleepStory("one", "one", "The Garden After Evening Prayer", "https://example.org/cover.jpg", "", availability = "coming_soon")
+        compose.setContent { MaterialTheme { HomeSleepShelf(listOf(item)) { opened = true } } }
         compose.onNodeWithText("Sleep Stories").assertIsDisplayed()
-        compose.onNodeWithText("A Peaceful Night").assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithText("The Garden After Evening Prayer").assertIsDisplayed().performClick()
         compose.onAllNodesWithText("Coming soon").onFirst().assertIsDisplayed()
-        compose.runOnIdle { assertEquals(false, opened) }
+        compose.runOnIdle { assertEquals(true, opened) }
+    }
+    @Test fun guestsSeeASignInPromptRatherThanTheLibrary() {
+        var requested = false
+        compose.setContent { MaterialTheme { SleepMembersPrompt { requested = true } } }
+        compose.onNodeWithText("Members only").assertIsDisplayed()
+        compose.onNodeWithText("Sign in or register").performClick()
+        compose.onNodeWithText("The Garden After Evening Prayer").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(true, requested) }
+    }
+
+    @Test fun scriptureHasItsOwnShelfAndSourceAttribution() {
+        val item = app.sanctuary.android.data.SleepStory("bible", "bible", "The Good Shepherd", "https://example.org/cover.jpg", "https://example.org/audio.mp3", "scripture", "Psalm 23", "Approved test translation")
+        var opened = false
+        compose.setContent { MaterialTheme { HomeSleepShelf(listOf(item), scripture = true) { opened = true } } }
+        compose.onNodeWithText("Sleep Scripture").assertIsDisplayed()
+        compose.onNodeWithText("Psalm 23 · Approved test translation").assertIsDisplayed()
+        compose.onNodeWithText("The Good Shepherd").performClick()
+        compose.runOnIdle { assertEquals(true, opened) }
     }
 
     @Test fun homeBellOpensInboxAndReflectsUnreadChanges() {

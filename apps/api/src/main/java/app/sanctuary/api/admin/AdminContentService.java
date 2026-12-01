@@ -41,7 +41,7 @@ public class AdminContentService {
         String extra = switch (entity) {
             case "saints" -> ", image_url, feast_month, feast_day";
             case "prayers" -> ", image_url, category";
-            case "sleep-stories" -> ", image_url, audio_url, status, sort_order";
+            case "sleep-stories" -> ", image_url, audio_url, status, sort_order, kind, scripture_reference, bible_translation, cover_key, audio_media_id";
             case "novenas" -> ", image_url, duration_days";
             case "novena-days" -> ", novena_id, day_number, (SELECT title_en FROM novenas WHERE id = novena_days.novena_id) AS parent_title, (SELECT image_url FROM novenas WHERE id = novena_days.novena_id) AS image_url";
             default -> "";
@@ -103,10 +103,24 @@ public class AdminContentService {
                 if ((field.name().equals("slug") || field.name().equals("id") || field.name().equals("novena_id")) && !text.matches("[a-zA-Z0-9_-]{1,200}")) throw bad("Use letters, numbers, hyphens or underscores for identifiers.");
                 if ((field.name().equals("image_url") || field.name().equals("audio_url")) && !text.isBlank() && !text.matches("https://[^\\s]+")) throw bad("Media URLs must use HTTPS.");
             }
+            if (value != null && field.type().equals("uuid")) {
+                try { value = value.toString().isBlank() ? null : UUID.fromString(value.toString()); }
+                catch (IllegalArgumentException exception) { throw bad("Invalid media identifier."); }
+            }
             if (value != null && (field.type().equals("integer") || field.type().equals("bigint"))) {
                 try { value = Long.parseLong(value.toString()); } catch (NumberFormatException e) { throw bad("Enter a whole number: " + field.name()); }
             }
             values.put(field.name(), value);
+        }
+        if (entity.equals("sleep-stories")) {
+            Object audio = values.get("audio_media_id");
+            if (audio != null && db.queryForObject("SELECT count(*) FROM sleep_media_assets WHERE id=? AND kind='audio'", Integer.class, audio) != 1) throw bad("Choose an uploaded audio recording.");
+            String cover = Objects.toString(values.get("cover_key"), "");
+            if (cover.startsWith("asset:")) {
+                UUID asset;
+                try { asset = UUID.fromString(cover.substring(6)); } catch (IllegalArgumentException exception) { throw bad("Choose a valid cover."); }
+                if (db.queryForObject("SELECT count(*) FROM sleep_media_assets WHERE id=? AND kind='cover'", Integer.class, asset) != 1) throw bad("Choose an uploaded cover.");
+            }
         }
         if (create && entity.equals("novenas") && !Objects.equals(values.get("duration_days"), 9L)) throw bad("Sanctuary novenas must contain nine days.");
         if (entity.equals("novena-days")) {
@@ -142,6 +156,12 @@ public class AdminContentService {
                 if (!(dayValues.get("prayer_en") instanceof String prayer) || prayer.isBlank()) throw bad("An English prayer is required for every novena day.");
                 dayValues.put("novena_id", savedId); dayValues.put("day_number", day);
                 save(actor, "novena-days", "", new Save(dayValues, "", request.reason()), true);
+            }
+        }
+        if (entity.equals("sleep-stories")) {
+            String status = String.valueOf(values.get("status"));
+            if (Set.of("draft", "archived").contains(status) && before != null) {
+                db.update("DELETE FROM sleep_media_tickets WHERE media_key IN (?, ?)", "cover:" + before.get("cover_key"), "audio:" + before.get("audio_media_id"));
             }
         }
         var beforeLinks = create ? Map.of() : relations.read(entity, savedId);
