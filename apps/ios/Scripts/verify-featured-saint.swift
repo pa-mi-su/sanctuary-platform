@@ -7,6 +7,13 @@ import Foundation
               summaryByLocale: [:], biographyByLocale: [:], prayersByLocale: [:], sources: [])
     }
     static func main() {
+        if CommandLine.arguments.count > 1 {
+            let data = try! Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))
+            let bundled = decodeFeaturedSaintCatalog(data)
+            precondition(bundled.count == 40 && selectFeaturedSaint(bundled) != nil)
+            precondition(bundled.allSatisfy { !$0.displayName(locale: .es).isEmpty && $0.imageURL != nil })
+            print("Bundled fallback: 40 real saints with localized names and photo references decoded")
+        }
         let saints = [saint("one"), saint("two")]
         precondition(selectFeaturedSaint([]) == nil)
         precondition(selectFeaturedSaint([saint("missing", image: nil)]) == nil)

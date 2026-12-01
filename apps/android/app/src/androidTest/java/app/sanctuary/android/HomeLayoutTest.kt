@@ -1,6 +1,7 @@
 package app.sanctuary.android
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -11,14 +12,28 @@ import org.junit.Test
 class HomeLayoutTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun compactShortcutsOpenAllFiveDestinations() {
+    @Test fun miniCarouselsOpenAllFiveDestinations() {
         var opened: HomeAction? = null
-        compose.setContent { MaterialTheme { HomeShortcuts { opened = it } } }
+        compose.setContent { MaterialTheme { Column {
+            HomeFeatureShelf("home.discover", listOf(HomeAction.Daily, HomeAction.Patronage, HomeAction.Intentions)) { opened = it }
+            HomeFeatureShelf("home.routines", listOf(HomeAction.Rosary, HomeAction.Prayers)) { opened = it }
+        } } }
         listOf("Daily Readings" to HomeAction.Daily, "Patronage" to HomeAction.Patronage, "Prayers" to HomeAction.Prayers,
             "Rosary" to HomeAction.Rosary, "Intentions" to HomeAction.Intentions).forEach { (label, action) ->
+            val shelf = if (action == HomeAction.Prayers || action == HomeAction.Rosary) "home.routines" else "home.discover"
+            compose.onNodeWithTag("home-shelf-" + shelf).performScrollToNode(hasText(label))
             compose.onNodeWithText(label).assertIsDisplayed().performClick()
             compose.runOnIdle { assertEquals(action, opened) }
         }
+    }
+
+    @Test fun unpublishedSleepStoriesAreClearlyMarkedAndCannotPlay() {
+        var opened = false
+        compose.setContent { MaterialTheme { HomeSleepShelf(emptyList()) { opened = true } } }
+        compose.onNodeWithText("Sleep Stories").assertIsDisplayed()
+        compose.onNodeWithText("A Peaceful Night").assertIsDisplayed().assertIsNotEnabled()
+        compose.onAllNodesWithText("Coming soon").onFirst().assertIsDisplayed()
+        compose.runOnIdle { assertEquals(false, opened) }
     }
 
     @Test fun homeBellOpensInboxAndReflectsUnreadChanges() {

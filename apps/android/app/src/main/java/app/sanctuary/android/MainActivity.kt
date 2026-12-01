@@ -1,5 +1,7 @@
 package app.sanctuary.android
 
+import app.sanctuary.android.data.SleepStory
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -481,6 +483,7 @@ private fun SanctuaryApp(viewModel: MainViewModel) {
     val appLanguage by viewModel.appLanguage.collectAsState()
     val saints by viewModel.saints.collectAsState()
     val featuredSaint by viewModel.featuredSaint.collectAsState()
+    val sleepStories by viewModel.sleepStories.collectAsState()
     val novenas by viewModel.novenas.collectAsState()
     val intentionTerms by viewModel.intentionTerms.collectAsState()
     val patronageTerms by viewModel.patronageTerms.collectAsState()
@@ -519,6 +522,7 @@ private fun SanctuaryApp(viewModel: MainViewModel) {
                     session = session,
                     saints = saints,
                     featuredSaint = featuredSaint,
+                    sleepStories = sleepStories,
                     novenas = novenas,
                     intentionTerms = intentionTerms,
                     patronageTerms = patronageTerms,
@@ -1001,6 +1005,7 @@ private fun AuthenticatedShell(
     session: SessionUiState,
     saints: ContentListUiState<SaintSummary>,
     featuredSaint: SaintSummary?,
+    sleepStories: List<SleepStory>,
     novenas: ContentListUiState<NovenaSummary>,
     intentionTerms: TermSearchUiState,
     patronageTerms: TermSearchUiState,
@@ -1055,6 +1060,7 @@ private fun AuthenticatedShell(
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var settingsSection by rememberSaveable { mutableStateOf<String?>(null) }
     var showInbox by rememberSaveable { mutableStateOf(false) }
+    var selectedSleepStory by remember { mutableStateOf<SleepStory?>(null) }
     var inboxRequestedID by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(requestedAnnouncement) { if(requestedAnnouncement!=null){inboxRequestedID=requestedAnnouncement.lowercase();showInbox=true;consumeAnnouncement()} }
     var inboxUnread by remember { mutableStateOf(false) }
@@ -1222,14 +1228,16 @@ private fun AuthenticatedShell(
                     }
                     item {
                         HomeFeaturedCarousel(
-                            isObscured = showSettings || showInbox || showPrayerSearch || showRosarySearch
+                            isObscured = selectedSleepStory != null || showSettings || showInbox || showPrayerSearch || showRosarySearch
                                 || showPatronageSearch || showIntentionsSearch || dailyReadingsUrl != null,
                             onOpen = ::openHomeFeature,
                             featuredSaint = featuredSaint,
                             onOpenSaint = onOpenSaint
                         )
                     }
-                    item { HomeShortcuts(onOpen = ::openHomeFeature) }
+                    item { HomeFeatureShelf("home.discover", listOf(HomeAction.Daily, HomeAction.Patronage, HomeAction.Intentions), ::openHomeFeature) }
+                    item { HomeSleepShelf(sleepStories) { selectedSleepStory = it } }
+                    item { HomeFeatureShelf("home.routines", listOf(HomeAction.Rosary, HomeAction.Prayers), ::openHomeFeature) }
                 }
 
                 AppTab.Novenas -> {
@@ -1309,6 +1317,7 @@ private fun AuthenticatedShell(
         LaunchedEffect(selectedTab,session.session?.email) {
             runCatching { announcementUnread(context,session.status == SessionStatus.Authenticated) }.onSuccess { inboxUnread=it }
         }
+        selectedSleepStory?.let { story -> SleepStoryAudioPlayer(story) { selectedSleepStory = null } }
         SanctuarySlidePage(visible=showInbox, onBack={showInbox=false;inboxRequestedID=null}) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top=64.dp,bottom=32.dp)) {
                 AnnouncementInboxSheet(initialID=inboxRequestedID,authenticated=session.status == SessionStatus.Authenticated,onUnread={inboxUnread=it},onOpen={url ->
@@ -6064,7 +6073,9 @@ internal fun HomeFeaturedCarousel(
         if (previousPageCount != pageCount) {
             // Adding the asynchronously loaded saint must not jump away from the current slide.
             val selected = pagerState.currentPage % previousPageCount
-            pagerState.scrollToPage((pagerState.currentPage / pageCount) * pageCount + selected.coerceAtMost(pageCount - 1))
+            val shifted = if (pageCount > previousPageCount && selected > 0) selected + 1
+                else if (pageCount < previousPageCount && selected > 0) selected - 1 else selected
+            pagerState.scrollToPage((pagerState.currentPage / pageCount) * pageCount + shifted.coerceAtMost(pageCount - 1))
             previousPageCount = pageCount
         }
     }
@@ -6095,10 +6106,10 @@ internal fun HomeFeaturedCarousel(
                     val logicalPage = index % pageCount
                     if (logicalPage == 0) {
                         HomeWelcomeSlide()
-                    } else if (logicalPage == homeFeaturedActions.size + 1 && featuredSaint != null) {
+                    } else if (logicalPage == 1 && featuredSaint != null) {
                         FeaturedSaintSlide(featuredSaint) { onOpenSaint(featuredSaint.slug) }
                     } else {
-                        val action = homeFeaturedActions[logicalPage - 1]
+                        val action = homeFeaturedActions[logicalPage - 1 - if (featuredSaint != null) 1 else 0]
                         Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = l10n.t("common.openDetails")) { onOpen(action) }) {
                             HomeEditorialBackground(action.editorialAsset())
                             Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
@@ -6132,8 +6143,8 @@ internal fun HomeFeaturedCarousel(
                                 .semantics {
                                     contentDescription = when {
                                     index == 0 -> l10n.t("home.welcome")
-                                    index == homeFeaturedActions.size + 1 -> featuredSaint?.name.orEmpty()
-                                    else -> l10n.t(homeFeaturedActions[index - 1].titleKey)
+                                    index == 1 && featuredSaint != null -> featuredSaint.name
+                                    else -> l10n.t(homeFeaturedActions[index - 1 - if (featuredSaint != null) 1 else 0].titleKey)
                                 }
                                     selected = isSelected
                                     stateDescription = "${index + 1} / $pageCount"
@@ -6160,7 +6171,7 @@ internal fun HomeFeaturedCarousel(
 }
 
 private fun HomeAction.editorialAsset(): String = when (this) {
-    HomeAction.Rosary -> "rosary"
+    HomeAction.Rosary, HomeAction.Intentions -> "rosary"
     HomeAction.Patronage -> "welcome"
     else -> "scripture"
 }
@@ -6220,36 +6231,78 @@ internal fun HomeHeader(unread: Boolean, onInbox: () -> Unit) {
 }
 
 @Composable
-internal fun HomeShortcuts(onOpen: (HomeAction) -> Unit) {
-    Column(Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally)
-        .widthIn(max = 600.dp).padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        HomeShortcut(HomeAction.Daily, Modifier.fillMaxWidth(), onOpen)
-        listOf(HomeAction.Patronage, HomeAction.Prayers, HomeAction.Rosary, HomeAction.Intentions)
-            .chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    pair.forEach { action -> HomeShortcut(action, Modifier.weight(1f), onOpen) }
+internal fun HomeFeatureShelf(titleKey: String, actions: List<HomeAction>, onOpen: (HomeAction) -> Unit) {
+    val strings = sanctuaryStrings()
+    Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(strings.t(titleKey), modifier = Modifier.padding(horizontal = 20.dp), color = Color.White,
+            fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cardWidth = (maxWidth * 0.56f).coerceIn(156.dp, 240.dp)
+            LazyRow(modifier = Modifier.testTag("home-shelf-" + titleKey), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(actions) { action ->
+                    Column(Modifier.width(cardWidth).clickable(role = Role.Button) { onOpen(action) },
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        HomeEditorialArtwork(action.editorialAsset(), Modifier.fillMaxWidth().height(cardWidth * 0.65f).clip(RoundedCornerShape(16.dp)))
+                        Text(strings.t(if (action == HomeAction.Daily) "calendar.dailyReadingsTitle" else action.titleKey),
+                            color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
+        }
     }
 }
 
 @Composable
-private fun HomeShortcut(action: HomeAction, modifier: Modifier, onOpen: (HomeAction) -> Unit) {
+internal fun HomeSleepShelf(stories: List<SleepStory>, onOpen: (SleepStory) -> Unit) {
     val strings = sanctuaryStrings()
-    Row(modifier.heightIn(min = 64.dp)
-        .background(SanctuaryCardSoft, RoundedCornerShape(16.dp))
-        .border(1.dp, SanctuaryTabBorder, RoundedCornerShape(16.dp))
-        .clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { onOpen(action) }
-        .padding(horizontal = 14.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(action.icon, contentDescription = null, tint = SanctuaryTabActive, modifier = Modifier.size(22.dp))
-        Text(strings.t(if (action == HomeAction.Daily) "calendar.dailyReadingsTitle" else action.titleKey),
-            modifier = Modifier.weight(1f), color = Color.White, fontSize = 14.sp, lineHeight = 18.sp,
-            fontWeight = FontWeight.SemiBold)
-        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = SanctuaryTabInactive,
-            modifier = Modifier.size(12.dp))
+    val placeholders = listOf("sleep.peacefulNight", "sleep.restInHope", "sleep.quietWithGod").mapIndexed { index, key ->
+        SleepStory("placeholder-$index", "", strings.t(key), "", "")
     }
+    Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(strings.t("home.sleepStories"), modifier = Modifier.padding(horizontal = 20.dp), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cardWidth = (maxWidth * 0.56f).coerceIn(156.dp, 240.dp)
+            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(if (stories.isEmpty()) placeholders else stories) { story ->
+                    Column(Modifier.width(cardWidth).clickable(enabled = story.audioUrl.isNotBlank(), role = Role.Button) { onOpen(story) },
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AsyncImage(model = story.imageUrl.ifBlank { "file:///android_asset/home_editorial/" + when (story.id) { "placeholder-1" -> "rosary"; "placeholder-2" -> "scripture"; else -> "welcome" } + ".png" }, contentDescription = null,
+                            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(cardWidth * 0.65f).clip(RoundedCornerShape(16.dp)))
+                        Text(story.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(strings.t(if (story.audioUrl.isBlank()) "home.comingSoon" else "home.listen"), color = SanctuaryTabInactive, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SleepStoryAudioPlayer(story: SleepStory, onDismiss: () -> Unit) {
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val player = remember(story.audioUrl) { android.media.MediaPlayer() }
+    var ready by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    DisposableEffect(player, owner) {
+        player.setOnPreparedListener { ready = true; it.start(); playing = true }
+        player.setOnCompletionListener { playing = false }
+        player.setOnErrorListener { _, _, _ -> failed = true; playing = false; true }
+        runCatching { player.setDataSource(story.audioUrl); player.prepareAsync() }.onFailure { failed = true }
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && ready) { player.pause(); playing = false }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer); player.release() }
+    }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(story.title) },
+        text = { if (failed) Text(sanctuaryStrings().t("home.audioError")) },
+        confirmButton = {
+            IconButton(enabled = ready && !failed, onClick = { if (playing) player.pause() else player.start(); playing = !playing }) {
+                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = sanctuaryStrings().t(if (playing) "home.pauseAudio" else "home.playAudio"))
+            }
+        }, dismissButton = { TextButton(onClick = onDismiss) { Text(sanctuaryStrings().t("common.close")) } })
 }
 
 @Composable

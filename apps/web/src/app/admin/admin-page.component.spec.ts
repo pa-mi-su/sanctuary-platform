@@ -224,6 +224,25 @@ describe('Admin workspace behavior', () => {
     expect(component.code).toBe('');
     expect(component.qrCode()).toBe('');
   });
+  it('creates sleep stories as drafts with editable media fields', async () => {
+    expect(component.collections.some(([id]) => id === 'sleep-stories')).toBe(true);
+    component.entity = 'sleep-stories';
+    component.fields = [
+      { name: 'id', type: 'text', required: true, generated: false },
+      { name: 'title_en', type: 'text', required: true, generated: false },
+      { name: 'image_url', type: 'text', required: false, generated: false },
+      { name: 'audio_url', type: 'text', required: false, generated: false },
+      { name: 'status', type: 'text', required: true, generated: true },
+      { name: 'sort_order', type: 'integer', required: true, generated: true },
+    ];
+    await component.create();
+    expect(component.values?.['status']).toBe('draft');
+    expect(component.isSleepDraft()).toBe(true);
+    expect(component.values?.['sort_order']).toBe(0);
+    expect(component.generalFields().map(field => field.name)).toContain('audio_url');
+    expect(component.readonlyField(component.fields[3])).toBe(false);
+  });
+
   it('keeps days inside their parent and preserves dirty edits on cancelled navigation', async () => {
     expect(component.collections.some(([id]) => id === 'novena-days')).toBe(false);
     component.entity = 'novenas';

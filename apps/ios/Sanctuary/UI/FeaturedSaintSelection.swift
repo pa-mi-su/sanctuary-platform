@@ -1,5 +1,29 @@
 import Foundation
 
+func bundledFeaturedSaints(bundle: Bundle = .main) -> [Saint] {
+    guard let url = bundle.url(forResource: "featured_saints", withExtension: "json")
+        ?? bundle.url(forResource: "featured_saints", withExtension: "json", subdirectory: "Resources"),
+          let data = try? Data(contentsOf: url) else { return [] }
+    return decodeFeaturedSaintCatalog(data)
+}
+
+func decodeFeaturedSaintCatalog(_ data: Data) -> [Saint] {
+    struct Entry: Decodable {
+        let id: String; let slug: String; let name: String
+        let nameByLocale: [String: String]
+        let feastMonth: Int; let feastDay: Int; let imageURL: URL?
+    }
+    guard let rows = try? JSONDecoder().decode([Entry].self, from: data) else { return [] }
+    return rows.map { row in
+        let names = Dictionary(uniqueKeysWithValues: row.nameByLocale.compactMap { key, value in
+            ContentLocale(rawValue: key).map { ($0, value) }
+        })
+        return Saint(id: row.id, slug: row.slug, name: row.name, nameByLocale: names,
+            feastMonth: row.feastMonth, feastDay: row.feastDay, imageURL: row.imageURL, tags: [], patronages: [],
+            intentions: [], feastLabelByLocale: [:], summaryByLocale: [:], biographyByLocale: [:], prayersByLocale: [:], sources: [])
+    }
+}
+
 func selectFeaturedSaint(_ saints: [Saint], currentID: String? = nil, excludingID: String? = nil) -> Saint? {
     var seen = Set<String>()
     let eligible = saints.filter {

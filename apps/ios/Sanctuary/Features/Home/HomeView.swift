@@ -1,4 +1,5 @@
 import SwiftUI
+import AVKit
 
 struct HomeView: View {
     let environment: AppEnvironment
@@ -10,6 +11,8 @@ struct HomeView: View {
     @State private var inboxDestination: URL?
     @EnvironmentObject private var localization: LocalizationManager
 
+    @State private var sleepStories: [SleepStory] = []
+    @State private var selectedSleepStory: SleepStory?
     @State private var featuredSaintCatalog: [Saint] = []
     @State private var featuredClockRevision = 0
     @State private var featuredSaint: Saint?
@@ -109,7 +112,7 @@ struct HomeView: View {
                                 actions: primaryActions,
                                 featuredSaint: featuredSaint,
                                 onOpenSaint: { selectedFeaturedSaint = $0 },
-                                isObscured: !isActive || selectedFeaturedSaint != nil || showInbox || !heroVisible || showPrayersSearch || showRosarySearch || showIntentionsSearch
+                                isObscured: selectedSleepStory != nil || !isActive || selectedFeaturedSaint != nil || showInbox || !heroVisible || showPrayersSearch || showRosarySearch || showIntentionsSearch
                                     || showPatronageSearch || showDailyReadings
                             )
                             .background {
@@ -120,16 +123,9 @@ struct HomeView: View {
                                 }
                             }
 
-                            VStack(spacing: 10) {
-                                shortcutButton(primaryActions[0], identifier: "daily")
-                                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                                    ForEach(Array([primaryActions[2], primaryActions[1], primaryActions[4], primaryActions[3]].enumerated()), id: \.offset) { index, action in
-                                        shortcutButton(action, identifier: "\(index)")
-                                    }
-                                }
-                            }
-                            .frame(maxWidth: 600)
-                            .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 28)
+                            featureShelf(localization.t("home.discover"), actions: [primaryActions[0], primaryActions[2], primaryActions[3]], width: contentWidth)
+                            sleepShelf(width: contentWidth)
+                            featureShelf(localization.t("home.routines"), actions: [primaryActions[4], primaryActions[1]], width: contentWidth)
                         }
                         .frame(maxWidth: contentWidth)
                         .padding(.bottom, 16)
@@ -143,6 +139,14 @@ struct HomeView: View {
             }
             .task(id: localization.language) {
                 let locale = localization.language.contentLocale
+                if featuredSaintCatalog.isEmpty {
+                    featuredSaintCatalog = bundledFeaturedSaints()
+                    if let data = UserDefaults.standard.data(forKey: "home.featuredSaint.cached"),
+                       let cached = try? JSONDecoder().decode(Saint.self, from: data) {
+                        featuredSaintCatalog.insert(cached, at: 0)
+                    }
+                    refreshDailyFeaturedSaint()
+                }
                 if let saints = try? await environment.contentRepository.listSaints(locale: locale, feastDate: nil, query: nil),
                    !Task.isCancelled {
                     featuredSaintCatalog = saints
@@ -163,6 +167,12 @@ struct HomeView: View {
             }
             .fullScreenCover(item: $selectedFeaturedSaint) { saint in
                 SaintDetailView(contentRepository: environment.contentRepository, saint: saint)
+            }
+            .task(id: localization.language) {
+                sleepStories = (try? await environment.apiClient.listSleepStories(locale: localization.language.contentLocale)) ?? []
+            }
+            .sheet(item: $selectedSleepStory) { story in
+                SleepStoryPlayer(story: story)
             }
             .task(id: accountStore.profile?.userID) { await refreshInbox() }
             .onChange(of: scenePhase) { phase in
@@ -207,25 +217,61 @@ struct HomeView: View {
         }
     }
 
-    private func shortcutButton(_ action: HomeAction, identifier: String) -> some View {
-        Button(action: action.action) {
-            HStack(spacing: 12) {
-                Image(systemName: action.icon).font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(AppTheme.tabActive).frame(width: 28)
-                Text(action.title).font(.subheadline.weight(.semibold))
-                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-                    .foregroundStyle(AppTheme.tabInactive)
+    private func featureShelf(_ title: String, actions: [HomeAction], width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title).font(.title2.bold()).foregroundStyle(.white).padding(.horizontal, 20)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
+                        Button(action: action.action) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Image(action.editorialAsset).resizable().scaledToFill()
+                                    .frame(width: min(240, max(156, width * 0.56)), height: min(156, max(104, width * 0.36)))
+                                    .clipped().clipShape(RoundedRectangle(cornerRadius: 16))
+                                Text(action.title).font(.subheadline.weight(.bold)).foregroundStyle(.white)
+                                    .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                            }
+                            .frame(width: min(240, max(156, width * 0.56)), alignment: .leading)
+                            .contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                    }
+                }.padding(.horizontal, 20)
             }
-            .foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 16)
-            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-            .background(AppTheme.cardBackgroundSoft, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(AppTheme.tabBorder, lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: 16))
+        }.padding(.top, 24).padding(.bottom, 8)
+    }
+
+    private func sleepShelf(width: CGFloat) -> some View {
+        let placeholders = ["sleep.peacefulNight", "sleep.restInHope", "sleep.quietWithGod"].enumerated().map {
+            SleepStory(id: "placeholder-\($0.offset)", slug: "", title: localization.t($0.element), imageUrl: "", audioUrl: "")
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("home.shortcut." + identifier)
+        let stories = sleepStories.isEmpty ? placeholders : sleepStories
+        return VStack(alignment: .leading, spacing: 14) {
+            Text(localization.t("home.sleepStories")).font(.title2.bold()).foregroundStyle(.white).padding(.horizontal, 20)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(Array(stories.enumerated()), id: \.element.id) { index, story in
+                        Button { selectedSleepStory = story } label: {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Group {
+                                    if let url = URL(string: story.imageUrl), url.scheme == "https" {
+                                        AsyncImage(url: url) { image in image.resizable().scaledToFill() }
+                                            placeholder: { Image("HomeEditorialWelcome").resizable().scaledToFill() }
+                                    } else {
+                                        Image(["HomeEditorialWelcome", "HomeEditorialRosary", "HomeEditorialScripture"][index % 3]).resizable().scaledToFill()
+                                    }
+                                }
+                                .frame(width: min(240, max(156, width * 0.56)), height: min(156, max(104, width * 0.36)))
+                                .clipped().clipShape(RoundedRectangle(cornerRadius: 16))
+                                Text(story.title).font(.subheadline.weight(.bold)).foregroundStyle(.white)
+                                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                Text(localization.t(story.audioUrl.isEmpty ? "home.comingSoon" : "home.listen"))
+                                    .font(.caption).foregroundStyle(AppTheme.tabInactive)
+                            }.frame(width: min(240, max(156, width * 0.56)), alignment: .leading)
+                        }.buttonStyle(.plain).disabled(story.audioUrl.isEmpty)
+                    }
+                }.padding(.horizontal, 20)
+            }
+        }.padding(.top, 24).padding(.bottom, 8)
     }
 
     private func refreshDailyFeaturedSaint() {
@@ -239,6 +285,7 @@ struct HomeView: View {
         if let selected {
             preferences.set(today, forKey: "home.featuredSaint.day")
             preferences.set(selected.id, forKey: "home.featuredSaint.id")
+            if let data = try? JSONEncoder().encode(selected) { preferences.set(data, forKey: "home.featuredSaint.cached") }
         }
     }
 
@@ -333,10 +380,10 @@ private struct HomeFeaturedCarousel: View {
     private func logicalPage(_ position: Int) -> Int { (position - 1 + pageCount) % pageCount }
     private func title(for page: Int) -> String {
         if page == 0 { return localization.t("home.welcome") }
-        if page == actions.count + 1, let featuredSaint {
+        if page == 1, let featuredSaint {
             return featuredSaint.displayName(locale: localization.language.contentLocale)
         }
-        return actions[page - 1].title
+        return actions[page - 1 - (featuredSaint == nil ? 0 : 1)].title
     }
     private var playbackKey: String {
         "\(position)-\(isPaused)-\(isVisible)-\(scenePhase)-\(isObscured)-\(isDragging)-\(reduceMotion)-\(voiceOverEnabled)"
@@ -349,7 +396,7 @@ private struct HomeFeaturedCarousel: View {
                     Group {
                         if logicalPage(index) == 0 {
                             HomeWelcomeSlide()
-                        } else if logicalPage(index) == actions.count + 1, let featuredSaint {
+                        } else if logicalPage(index) == 1, let featuredSaint {
                             Button { onOpenSaint(featuredSaint) } label: {
                                 ZStack(alignment: .bottomLeading) {
                                     AsyncImage(url: featuredSaint.imageURL) { image in
@@ -371,7 +418,7 @@ private struct HomeFeaturedCarousel: View {
                             }
                             .buttonStyle(.plain)
                         } else {
-                            HomeHeroSlide(action: actions[logicalPage(index) - 1], openLabel: localization.t("calendar.openDetails"))
+                            HomeHeroSlide(action: actions[logicalPage(index) - 1 - (featuredSaint == nil ? 0 : 1)], openLabel: localization.t("calendar.openDetails"))
                         }
                     }
                     .tag(index)
@@ -444,7 +491,7 @@ private struct HomeFeaturedCarousel: View {
 private extension HomeAction {
     var editorialAsset: String {
         switch illustrationAssetName {
-        case "HomeCardRosary": return "HomeEditorialRosary"
+        case "HomeCardRosary", "HomeCardIntentions": return "HomeEditorialRosary"
         case "HomeCardSaints": return "HomeEditorialWelcome"
         default: return "HomeEditorialScripture"
         }
@@ -544,4 +591,24 @@ private struct HomeHeroSlide: View {
 private struct HomeCarouselVisibilityKey: PreferenceKey {
     static var defaultValue = true
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = nextValue() }
+}
+
+private struct SleepStoryPlayer: View {
+    let story: SleepStory
+    @State private var player: AVPlayer?
+    @Environment(\.scenePhase) private var scenePhase
+    var body: some View {
+        VStack(spacing: 20) {
+            Text(story.title).font(.title2.bold()).foregroundStyle(.white)
+            VideoPlayer(player: player).frame(minHeight: 180)
+        }
+        .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).background(AppTheme.tabBarSurface)
+        .onAppear {
+            guard let url = URL(string: story.audioUrl), url.scheme == "https" else { return }
+            player = AVPlayer(url: url)
+            player?.play()
+        }
+        .onDisappear { player?.pause(); player = nil }
+        .onChange(of: scenePhase) { if $0 != .active { player?.pause() } }
+    }
 }

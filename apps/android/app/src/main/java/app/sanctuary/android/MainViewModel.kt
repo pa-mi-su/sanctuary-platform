@@ -14,6 +14,7 @@ import app.sanctuary.android.data.PrayerSummary
 import app.sanctuary.android.data.ReminderConfig
 import app.sanctuary.android.data.SaintDateGroup
 import app.sanctuary.android.data.SaintDetail
+import app.sanctuary.android.data.SleepStory
 import app.sanctuary.android.data.SaintSummary
 import app.sanctuary.android.data.SanctuaryApiFactory
 import app.sanctuary.android.data.SearchTerm
@@ -182,6 +183,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _saints = MutableStateFlow(ContentListUiState<SaintSummary>())
     val saints: StateFlow<ContentListUiState<SaintSummary>> = _saints.asStateFlow()
+    private val _sleepStories = MutableStateFlow<List<SleepStory>>(emptyList())
+    val sleepStories: StateFlow<List<SleepStory>> = _sleepStories.asStateFlow()
+    private var featuredSaintCatalog = emptyList<SaintSummary>()
     private val _featuredSaint = MutableStateFlow<SaintSummary?>(null)
     val featuredSaint: StateFlow<SaintSummary?> = _featuredSaint.asStateFlow()
 
@@ -664,13 +668,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _patronageTerms.update { it.copy(query = query, selectedTerm = null, novenas = emptyList(), saints = emptyList()) }
     }
 
-    fun refreshDailyFeaturedSaint(items: List<SaintSummary> = _saints.value.allItems) {
+    fun refreshDailyFeaturedSaint(items: List<SaintSummary> = featuredSaintCatalog) {
         if (items.isEmpty()) return
+        featuredSaintCatalog = items
         val preferences = getApplication<Application>().getSharedPreferences("featured-saint", android.content.Context.MODE_PRIVATE)
         val today = java.time.LocalDate.now().toString()
         val selected = selectDailyFeaturedSaint(items, today, preferences.getString("day", null), preferences.getString("id", null))
         _featuredSaint.value = selected
-        if (selected != null) preferences.edit().putString("day", today).putString("id", selected.id).apply()
+        if (selected != null) {
+            val cached = org.json.JSONObject().put("id", selected.id).put("slug", selected.slug)
+                .put("name", selected.name).put("imageURL", selected.imageUrl).toString()
+            preferences.edit().putString("day", today).putString("id", selected.id).putString("cached", cached).apply()
+        }
     }
 
     fun loadSaints() {
@@ -1240,6 +1249,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun loadInitialContent() {
+        if (_featuredSaint.value == null) {
+            val fallback = runCatching {
+                val data = getApplication<Application>().assets.open("featured_saints.json").bufferedReader().use { it.readText() }
+                val rows = org.json.JSONArray(data)
+                (0 until rows.length()).map { index ->
+                    val row = rows.getJSONObject(index)
+                    SaintSummary(row.getString("id"), row.getString("slug"),
+                        row.getJSONObject("nameByLocale").optString(repository.currentLanguage(), row.getString("name")),
+                        "", null, row.getString("imageURL"))
+                }
+            }.getOrDefault(emptyList())
+            val cached = runCatching {
+                val saved = getApplication<Application>().getSharedPreferences("featured-saint", android.content.Context.MODE_PRIVATE).getString("cached", null)
+                saved?.let { raw -> org.json.JSONObject(raw).let { row ->
+                    SaintSummary(row.getString("id"), row.getString("slug"), row.getString("name"), "", null, row.getString("imageURL"))
+                } }
+            }.getOrNull()
+            refreshDailyFeaturedSaint(listOfNotNull(cached) + fallback)
+        }
+        viewModelScope.launch {
+            val language = repository.currentLanguage()
+            val stories = runCatching { repository.listSleepStories() }.getOrDefault(emptyList())
+            if (language == repository.currentLanguage()) _sleepStories.value = stories
+        }
         loadSaints()
         loadNovenas()
         loadPrayers()
