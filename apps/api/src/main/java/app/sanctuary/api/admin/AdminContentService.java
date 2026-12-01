@@ -41,7 +41,7 @@ public class AdminContentService {
         String extra = switch (entity) {
             case "saints" -> ", image_url, feast_month, feast_day";
             case "prayers" -> ", image_url, category";
-            case "sleep-stories" -> ", image_url, audio_url, status, sort_order";
+            case "sleep-stories" -> ", image_url, audio_url, status, sort_order, kind, scripture_reference, bible_translation";
             case "novenas" -> ", image_url, duration_days";
             case "novena-days" -> ", novena_id, day_number, (SELECT title_en FROM novenas WHERE id = novena_days.novena_id) AS parent_title, (SELECT image_url FROM novenas WHERE id = novena_days.novena_id) AS image_url";
             default -> "";

@@ -12,6 +12,7 @@ struct HomeView: View {
     @EnvironmentObject private var localization: LocalizationManager
 
     @State private var sleepStories: [SleepStory] = []
+    @State private var sleepScripture: [SleepStory] = []
     @State private var selectedSleepStory: SleepStory?
     @State private var featuredSaintCatalog: [Saint] = []
     @State private var featuredClockRevision = 0
@@ -125,6 +126,7 @@ struct HomeView: View {
 
                             featureShelf(localization.t("home.discover"), actions: [primaryActions[0], primaryActions[2], primaryActions[3]], width: contentWidth)
                             sleepShelf(width: contentWidth)
+                            sleepShelf(width: contentWidth, scripture: true)
                             featureShelf(localization.t("home.routines"), actions: [primaryActions[4], primaryActions[1]], width: contentWidth)
                         }
                         .frame(maxWidth: contentWidth)
@@ -169,7 +171,10 @@ struct HomeView: View {
                 SaintDetailView(contentRepository: environment.contentRepository, saint: saint)
             }
             .task(id: localization.language) {
-                sleepStories = (try? await environment.apiClient.listSleepStories(locale: localization.language.contentLocale)) ?? []
+                async let stories = try? environment.apiClient.listSleepStories(locale: localization.language.contentLocale)
+                async let scripture = try? environment.apiClient.listSleepStories(locale: localization.language.contentLocale, kind: "scripture")
+                sleepStories = (await stories ?? []).filter { $0.kind != "scripture" }
+                sleepScripture = (await scripture ?? []).filter { $0.kind == "scripture" }
             }
             .sheet(item: $selectedSleepStory) { story in
                 SleepStoryPlayer(story: story)
@@ -240,13 +245,15 @@ struct HomeView: View {
         }.padding(.top, 24).padding(.bottom, 8)
     }
 
-    private func sleepShelf(width: CGFloat) -> some View {
-        let placeholders = ["sleep.peacefulNight", "sleep.restInHope", "sleep.quietWithGod"].enumerated().map {
+    private func sleepShelf(width: CGFloat, scripture: Bool = false) -> some View {
+        let keys = scripture ? ["sleep.goodShepherd", "sleep.eveningTrust", "sleep.restInChrist"] : ["sleep.garden", "sleep.lantern", "sleep.bethlehem"]
+        let placeholders = keys.enumerated().map {
             SleepStory(id: "placeholder-\($0.offset)", slug: "", title: localization.t($0.element), imageUrl: "", audioUrl: "")
         }
-        let stories = sleepStories.isEmpty ? placeholders : sleepStories
+        let catalog = scripture ? sleepScripture : sleepStories
+        let stories = catalog.isEmpty ? placeholders : catalog
         return VStack(alignment: .leading, spacing: 14) {
-            Text(localization.t("home.sleepStories")).font(.title2.bold()).foregroundStyle(.white).padding(.horizontal, 20)
+            Text(localization.t(scripture ? "home.sleepScripture" : "home.sleepStories")).font(.title2.bold()).foregroundStyle(.white).padding(.horizontal, 20)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(Array(stories.enumerated()), id: \.element.id) { index, story in
@@ -257,17 +264,23 @@ struct HomeView: View {
                                         AsyncImage(url: url) { image in image.resizable().scaledToFill() }
                                             placeholder: { AppTheme.cardBackgroundSoft }
                                     } else {
-                                        Image(["HomeEditorialSleepPeaceV2", "HomeEditorialSleepHopeV2", "HomeEditorialSleepQuietV2"][index % 3]).resizable().scaledToFill()
+                                        Image((scripture ? ["HomeEditorialScripture", "HomeEditorialWelcome", "HomeEditorialPatronageV2"] : ["HomeEditorialSleepPeaceV2", "HomeEditorialSleepHopeV2", "HomeEditorialSleepQuietV2"])[index % 3]).resizable().scaledToFill()
                                     }
                                 }
                                 .frame(width: min(240, max(156, width * 0.56)), height: min(156, max(104, width * 0.36)))
                                 .clipped().clipShape(RoundedRectangle(cornerRadius: 16))
                                 Text(story.title).font(.subheadline.weight(.bold)).foregroundStyle(.white)
                                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                                Text(localization.t(story.audioUrl.isEmpty ? "home.comingSoon" : "home.listen"))
+                                Text(localization.t(scripture ? "sleep.scriptureReading" : "sleep.originalStory"))
+                                    .font(.caption).foregroundStyle(AppTheme.tabInactive)
+                                if scripture, let reference = story.scriptureReference, !reference.isEmpty {
+                                    Text([reference, story.bibleTranslation ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                                        .font(.caption).foregroundStyle(AppTheme.tabInactive)
+                                }
+                                Text(localization.t(!story.isPlayable ? "home.comingSoon" : "home.listen"))
                                     .font(.caption).foregroundStyle(AppTheme.tabInactive)
                             }.frame(width: min(240, max(156, width * 0.56)), alignment: .leading)
-                        }.buttonStyle(.plain).disabled(story.audioUrl.isEmpty)
+                        }.buttonStyle(.plain).disabled(!story.isPlayable)
                     }
                 }.padding(.horizontal, 20)
             }
@@ -586,6 +599,10 @@ private struct SleepStoryPlayer: View {
     var body: some View {
         VStack(spacing: 20) {
             Text(story.title).font(.title2.bold()).foregroundStyle(.white)
+            if story.kind == "scripture" {
+                Text([story.scriptureReference ?? "", story.bibleTranslation ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .foregroundStyle(AppTheme.tabInactive)
+            }
             VideoPlayer(player: player).frame(minHeight: 180)
         }
         .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).background(AppTheme.tabBarSurface)

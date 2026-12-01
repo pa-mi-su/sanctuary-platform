@@ -185,6 +185,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val saints: StateFlow<ContentListUiState<SaintSummary>> = _saints.asStateFlow()
     private val _sleepStories = MutableStateFlow<List<SleepStory>>(emptyList())
     val sleepStories: StateFlow<List<SleepStory>> = _sleepStories.asStateFlow()
+    private val _sleepScripture = MutableStateFlow<List<SleepStory>>(emptyList())
+    val sleepScripture: StateFlow<List<SleepStory>> = _sleepScripture.asStateFlow()
     private var featuredSaintCatalog = emptyList<SaintSummary>()
     private val _featuredSaint = MutableStateFlow<SaintSummary?>(null)
     val featuredSaint: StateFlow<SaintSummary?> = _featuredSaint.asStateFlow()
@@ -1271,7 +1273,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val language = repository.currentLanguage()
             val stories = runCatching { repository.listSleepStories() }.getOrDefault(emptyList())
-            if (language == repository.currentLanguage()) _sleepStories.value = stories
+            if (language == repository.currentLanguage()) _sleepStories.value = stories.filter { it.kind != "scripture" }
+            val scripture = runCatching { repository.listSleepStories("scripture") }.getOrDefault(emptyList())
+            if (language == repository.currentLanguage()) _sleepScripture.value = scripture.filter { it.kind == "scripture" }
         }
         loadSaints()
         loadNovenas()

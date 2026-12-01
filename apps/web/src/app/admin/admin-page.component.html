@@ -422,6 +422,13 @@
                               <option value="published">Published — cover and audio required</option>
                             </select>
                           </label>
+                        } @else if (entity === 'sleep-stories' && field.name === 'kind') {
+                          <label>Audio category
+                            <select name="sleep-kind" [(ngModel)]="values['kind']">
+                              <option value="story">Sleep Story — original devotional fiction</option>
+                              <option value="scripture">Sleep Scripture — Bible reading</option>
+                            </select>
+                          </label>
                         } @else if (field.type === 'text') {
                           <admin-input
                             [label]="label(field.name)"
@@ -478,6 +485,7 @@
                   </div>
                   <p class="muted">
                     Edit each language independently. Switching languages keeps your changes.
+                    @if (entity === 'sleep-stories') { <span>Original stories are devotional fiction. For Scripture, enter the Bible passage and the approved translation; both are required before publishing. Use transcripts for narration scripts. Audio must be hosted at a stable HTTPS URL.</span> }
                   </p>
                   <div class="localized-fields">
                     @for (field of localizedFields(); track field.name) {

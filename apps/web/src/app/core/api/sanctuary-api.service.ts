@@ -26,7 +26,7 @@ export interface SearchTerm {
   resultLabels?: string[];
 }
 
-export interface SleepStory { id: string; slug: string; title: string; imageUrl: string; audioUrl: string; }
+export interface SleepStory { id: string; slug: string; title: string; imageUrl: string; audioUrl: string; kind?: 'story' | 'scripture'; scriptureReference?: string; bibleTranslation?: string; }
 
 export interface SaintSummary {
   id: string;
@@ -230,8 +230,8 @@ export class SanctuaryApiService {
   private readonly http = inject(HttpClient);
   private readonly apiBaseUrl = inject(SANCTUARY_API_BASE_URL);
 
-  getSleepStories(language: 'en' | 'es' | 'pl'): Observable<SleepStory[]> {
-    return this.http.get<SleepStory[]>(`${this.apiBaseUrl}/content/sleep-stories`, { params: { lang: language } });
+  getSleepStories(language: 'en' | 'es' | 'pl', kind: 'story' | 'scripture' = 'story'): Observable<SleepStory[]> {
+    return this.http.get<SleepStory[]>(`${this.apiBaseUrl}/content/sleep-stories`, { params: { lang: language, kind } });
   }
 
   getLiturgicalDay(date: string): Observable<LiturgicalDayResponse> {

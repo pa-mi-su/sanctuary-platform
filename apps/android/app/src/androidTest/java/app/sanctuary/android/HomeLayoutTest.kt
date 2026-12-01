@@ -31,9 +31,19 @@ class HomeLayoutTest {
         var opened = false
         compose.setContent { MaterialTheme { HomeSleepShelf(emptyList()) { opened = true } } }
         compose.onNodeWithText("Sleep Stories").assertIsDisplayed()
-        compose.onNodeWithText("A Peaceful Night").assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithText("The Garden After Evening Prayer").assertIsDisplayed().assertIsNotEnabled()
         compose.onAllNodesWithText("Coming soon").onFirst().assertIsDisplayed()
         compose.runOnIdle { assertEquals(false, opened) }
+    }
+
+    @Test fun scriptureHasItsOwnShelfAndSourceAttribution() {
+        val item = app.sanctuary.android.data.SleepStory("bible", "bible", "The Good Shepherd", "https://example.org/cover.jpg", "https://example.org/audio.mp3", "scripture", "Psalm 23", "Approved test translation")
+        var opened = false
+        compose.setContent { MaterialTheme { HomeSleepShelf(listOf(item), scripture = true) { opened = true } } }
+        compose.onNodeWithText("Sleep Scripture").assertIsDisplayed()
+        compose.onNodeWithText("Psalm 23 · Approved test translation").assertIsDisplayed()
+        compose.onNodeWithText("The Good Shepherd").performClick()
+        compose.runOnIdle { assertEquals(true, opened) }
     }
 
     @Test fun homeBellOpensInboxAndReflectsUnreadChanges() {

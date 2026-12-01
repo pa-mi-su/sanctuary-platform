@@ -237,6 +237,8 @@ describe('Admin workspace behavior', () => {
     ];
     await component.create();
     expect(component.values?.['status']).toBe('draft');
+    expect(component.values?.['kind']).toBe('story');
+    expect(component.longField('transcript_en')).toBe(true);
     expect(component.isSleepDraft()).toBe(true);
     expect(component.values?.['sort_order']).toBe(0);
     expect(component.generalFields().map(field => field.name)).toContain('audio_url');

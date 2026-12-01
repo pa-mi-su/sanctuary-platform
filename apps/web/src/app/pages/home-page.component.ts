@@ -48,19 +48,25 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
           }
         </div></section>
         @if ($first) {
-          <section class="shelf"><h2>{{ t('Sleep Stories', 'Historias para dormir', 'Opowieści na dobranoc') }}</h2><div class="shelf-track" tabindex="0" [attr.aria-label]="t('Sleep Stories', 'Historias para dormir', 'Opowieści na dobranoc')">
-            @for (story of stories(); track story.id) {
-              <button type="button" class="shelf-card" (click)="player.set(story)"><img [src]="story.imageUrl" alt="" loading="lazy" /><strong>{{ story.title }}</strong></button>
-            } @empty {
-              @for (card of placeholders(); track card.image) {
-                <div class="shelf-card placeholder"><img [src]="card.image" alt="" loading="lazy" /><strong>{{ card.title }}</strong><small>{{ t('Coming soon', 'Próximamente', 'Wkrótce') }}</small></div>
+          @for (catalog of sleepCatalogs(); track catalog.kind) {
+            <section class="shelf"><h2>{{ catalog.title }}</h2><div class="shelf-track" tabindex="0" [attr.aria-label]="catalog.title">
+              @for (story of catalog.items; track story.id) {
+                <button type="button" class="shelf-card" (click)="audioFailed.set(false); player.set(story)"><img [src]="story.imageUrl" alt="" loading="lazy" /><strong>{{ story.title }}</strong><small>{{ catalog.label }}</small>
+                  @if (catalog.kind === 'scripture') { <small>{{ story.scriptureReference }} · {{ story.bibleTranslation }}</small> }
+                </button>
+              } @empty {
+                @for (card of catalog.placeholders; track card.image) {
+                  <div class="shelf-card placeholder"><img [src]="card.image" alt="" loading="lazy" /><strong>{{ card.title }}</strong><small>{{ catalog.label }}</small><small>{{ t('Coming soon', 'Próximamente', 'Wkrótce') }}</small></div>
+                }
               }
-            }
-          </div></section>
+            </div></section>
+          }
         }
       }
       @if (player(); as story) {
-        <div class="player"><h2>{{ story.title }}</h2><audio controls autoplay [src]="story.audioUrl" (error)="audioFailed.set(true)"></audio>
+        <div class="player"><h2>{{ story.title }}</h2>
+          @if (story.kind === 'scripture') { <p>{{ story.scriptureReference }} · {{ story.bibleTranslation }}</p> }
+          <audio controls autoplay [src]="story.audioUrl" (error)="audioFailed.set(true)"></audio>
           @if (audioFailed()) { <p role="alert">{{ t('Audio is unavailable. Please try again later.', 'Audio no disponible. Inténtalo más tarde.', 'Nagranie niedostępne. Spróbuj ponownie później.') }}</p> }
           <button type="button" (click)="player.set(null); audioFailed.set(false)">{{ t('Close', 'Cerrar', 'Zamknij') }}</button></div>
       }
@@ -77,7 +83,7 @@ export class HomePageComponent implements OnDestroy {
   readonly openDaily = output<void>(); readonly openIntentions = output<void>(); readonly openPatronage = output<void>();
   private readonly api = inject(SanctuaryApiService);
   readonly page = signal(0); readonly saint = signal<SaintSummary | null>(null);
-  readonly stories = signal<SleepStory[]>([]); readonly player = signal<SleepStory | null>(null); readonly audioFailed = signal(false);
+  readonly stories = signal<SleepStory[]>([]); readonly scripture = signal<SleepStory[]>([]); readonly player = signal<SleepStory | null>(null); readonly audioFailed = signal(false);
   paused = false; hovered = false; focused = false;
   private subscriptions = new Subscription(); private nextRotation = Date.now() + 7000;
   private swipe: { x: number; y: number } | null = null;
@@ -99,9 +105,17 @@ export class HomePageComponent implements OnDestroy {
   readonly shelves = computed(() => [{ title: this.t('Discover', 'Descubrir', 'Odkrywaj'), cards: [this.actions()[0], this.actions()[2], this.actions()[3]] },
     { title: this.t('Routines', 'Rutinas', 'Rytuały'), cards: [this.actions()[4], this.actions()[1]] }]);
   readonly placeholders = computed(() => [
-    { title: this.t('Rest in Peace', 'Descansa en paz', 'Odpocznij w pokoju'), image: this.art('sleep-peace-v2') },
-    { title: this.t('A Night of Hope', 'Una noche de esperanza', 'Noc nadziei'), image: this.art('sleep-hope-v2') },
-    { title: this.t('Quiet with God', 'En calma con Dios', 'W ciszy z Bogiem'), image: this.art('sleep-quiet-v2') }]);
+    { title: this.t('The Garden After Evening Prayer', 'El jardín después de la oración vespertina', 'Ogród po wieczornej modlitwie'), image: this.art('sleep-peace-v2') },
+    { title: this.t('The Lantern Keeper of Galilee', 'El guardián de las lámparas de Galilea', 'Opiekun lamp z Galilei'), image: this.art('sleep-hope-v2') },
+    { title: this.t('A Room in Bethlehem', 'Una habitación en Belén', 'Pokój w Betlejem'), image: this.art('sleep-quiet-v2') }]);
+  readonly sleepCatalogs = computed(() => [
+    { kind: 'story', title: this.t('Sleep Stories', 'Historias para dormir', 'Opowieści na dobranoc'), label: this.t('Original devotional story', 'Relato devocional original', 'Oryginalna opowieść religijna'), items: this.stories(), placeholders: this.placeholders() },
+    { kind: 'scripture', title: this.t('Sleep Scripture', 'Escrituras para dormir', 'Pismo Święte na dobranoc'), label: this.t('Scripture reading', 'Lectura de la Biblia', 'Czytanie Pisma Świętego'), items: this.scripture(), placeholders: [
+      { title: this.t('The Good Shepherd', 'El Buen Pastor', 'Dobry Pasterz'), image: this.art('scripture') },
+      { title: this.t('An Evening Prayer of Trust', 'Una oración vespertina de confianza', 'Wieczorna modlitwa ufności'), image: this.art('welcome') },
+      { title: this.t('Rest in Christ', 'Descansa en Cristo', 'Odpocznij w Chrystusie'), image: this.art('patronage-v2') }
+    ] }
+  ]);
   private readonly resume = () => { this.refreshSaint(); this.nextRotation = Date.now() + 7000; };
   private timer = setInterval(() => {
     this.refreshSaint();
@@ -116,11 +130,12 @@ export class HomePageComponent implements OnDestroy {
       const lang = this.currentLanguage();
       this.subscriptions.unsubscribe(); this.subscriptions = new Subscription();
       this.catalog = FEATURED_SAINTS.map(s => ({ ...s, name: s.nameByLocale[lang], imageUrl: s.imageURL, summary: '', feastLabel: '' }));
-      this.day = ''; this.refreshSaint(); this.stories.set([]);
+      this.day = ''; this.refreshSaint(); this.stories.set([]); this.scripture.set([]); this.player.set(null);
       this.subscriptions.add(this.api.listSaints(lang, '').subscribe({ next: saints => {
         this.catalog = [...this.catalog, ...saints];
       }, error: () => {} }));
-      this.subscriptions.add(this.api.getSleepStories(lang).subscribe({ next: stories => this.stories.set(stories.filter(s => s.imageUrl?.startsWith('https://') && s.audioUrl?.startsWith('https://'))), error: () => {} }));
+      this.subscriptions.add(this.api.getSleepStories(lang).subscribe({ next: stories => this.stories.set(stories.filter(s => s.kind !== 'scripture' && s.imageUrl?.startsWith('https://') && s.audioUrl?.startsWith('https://'))), error: () => {} }));
+      this.subscriptions.add(this.api.getSleepStories(lang, 'scripture').subscribe({ next: stories => this.scripture.set(stories.filter(s => s.kind === 'scripture' && s.imageUrl?.startsWith('https://') && s.audioUrl?.startsWith('https://') && s.scriptureReference?.trim() && s.bibleTranslation?.trim())), error: () => {} }));
     });
   }
   refreshSaint(now = new Date()): void {

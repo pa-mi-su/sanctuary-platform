@@ -104,7 +104,7 @@ interface SanctuaryApiService {
     )
 
     @GET("content/sleep-stories")
-    suspend fun listSleepStories(@Query("lang") lang: String = "en"): List<SleepStory>
+    suspend fun listSleepStories(@Query("lang") lang: String = "en", @Query("kind") kind: String = "story"): List<SleepStory>
 
     @GET("content/saints/search")
     suspend fun listSaints(

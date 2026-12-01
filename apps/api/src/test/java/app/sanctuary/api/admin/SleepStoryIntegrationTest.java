@@ -50,6 +50,19 @@ class SleepStoryIntegrationTest {
         assertEquals(3, db.queryForObject("SELECT count(*) FROM admin_content_audit WHERE record_id = ?", Integer.class, id));
     }
 
+    @Test void scriptureIsSeparatedAndRequiresReferenceAndTranslationBeforePublishing() {
+        db.update("INSERT INTO sleep_stories(id,slug,title_en,kind,image_url,audio_url) VALUES(?,?,?,'scripture',?,?)",
+            id,id,"Test Scripture","https://example.com/cover.jpg","https://example.com/audio.mp3");
+        assertThrows(DataIntegrityViolationException.class, () -> db.update("UPDATE sleep_stories SET status='published' WHERE id=?", id));
+        db.update("UPDATE sleep_stories SET status='published',scripture_reference='Psalm 23',bible_translation='Approved test translation' WHERE id=?", id);
+        assertTrue(publicCatalog.list("en").stream().noneMatch(story -> story.id().equals(id)));
+        var item = publicCatalog.list("en", "scripture").stream().filter(story -> story.id().equals(id)).findFirst().orElseThrow();
+        assertEquals("scripture", item.kind()); assertEquals("Psalm 23", item.scriptureReference());
+        assertEquals("Approved test translation", item.bibleTranslation());
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> publicCatalog.list("en", "invalid"));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> publicCatalog.list("en", "story' OR 1=1--"));
+    }
+
     @Test void cannotPublishWithoutMediaOrStoreUnsafeMedia() {
         assertThrows(DataIntegrityViolationException.class, () -> db.update(
             "INSERT INTO sleep_stories(id, slug, title_en, status) VALUES(?,?,?,'published')", id, id, "Not ready"));

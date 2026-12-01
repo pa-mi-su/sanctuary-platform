@@ -115,7 +115,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     ['prayers', 'Prayers & rosary'],
     ['saints', 'Saints'],
     ['novenas', 'Novenas'],
-    ['sleep-stories', 'Sleep Stories'],
+    ['sleep-stories', 'Sleep Stories & Scripture'],
     ['intentions', 'Intentions'],
     ['patronages', 'Patronages'],
   ];
@@ -653,7 +653,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     for (const field of this.fields)
       if (!field.generated) this.values[field.name] = field.type === 'text' ? '' : null;
     if (this.entity === 'novenas') this.values['duration_days'] = 9;
-    if (this.entity === 'sleep-stories') { this.values['status'] = 'draft'; this.values['sort_order'] = 0; }
+    if (this.entity === 'sleep-stories') { this.values['status'] = 'draft'; this.values['sort_order'] = 0; this.values['kind'] = 'story'; }
     this.capture();
   }
   relationKinds() {
@@ -922,6 +922,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
         )
       );
     if (this.entity === 'novenas') return `${row['duration_days'] || 9}-day novena`;
+    if (this.entity === 'sleep-stories') return `${row['kind'] === 'scripture' ? 'Scripture reading' : 'Original devotional story'} · ${this.statusLabel(row['status'])}`;
     if (this.entity === 'prayers') return this.statusLabel(row['category'] || 'Prayer');
     return 'Day ' + (row['day_number'] || '—');
   }
@@ -978,6 +979,6 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     );
   }
   longField(name: string) {
-    return /body|prayer_|reflection|scripture|biography|summary|description|note_/.test(name);
+    return /body|prayer_|reflection|scripture|biography|summary|description|note_|transcript_/.test(name);
   }
 }

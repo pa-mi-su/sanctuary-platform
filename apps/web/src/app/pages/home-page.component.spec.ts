@@ -39,7 +39,7 @@ describe('Web Home carousel', () => {
     let opened = false; c.openDaily.subscribe(() => opened = true);
     const root = fixture.nativeElement as HTMLElement;
     (root.querySelector('.shelf-card') as HTMLButtonElement).click(); expect(opened).toBe(true);
-    expect(root.querySelectorAll('.placeholder').length).toBe(3);
+    expect(root.querySelectorAll('.placeholder').length).toBe(6);
     expect(root.querySelectorAll('button.placeholder').length).toBe(0);
     c.select(1); fixture.detectChanges();
     let openedSaint = ''; c.openSaint.subscribe(s => openedSaint = s.slug);
@@ -53,6 +53,15 @@ describe('Web Home carousel', () => {
     c.startSwipe({ clientX: 200, clientY: 40 } as PointerEvent);
     c.endSwipe({ clientX: 90, clientY: 45 } as PointerEvent);
     expect(c.page()).toBe(1); c.openSlide(c.actions()[0]); expect(opened).toBe(false);
+    fixture.destroy();
+  });
+  it('keeps Scripture separate and displays its passage and translation', () => {
+    const scripture = { id: 'bible', slug: 'bible', title: 'The Good Shepherd', kind: 'scripture', scriptureReference: 'Psalm 23', bibleTranslation: 'Approved test translation', imageUrl: 'https://example.org/cover.jpg', audioUrl: 'https://example.org/audio.mp3' };
+    TestBed.overrideProvider(SanctuaryApiService, { useValue: { listSaints: () => of([]), getSleepStories: () => of([scripture]) } });
+    const fixture = TestBed.createComponent(HomePageComponent); fixture.detectChanges();
+    expect(fixture.componentInstance.stories()).toEqual([]);
+    expect(fixture.componentInstance.scripture().length).toBe(1);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Psalm 23 · Approved test translation');
     fixture.destroy();
   });
   it('only offers published catalog records with HTTPS media for audio playback', () => {

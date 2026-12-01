@@ -488,6 +488,7 @@ private fun SanctuaryApp(viewModel: MainViewModel) {
     val saints by viewModel.saints.collectAsState()
     val featuredSaint by viewModel.featuredSaint.collectAsState()
     val sleepStories by viewModel.sleepStories.collectAsState()
+    val sleepScripture by viewModel.sleepScripture.collectAsState()
     val novenas by viewModel.novenas.collectAsState()
     val intentionTerms by viewModel.intentionTerms.collectAsState()
     val patronageTerms by viewModel.patronageTerms.collectAsState()
@@ -527,6 +528,7 @@ private fun SanctuaryApp(viewModel: MainViewModel) {
                     saints = saints,
                     featuredSaint = featuredSaint,
                     sleepStories = sleepStories,
+                    sleepScripture = sleepScripture,
                     novenas = novenas,
                     intentionTerms = intentionTerms,
                     patronageTerms = patronageTerms,
@@ -1010,6 +1012,7 @@ private fun AuthenticatedShell(
     saints: ContentListUiState<SaintSummary>,
     featuredSaint: SaintSummary?,
     sleepStories: List<SleepStory>,
+    sleepScripture: List<SleepStory>,
     novenas: ContentListUiState<NovenaSummary>,
     intentionTerms: TermSearchUiState,
     patronageTerms: TermSearchUiState,
@@ -1238,6 +1241,7 @@ private fun AuthenticatedShell(
                     }
                     item { HomeFeatureShelf("home.discover", listOf(HomeAction.Daily, HomeAction.Patronage, HomeAction.Intentions), ::openHomeFeature) }
                     item { HomeSleepShelf(sleepStories) { selectedSleepStory = it } }
+                    item { HomeSleepShelf(sleepScripture, scripture = true) { selectedSleepStory = it } }
                     item { HomeFeatureShelf("home.routines", listOf(HomeAction.Rosary, HomeAction.Prayers), ::openHomeFeature) }
                 }
 
@@ -6259,23 +6263,28 @@ internal fun HomeFeatureShelf(titleKey: String, actions: List<HomeAction>, onOpe
 }
 
 @Composable
-internal fun HomeSleepShelf(stories: List<SleepStory>, onOpen: (SleepStory) -> Unit) {
+internal fun HomeSleepShelf(stories: List<SleepStory>, scripture: Boolean = false, onOpen: (SleepStory) -> Unit) {
     val strings = sanctuaryStrings()
-    val placeholders = listOf("sleep.peacefulNight", "sleep.restInHope", "sleep.quietWithGod").mapIndexed { index, key ->
+    val keys = if (scripture) listOf("sleep.goodShepherd", "sleep.eveningTrust", "sleep.restInChrist") else listOf("sleep.garden", "sleep.lantern", "sleep.bethlehem")
+    val placeholders = keys.mapIndexed { index, key ->
         SleepStory("placeholder-$index", "", strings.t(key), "", "")
     }
     Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(strings.t("home.sleepStories"), modifier = Modifier.padding(horizontal = 20.dp), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(strings.t(if (scripture) "home.sleepScripture" else "home.sleepStories"), modifier = Modifier.padding(horizontal = 20.dp), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val cardWidth = (maxWidth * 0.56f).coerceIn(156.dp, 240.dp)
             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(if (stories.isEmpty()) placeholders else stories) { story ->
-                    Column(Modifier.width(cardWidth).clickable(enabled = story.audioUrl.isNotBlank(), role = Role.Button) { onOpen(story) },
+                    Column(Modifier.width(cardWidth).clickable(enabled = story.isPlayable, role = Role.Button) { onOpen(story) },
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        AsyncImage(model = story.imageUrl.ifBlank { "file:///android_asset/home_editorial/" + when (story.id) { "placeholder-1" -> "sleep-hope-v2"; "placeholder-2" -> "sleep-quiet-v2"; else -> "sleep-peace-v2" } + ".png" }, contentDescription = null,
+                        AsyncImage(model = story.imageUrl.ifBlank { "file:///android_asset/home_editorial/" + (if (scripture) when (story.id) { "placeholder-1" -> "welcome"; "placeholder-2" -> "patronage-v2"; else -> "scripture" } else when (story.id) { "placeholder-1" -> "sleep-hope-v2"; "placeholder-2" -> "sleep-quiet-v2"; else -> "sleep-peace-v2" }) + ".png" }, contentDescription = null,
                             contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(cardWidth * 0.65f).clip(RoundedCornerShape(16.dp)))
                         Text(story.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text(strings.t(if (story.audioUrl.isBlank()) "home.comingSoon" else "home.listen"), color = SanctuaryTabInactive, fontSize = 12.sp)
+                        Text(strings.t(if (scripture) "sleep.scriptureReading" else "sleep.originalStory"), color = SanctuaryTabInactive, fontSize = 12.sp)
+                        if (scripture && !story.scriptureReference.isNullOrBlank()) {
+                            Text(listOf(story.scriptureReference, story.bibleTranslation).filterNot { it.isNullOrBlank() }.joinToString(" · "), color = SanctuaryTabInactive, fontSize = 12.sp)
+                        }
+                        Text(strings.t(if (!story.isPlayable) "home.comingSoon" else "home.listen"), color = SanctuaryTabInactive, fontSize = 12.sp)
                     }
                 }
             }
@@ -6302,7 +6311,10 @@ private fun SleepStoryAudioPlayer(story: SleepStory, onDismiss: () -> Unit) {
         onDispose { owner.lifecycle.removeObserver(observer); player.release() }
     }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(story.title) },
-        text = { if (failed) Text(sanctuaryStrings().t("home.audioError")) },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (story.kind == "scripture") Text(listOf(story.scriptureReference, story.bibleTranslation).filterNot { it.isNullOrBlank() }.joinToString(" · "))
+            if (failed) Text(sanctuaryStrings().t("home.audioError"))
+        } },
         confirmButton = {
             IconButton(enabled = ready && !failed, onClick = { if (playing) player.pause() else player.start(); playing = !playing }) {
                 Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
