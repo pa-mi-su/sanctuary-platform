@@ -6168,13 +6168,13 @@ internal fun HomeShortcuts(onOpen: (HomeAction) -> Unit) {
     val strings = sanctuaryStrings()
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(HomeAction.Patronage, HomeAction.Prayers, HomeAction.Rosary, HomeAction.Intentions).forEach { action ->
+        listOf(HomeAction.Daily, HomeAction.Patronage, HomeAction.Prayers, HomeAction.Rosary, HomeAction.Intentions).forEach { action ->
             Column(Modifier.weight(1f).heightIn(min = 90.dp)
                 .background(SanctuaryCardSoft, RoundedCornerShape(18.dp))
                 .clickable(role = Role.Button) { onOpen(action) }.padding(horizontal = 4.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(action.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
-                Text(strings.t(action.titleKey), color = Color.White, fontSize = 12.sp, lineHeight = 15.sp,
+                Text(strings.t(if (action == HomeAction.Daily) "calendar.dailyReadingsTitle" else action.titleKey), color = Color.White, fontSize = 12.sp, lineHeight = 15.sp,
                     fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = TextAlign.Center)
             }
         }

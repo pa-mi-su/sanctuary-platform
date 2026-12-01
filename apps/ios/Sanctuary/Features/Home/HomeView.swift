@@ -115,7 +115,7 @@ struct HomeView: View {
                             }
 
                             HStack(alignment: .top, spacing: 8) {
-                                ForEach(Array([primaryActions[2], primaryActions[1], primaryActions[4], primaryActions[3]].enumerated()), id: \.offset) { index, action in
+                                ForEach(Array([primaryActions[0], primaryActions[2], primaryActions[1], primaryActions[4], primaryActions[3]].enumerated()), id: \.offset) { index, action in
                                     Button(action: action.action) {
                                         VStack(spacing: 10) {
                                             Image(systemName: action.icon).font(.system(size: 24))

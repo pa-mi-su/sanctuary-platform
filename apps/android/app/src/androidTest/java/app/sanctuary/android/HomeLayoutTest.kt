@@ -11,15 +11,14 @@ import org.junit.Test
 class HomeLayoutTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun compactShortcutsOpenAllFourDestinations() {
+    @Test fun compactShortcutsOpenAllFiveDestinations() {
         var opened: HomeAction? = null
         compose.setContent { MaterialTheme { HomeShortcuts { opened = it } } }
-        listOf("Patronage" to HomeAction.Patronage, "Prayers" to HomeAction.Prayers,
+        listOf("Daily Readings" to HomeAction.Daily, "Patronage" to HomeAction.Patronage, "Prayers" to HomeAction.Prayers,
             "Rosary" to HomeAction.Rosary, "Intentions" to HomeAction.Intentions).forEach { (label, action) ->
             compose.onNodeWithText(label).assertIsDisplayed().performClick()
             compose.runOnIdle { assertEquals(action, opened) }
         }
-        compose.onNodeWithText("Daily").assertDoesNotExist()
     }
 
     @Test fun homeBellOpensInboxAndReflectsUnreadChanges() {
