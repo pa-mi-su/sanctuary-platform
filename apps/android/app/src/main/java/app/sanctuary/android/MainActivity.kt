@@ -5,6 +5,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.ui.semantics.Role
@@ -76,7 +82,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
@@ -179,7 +184,6 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
@@ -6171,8 +6175,10 @@ internal fun HomeFeaturedCarousel(
 }
 
 private fun HomeAction.editorialAsset(): String = when (this) {
-    HomeAction.Rosary, HomeAction.Intentions -> "rosary"
-    HomeAction.Patronage -> "welcome"
+    HomeAction.Rosary -> "rosary-v2"
+    HomeAction.Intentions -> "intentions-v2"
+    HomeAction.Prayers -> "prayers-v2"
+    HomeAction.Patronage -> "patronage-v2"
     else -> "scripture"
 }
 
@@ -6266,7 +6272,7 @@ internal fun HomeSleepShelf(stories: List<SleepStory>, onOpen: (SleepStory) -> U
                 items(if (stories.isEmpty()) placeholders else stories) { story ->
                     Column(Modifier.width(cardWidth).clickable(enabled = story.audioUrl.isNotBlank(), role = Role.Button) { onOpen(story) },
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        AsyncImage(model = story.imageUrl.ifBlank { "file:///android_asset/home_editorial/" + when (story.id) { "placeholder-1" -> "rosary"; "placeholder-2" -> "scripture"; else -> "welcome" } + ".png" }, contentDescription = null,
+                        AsyncImage(model = story.imageUrl.ifBlank { "file:///android_asset/home_editorial/" + when (story.id) { "placeholder-1" -> "sleep-hope-v2"; "placeholder-2" -> "sleep-quiet-v2"; else -> "sleep-peace-v2" } + ".png" }, contentDescription = null,
                             contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(cardWidth * 0.65f).clip(RoundedCornerShape(16.dp)))
                         Text(story.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text(strings.t(if (story.audioUrl.isBlank()) "home.comingSoon" else "home.listen"), color = SanctuaryTabInactive, fontSize = 12.sp)
@@ -6313,7 +6319,32 @@ private fun FeaturedSaintSlide(saint: SaintSummary, onOpen: () -> Unit) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
             0f to SanctuaryTabBackground.copy(alpha = 1f), 0.18f to Color.Transparent,
             0.75f to Color.Transparent, 1f to SanctuaryTabBackground.copy(alpha = 1f))))
+        FeaturedSaintBadge(Modifier.align(Alignment.TopStart).padding(24.dp))
         Text(saint.name, color = Color.White, fontSize = 28.sp, lineHeight = 34.sp,
             fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(24.dp))
+    }
+}
+
+@Composable
+private fun FeaturedSaintBadge(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val lifecycleState by owner.lifecycle.currentStateFlow.collectAsState()
+    val accessibility = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+    val animate = lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        && android.animation.ValueAnimator.areAnimatorsEnabled() && !accessibility.isTouchExplorationEnabled
+    val shift = if (animate) {
+        val transition = rememberInfiniteTransition(label = "Featured saint float")
+        val value by transition.animateFloat(initialValue = 0f, targetValue = -3f,
+            animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "Badge offset")
+        value
+    } else 0f
+    Row(modifier.offset(y = shift.dp).shadow(8.dp, RoundedCornerShape(32.dp))
+        .background(SanctuaryTabBackground.copy(alpha = 0.94f), RoundedCornerShape(32.dp))
+        .border(1.dp, Color(0xFFF2CF63).copy(alpha = 0.8f), RoundedCornerShape(32.dp))
+        .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Star, contentDescription = null, tint = Color(0xFFF2CF63), modifier = Modifier.size(14.dp))
+        Text(sanctuaryStrings().t("home.featuredSaint"), color = Color(0xFFF2CF63), fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }

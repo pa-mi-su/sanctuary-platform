@@ -2,7 +2,7 @@
 
 Home on iOS and Android contains Discover (Daily Readings, Patronage, Intentions),
 Sleep Stories, and Routines (Rosary, Prayers). The horizontal shelves reuse the
-original Sanctuary editorial artwork and existing feature destinations.
+Sanctuary editorial artwork and existing feature destinations. Each topic and sleep placeholder has a distinct cover; the generated artwork prompts and native file paths are recorded in `docs/design/home-artwork-v2.json`.
 
 ## Add a recording
 
@@ -33,7 +33,7 @@ timers, and audio-upload tooling are not part of this implementation.
 
 ## Featured saint
 
-The saint appears directly after Welcome in the main carousel. A shared bundled
+The saint appears directly after Welcome in the main carousel, with a localized gold-accented Featured Saint badge. Its gentle floating motion respects reduced-motion/system animation settings. A shared bundled
 fallback contains 40 real saint records derived from the existing repository
 catalog, with localized names and real photo references. The live catalog replaces
 the fallback when available. The selected record is cached to preserve the same

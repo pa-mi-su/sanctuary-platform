@@ -68,6 +68,7 @@ class HomeCarouselTest {
         assertTrue(dots.left >= controls.left && dots.right <= playback.left)
         assertTrue(playback.right <= controls.right)
         compose.onNodeWithContentDescription("Saint One").performClick().assertIsSelected()
+        compose.onNodeWithText("Featured Saint").assertIsDisplayed()
         compose.onNodeWithText("Saint One").performClick()
         compose.runOnIdle { assertEquals("one", opened) }
     }

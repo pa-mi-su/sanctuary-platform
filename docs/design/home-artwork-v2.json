@@ -1,0 +1,98 @@
+{
+  "generator": "Built-in image_gen tool",
+  "prompts": [
+    {
+      "name": "intentions-v2",
+      "prompt": "Use case: illustration-story. Create an original production artwork asset for Sanctuary, a Catholic prayer app. Sophisticated hand-painted editorial illustration, subtle grain, cinematic light, deep midnight navy #08131D and Sanctuary teal, restrained warm gold highlights. Landscape 1536x1024, full bleed, no text, lettering, logos, UI, border, or watermark. Distinct clear central subject, readable as a small landscape card; compose the important subject within the central 60% so a portrait hero crop also works. Keep the existing Sanctuary palette. A close-up of a single glowing votive candle in a small golden glass holder on a dark stone chapel ledge, many softly glowing votive lights receding in the background, a subtle shaft of light rising toward a small distant cross. A hopeful prayer-intention scene. No rosary, no Bible, no hands. Rich luminous amber against teal and navy."
+    },
+    {
+      "name": "rosary-v2",
+      "prompt": "Use case: illustration-story. Create an original production artwork asset for Sanctuary, a Catholic prayer app. Sophisticated hand-painted editorial illustration, subtle grain, cinematic light, deep midnight navy #08131D and Sanctuary teal, restrained warm gold highlights. Landscape 1536x1024, full bleed, no text, lettering, logos, UI, border, or watermark. Distinct clear central subject, readable as a small landscape card; compose the important subject within the central 60% so a portrait hero crop also works. Keep the existing Sanctuary palette. A beautifully crafted wooden Catholic rosary with a small gold crucifix draped in a sweeping curved loop across rich midnight-teal velvet, a gentle moonlit chapel window softly out of focus behind. Elegant close-up still life with strong highlights on beads and cross. No hands, no book, no votive candles."
+    },
+    {
+      "name": "patronage-v2",
+      "prompt": "Use case: illustration-story. Create an original production artwork asset for Sanctuary, a Catholic prayer app. Sophisticated hand-painted editorial illustration, subtle grain, cinematic light, deep midnight navy #08131D and Sanctuary teal, restrained warm gold highlights. Landscape 1536x1024, full bleed, no text, lettering, logos, UI, border, or watermark. Distinct clear central subject, readable as a small landscape card; compose the important subject within the central 60% so a portrait hero crop also works. Keep the existing Sanctuary palette. A luminous stained-glass medallion depicting a benevolent haloed saint in rich blue and gold robes, framed by a Gothic stone window with a small olive branch. Distinct jewel-like glass texture and light beams against a dark navy chapel wall. No book, no rosary, no candles, no text."
+    },
+    {
+      "name": "prayers-v2",
+      "prompt": "Use case: illustration-story. Create an original production artwork asset for Sanctuary, a Catholic prayer app. Sophisticated hand-painted editorial illustration, subtle grain, cinematic light, deep midnight navy #08131D and Sanctuary teal, restrained warm gold highlights. Landscape 1536x1024, full bleed, no text, lettering, logos, UI, border, or watermark. Distinct clear central subject, readable as a small landscape card; compose the important subject within the central 60% so a portrait hero crop also works. Keep the existing Sanctuary palette. A close-up of two hands gently folded in prayer above an ivory linen cushion, warm light outlining fingers against a quiet midnight-blue chapel wall, a small gold cross softly illuminated in the background. Contemplative, elegant, realistic natural anatomy, intimate composition. No rosary, no book, no candles, no stained-glass saint."
+    },
+    {
+      "name": "sleep-peace-v2",
+      "prompt": "Use case: illustration-story. Create an original production artwork asset for Sanctuary, a Catholic prayer app. Sophisticated hand-painted editorial illustration, subtle grain, cinematic light, deep midnight navy #08131D and Sanctuary teal, restrained warm gold highlights. Landscape 1536x1024, full bleed, no text, lettering, logos, UI, border, or watermark. Distinct clear central subject, readable as a small landscape card; compose the important subject within the central 60% so a portrait hero crop also works. Keep the existing Sanctuary palette. A peaceful moonlit coast with a small white stone chapel on a headland, a silver crescent moon, deep teal calm sea and a few gold stars reflected on the water. Dreamlike nighttime editorial landscape for a sleep-story cover. No people, no books, no rosary, no candles, no text."
+    },
+    {
+      "name": "sleep-hope-v2",
+      "prompt": "Use case: illustration-story. Create an original production artwork asset for Sanctuary, a Catholic prayer app. Sophisticated hand-painted editorial illustration, subtle grain, cinematic light, deep midnight navy #08131D and Sanctuary teal, restrained warm gold highlights. Landscape 1536x1024, full bleed, no text, lettering, logos, UI, border, or watermark. Distinct clear central subject, readable as a small landscape card; compose the important subject within the central 60% so a portrait hero crop also works. Keep the existing Sanctuary palette. A tranquil winding path through a dark navy pine forest opening toward distant luminous mountains under a soft aurora of Sanctuary teal and restrained golden starlight. A hopeful, restful sleep-story landscape, rich atmospheric depth. No buildings, no people, no books, no rosary, no candles, no text."
+    },
+    {
+      "name": "sleep-quiet-v2",
+      "prompt": "Use case: illustration-story. Create an original production artwork asset for Sanctuary, a Catholic prayer app. Sophisticated hand-painted editorial illustration, subtle grain, cinematic light, deep midnight navy #08131D and Sanctuary teal, restrained warm gold highlights. Landscape 1536x1024, full bleed, no text, lettering, logos, UI, border, or watermark. Distinct clear central subject, readable as a small landscape card; compose the important subject within the central 60% so a portrait hero crop also works. Keep the existing Sanctuary palette. An olive tree with softly illuminated silver-green leaves overlooking still water in a quiet garden at night, a gentle narrow waterfall in the distance and small warm fireflies above dark teal reflections. Peaceful nocturnal sleep-story illustration, distinctly different from a chapel coast or pine forest. No people, books, rosaries, candles, or text."
+    }
+  ],
+  "assets": [
+    {
+      "name": "intentions-v2",
+      "iosAsset": "HomeEditorialIntentionsV2",
+      "androidAsset": "home_editorial/intentions-v2.png",
+      "originalGeneratedFile": "exec-3b6a96bd-f1a7-4878-8c13-2ca1f82abd6d.png",
+      "iosPath": "apps/ios/Sanctuary/Assets.xcassets/HomeEditorialIntentionsV2.imageset/intentions-v2.png",
+      "androidPath": "apps/android/app/src/main/assets/home_editorial/intentions-v2.png",
+      "sha256": "ccd15f256ba32bee011837687e0cc061061f29cb97d8e7cd89df0ac210029f54"
+    },
+    {
+      "name": "rosary-v2",
+      "iosAsset": "HomeEditorialRosaryV2",
+      "androidAsset": "home_editorial/rosary-v2.png",
+      "originalGeneratedFile": "exec-e843cf53-81ef-45a2-a902-bcc00a12e342.png",
+      "iosPath": "apps/ios/Sanctuary/Assets.xcassets/HomeEditorialRosaryV2.imageset/rosary-v2.png",
+      "androidPath": "apps/android/app/src/main/assets/home_editorial/rosary-v2.png",
+      "sha256": "1de47de1bbdf81a7ecc2740d873d10c25f9f60cf1042d8075503d2163afc5026"
+    },
+    {
+      "name": "patronage-v2",
+      "iosAsset": "HomeEditorialPatronageV2",
+      "androidAsset": "home_editorial/patronage-v2.png",
+      "originalGeneratedFile": "exec-89f25d71-ba1e-423e-bb76-f48ae1aa00e1.png",
+      "iosPath": "apps/ios/Sanctuary/Assets.xcassets/HomeEditorialPatronageV2.imageset/patronage-v2.png",
+      "androidPath": "apps/android/app/src/main/assets/home_editorial/patronage-v2.png",
+      "sha256": "6b2e4b30a1b1aa7d83250076cbbc7d2b686cc2bf4e652743a000071fd70f2670"
+    },
+    {
+      "name": "prayers-v2",
+      "iosAsset": "HomeEditorialPrayersV2",
+      "androidAsset": "home_editorial/prayers-v2.png",
+      "originalGeneratedFile": "exec-09514112-f179-440d-838b-3e53ab2bb2e0.png",
+      "iosPath": "apps/ios/Sanctuary/Assets.xcassets/HomeEditorialPrayersV2.imageset/prayers-v2.png",
+      "androidPath": "apps/android/app/src/main/assets/home_editorial/prayers-v2.png",
+      "sha256": "b9c57a06a107c79d92ffdc92c3d5be2c7c39ebd9285bcc3044c43cd59cee90e9"
+    },
+    {
+      "name": "sleep-peace-v2",
+      "iosAsset": "HomeEditorialSleepPeaceV2",
+      "androidAsset": "home_editorial/sleep-peace-v2.png",
+      "originalGeneratedFile": "exec-57f03e56-8a14-4790-b0da-7d0b6d8c10d6.png",
+      "iosPath": "apps/ios/Sanctuary/Assets.xcassets/HomeEditorialSleepPeaceV2.imageset/sleep-peace-v2.png",
+      "androidPath": "apps/android/app/src/main/assets/home_editorial/sleep-peace-v2.png",
+      "sha256": "69a59bcd86473bac34471fa060f179b65878b97a0fcd4c284f924171583d3626"
+    },
+    {
+      "name": "sleep-hope-v2",
+      "iosAsset": "HomeEditorialSleepHopeV2",
+      "androidAsset": "home_editorial/sleep-hope-v2.png",
+      "originalGeneratedFile": "exec-2823e0c9-dae8-47e7-a55a-0d39baa8ddb5.png",
+      "iosPath": "apps/ios/Sanctuary/Assets.xcassets/HomeEditorialSleepHopeV2.imageset/sleep-hope-v2.png",
+      "androidPath": "apps/android/app/src/main/assets/home_editorial/sleep-hope-v2.png",
+      "sha256": "f1748839895dfed02b9e371e6df0b24b8d988fd29aee48f369ca03243212abdb"
+    },
+    {
+      "name": "sleep-quiet-v2",
+      "iosAsset": "HomeEditorialSleepQuietV2",
+      "androidAsset": "home_editorial/sleep-quiet-v2.png",
+      "originalGeneratedFile": "exec-3ea59f4f-5f36-4609-966a-1cf00b577d4e.png",
+      "iosPath": "apps/ios/Sanctuary/Assets.xcassets/HomeEditorialSleepQuietV2.imageset/sleep-quiet-v2.png",
+      "androidPath": "apps/android/app/src/main/assets/home_editorial/sleep-quiet-v2.png",
+      "sha256": "9c0f65bd66410565d0dc4913be43fb151032c76746d8ca8ab20161644ff30f71"
+    }
+  ]
+}

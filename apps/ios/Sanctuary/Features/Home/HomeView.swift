@@ -255,9 +255,9 @@ struct HomeView: View {
                                 Group {
                                     if let url = URL(string: story.imageUrl), url.scheme == "https" {
                                         AsyncImage(url: url) { image in image.resizable().scaledToFill() }
-                                            placeholder: { Image("HomeEditorialWelcome").resizable().scaledToFill() }
+                                            placeholder: { AppTheme.cardBackgroundSoft }
                                     } else {
-                                        Image(["HomeEditorialWelcome", "HomeEditorialRosary", "HomeEditorialScripture"][index % 3]).resizable().scaledToFill()
+                                        Image(["HomeEditorialSleepPeaceV2", "HomeEditorialSleepHopeV2", "HomeEditorialSleepQuietV2"][index % 3]).resizable().scaledToFill()
                                     }
                                 }
                                 .frame(width: min(240, max(156, width * 0.56)), height: min(156, max(104, width * 0.36)))
@@ -414,6 +414,7 @@ private struct HomeFeaturedCarousel: View {
                                         .font(.title.bold()).foregroundStyle(.white).padding(24)
                                 }
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .overlay(alignment: .topLeading) { FeaturedSaintBadge().padding(24) }
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -491,8 +492,10 @@ private struct HomeFeaturedCarousel: View {
 private extension HomeAction {
     var editorialAsset: String {
         switch illustrationAssetName {
-        case "HomeCardRosary", "HomeCardIntentions": return "HomeEditorialRosary"
-        case "HomeCardSaints": return "HomeEditorialWelcome"
+        case "HomeCardRosary": return "HomeEditorialRosaryV2"
+        case "HomeCardIntentions": return "HomeEditorialIntentionsV2"
+        case "HomeCardPrayers": return "HomeEditorialPrayersV2"
+        case "HomeCardSaints": return "HomeEditorialPatronageV2"
         default: return "HomeEditorialScripture"
         }
     }
@@ -610,5 +613,23 @@ private struct SleepStoryPlayer: View {
         }
         .onDisappear { player?.pause(); player = nil }
         .onChange(of: scenePhase) { if $0 != .active { player?.pause() } }
+    }
+}
+
+private struct FeaturedSaintBadge: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var floating = false
+    var body: some View {
+        Label(localization.t("home.featuredSaint"), systemImage: "sparkles")
+            .font(.caption.weight(.bold)).foregroundStyle(AppTheme.todayHighlight)
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(AppTheme.tabBarSurface.opacity(0.94), in: Capsule())
+            .overlay(Capsule().strokeBorder(AppTheme.todayHighlight.opacity(0.8), lineWidth: 1))
+            .shadow(color: AppTheme.todayHighlight.opacity(0.3), radius: 10)
+            .offset(y: reduceMotion ? 0 : floating ? -3 : 0)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 1.8).repeatForever(autoreverses: true), value: floating)
+            .onAppear { floating = true }.onDisappear { floating = false }
+            .accessibilityIdentifier("home.featured-saint-badge")
     }
 }
