@@ -61,3 +61,35 @@ Both API PR and production workflow test jobs already provide PostgreSQL 17 and 
 - Versions: iOS 1.0.40, Android 1.0.43, web 1.0.40. Upload pipelines still assign store build numbers.
 
 These checks establish the observed V27 production upgrade path. They are not a claim that a live production deployment has occurred. Before promotion, require the PR and deployment checks to pass and confirm the production schema history has not independently changed. No recordings were invented or published; real-media playback and native device visual verification remain outstanding.
+
+## Member-library completion follow-up
+
+The checks above describe the earlier draft-only implementation. The completed
+follow-up adds **V36** after immutable V34/V35. It provides six distinct private
+covers, all six full transcripts, member-only Coming soon entries, private cover/audio
+uploads, byte-range streaming, and editable/archive/restore admin workflows. Public
+sleep catalog access is intentionally replaced by authenticated member access on
+all three clients; other public content routes keep their existing policy.
+
+V36 creates only sleep media tables and extends sleep_stories. It neither touches
+learning tables nor changes retained migration history. The V27 upgrade regression
+now applies V34/V35/V36 and checks preserved account/favorite/reminder/novena data,
+zero learning tables, and six coming-soon entries. Fresh schema and mismatch-failure
+checks also run. No additional live DEV or PROD database changes were made for this
+follow-up. Generated cover provenance is in docs/design/sleep-library-covers-v1.json.
+
+Final follow-up results are recorded in the PR. Media access uses two-hour opaque
+bearer credentials minted only after member/admin authentication; copied links remain
+usable until expiry or withdrawal. Real user-recorded audio and device listening
+checks remain pending. Native instrumented UI tests are compiled, not device-run.
+
+### Completion checks
+
+- API: 127 tests executed, 126 passed, one pre-existing separate stored-novena DB audit skipped; zero failures/errors.
+- Packaged prod-profile startup against a fresh isolated V27 schema/checksum fixture: V34/V35/V36 applied, health 200, both anonymous sleep catalogs/detail and unknown media 401, six Coming soon records, zero learning tables.
+- Web: 90 tests and production build passed. Browser checks with a synthetic local member verified all six distinct covers, detail/transcript screens, guest gating, and a 320px layout without horizontal overflow.
+- iOS: unsigned Dev simulator build and executable catalog/model regression checks passed.
+- Android: DEV APK, 70 unit tests, and instrumented test compilation passed. UI tests were not device-executed.
+- Artwork: all six private cover SHA-256 digests match provenance, existing home artwork audit passed. Workflow isolation: 12 tests / 204 assertions passed.
+
+See docs/sleep-stories/README.md for the exact admin recording-upload/publish workflow.

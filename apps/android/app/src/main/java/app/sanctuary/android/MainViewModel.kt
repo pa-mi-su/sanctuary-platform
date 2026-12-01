@@ -500,6 +500,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun logout() {
+        sleepLibraryJob?.cancel(); _sleepStories.value = emptyList(); _sleepScripture.value = emptyList()
         repository.logout()
         cancelAccountReminders()
         _session.value = SessionUiState(status = SessionStatus.SignedOut, isSavingReminderPreferences = false)
@@ -1250,6 +1251,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _prayerDetail.value = ContentDetailUiState()
     }
 
+    private var sleepLibraryJob: kotlinx.coroutines.Job? = null
+    fun loadSleepLibrary() {
+        sleepLibraryJob?.cancel()
+        _sleepStories.value = emptyList(); _sleepScripture.value = emptyList()
+        val owner = _session.value.session?.email ?: return
+        sleepLibraryJob = viewModelScope.launch {
+            val language = repository.currentLanguage()
+            val stories = runCatching { repository.listSleepStories() }.getOrDefault(emptyList())
+            if (owner == _session.value.session?.email && language == repository.currentLanguage()) _sleepStories.value = stories.filter { it.kind != "scripture" }
+            val scripture = runCatching { repository.listSleepStories("scripture") }.getOrDefault(emptyList())
+            if (owner == _session.value.session?.email && language == repository.currentLanguage()) _sleepScripture.value = scripture.filter { it.kind == "scripture" }
+        }
+    }
+    suspend fun sleepStoryDetail(slug: String): SleepStory = repository.sleepStoryDetail(slug)
+
     private fun loadInitialContent() {
         if (_featuredSaint.value == null) {
             val fallback = runCatching {
@@ -1269,13 +1285,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } }
             }.getOrNull()
             refreshDailyFeaturedSaint(listOfNotNull(cached) + fallback)
-        }
-        viewModelScope.launch {
-            val language = repository.currentLanguage()
-            val stories = runCatching { repository.listSleepStories() }.getOrDefault(emptyList())
-            if (language == repository.currentLanguage()) _sleepStories.value = stories.filter { it.kind != "scripture" }
-            val scripture = runCatching { repository.listSleepStories("scripture") }.getOrDefault(emptyList())
-            if (language == repository.currentLanguage()) _sleepScripture.value = scripture.filter { it.kind == "scripture" }
         }
         loadSaints()
         loadNovenas()

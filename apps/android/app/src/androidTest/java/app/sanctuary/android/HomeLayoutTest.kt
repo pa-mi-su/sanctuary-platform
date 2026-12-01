@@ -27,13 +27,22 @@ class HomeLayoutTest {
         }
     }
 
-    @Test fun unpublishedSleepStoriesAreClearlyMarkedAndCannotPlay() {
+    @Test fun comingSoonEntriesOpenDetailsButDoNotClaimAudioIsReady() {
         var opened = false
-        compose.setContent { MaterialTheme { HomeSleepShelf(emptyList()) { opened = true } } }
+        val item = app.sanctuary.android.data.SleepStory("one", "one", "The Garden After Evening Prayer", "https://example.org/cover.jpg", "", availability = "coming_soon")
+        compose.setContent { MaterialTheme { HomeSleepShelf(listOf(item)) { opened = true } } }
         compose.onNodeWithText("Sleep Stories").assertIsDisplayed()
-        compose.onNodeWithText("The Garden After Evening Prayer").assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithText("The Garden After Evening Prayer").assertIsDisplayed().performClick()
         compose.onAllNodesWithText("Coming soon").onFirst().assertIsDisplayed()
-        compose.runOnIdle { assertEquals(false, opened) }
+        compose.runOnIdle { assertEquals(true, opened) }
+    }
+    @Test fun guestsSeeASignInPromptRatherThanTheLibrary() {
+        var requested = false
+        compose.setContent { MaterialTheme { SleepMembersPrompt { requested = true } } }
+        compose.onNodeWithText("Members only").assertIsDisplayed()
+        compose.onNodeWithText("Sign in or register").performClick()
+        compose.onNodeWithText("The Garden After Evening Prayer").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(true, requested) }
     }
 
     @Test fun scriptureHasItsOwnShelfAndSourceAttribution() {

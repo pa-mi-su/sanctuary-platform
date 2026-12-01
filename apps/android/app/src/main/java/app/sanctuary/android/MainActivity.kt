@@ -45,6 +45,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material3.Slider
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.animation.core.tween
@@ -499,6 +500,9 @@ private fun SanctuaryApp(viewModel: MainViewModel) {
     val prayerDetail by viewModel.prayerDetail.collectAsState()
     val novenaProgress by viewModel.novenaProgress.collectAsState()
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.Home) }
+    LaunchedEffect(selectedTab, session.session?.email, appLanguage) {
+        if (selectedTab == AppTab.Home) viewModel.loadSleepLibrary()
+    }
     LaunchedEffect(selectedTab) {
         if (selectedTab == AppTab.Liturgical) selectedTab = AppTab.Home
     }
@@ -1240,8 +1244,12 @@ private fun AuthenticatedShell(
                         )
                     }
                     item { HomeFeatureShelf("home.discover", listOf(HomeAction.Daily, HomeAction.Patronage, HomeAction.Intentions), ::openHomeFeature) }
-                    item { HomeSleepShelf(sleepStories) { selectedSleepStory = it } }
-                    item { HomeSleepShelf(sleepScripture, scripture = true) { selectedSleepStory = it } }
+                    if (session.session != null) {
+                        item { HomeSleepShelf(sleepStories) { selectedSleepStory = it } }
+                        item { HomeSleepShelf(sleepScripture, scripture = true) { selectedSleepStory = it } }
+                    } else {
+                        item { SleepMembersPrompt { onTabSelected(AppTab.Me) } }
+                    }
                     item { HomeFeatureShelf("home.routines", listOf(HomeAction.Rosary, HomeAction.Prayers), ::openHomeFeature) }
                 }
 
@@ -1322,7 +1330,8 @@ private fun AuthenticatedShell(
         LaunchedEffect(selectedTab,session.session?.email) {
             runCatching { announcementUnread(context,session.status == SessionStatus.Authenticated) }.onSuccess { inboxUnread=it }
         }
-        selectedSleepStory?.let { story -> SleepStoryAudioPlayer(story) { selectedSleepStory = null } }
+        LaunchedEffect(session.session?.email) { if (session.session == null) selectedSleepStory = null }
+        if (session.session != null) selectedSleepStory?.let { story -> SleepStoryAudioPlayer(story, load = { onAction.sleepStoryDetail(it.slug) }) { selectedSleepStory = null } }
         SanctuarySlidePage(visible=showInbox, onBack={showInbox=false;inboxRequestedID=null}) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top=64.dp,bottom=32.dp)) {
                 AnnouncementInboxSheet(initialID=inboxRequestedID,authenticated=session.status == SessionStatus.Authenticated,onUnread={inboxUnread=it},onOpen={url ->
@@ -6265,19 +6274,16 @@ internal fun HomeFeatureShelf(titleKey: String, actions: List<HomeAction>, onOpe
 @Composable
 internal fun HomeSleepShelf(stories: List<SleepStory>, scripture: Boolean = false, onOpen: (SleepStory) -> Unit) {
     val strings = sanctuaryStrings()
-    val keys = if (scripture) listOf("sleep.goodShepherd", "sleep.eveningTrust", "sleep.restInChrist") else listOf("sleep.garden", "sleep.lantern", "sleep.bethlehem")
-    val placeholders = keys.mapIndexed { index, key ->
-        SleepStory("placeholder-$index", "", strings.t(key), "", "")
-    }
     Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(strings.t(if (scripture) "home.sleepScripture" else "home.sleepStories"), modifier = Modifier.padding(horizontal = 20.dp), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        if (stories.isEmpty()) Text(strings.t("sleep.empty"), color = SanctuaryTabInactive, modifier = Modifier.padding(horizontal = 20.dp))
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val cardWidth = (maxWidth * 0.56f).coerceIn(156.dp, 240.dp)
             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(if (stories.isEmpty()) placeholders else stories) { story ->
-                    Column(Modifier.width(cardWidth).clickable(enabled = story.isPlayable, role = Role.Button) { onOpen(story) },
+                items(stories) { story ->
+                    Column(Modifier.width(cardWidth).clickable(role = Role.Button) { onOpen(story) },
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        AsyncImage(model = story.imageUrl.ifBlank { "file:///android_asset/home_editorial/" + (if (scripture) when (story.id) { "placeholder-1" -> "welcome"; "placeholder-2" -> "patronage-v2"; else -> "scripture" } else when (story.id) { "placeholder-1" -> "sleep-hope-v2"; "placeholder-2" -> "sleep-quiet-v2"; else -> "sleep-peace-v2" }) + ".png" }, contentDescription = null,
+                        AsyncImage(model = story.imageUrl, contentDescription = null,
                             contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(cardWidth * 0.65f).clip(RoundedCornerShape(16.dp)))
                         Text(story.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text(strings.t(if (scripture) "sleep.scriptureReading" else "sleep.originalStory"), color = SanctuaryTabInactive, fontSize = 12.sp)
@@ -6293,34 +6299,85 @@ internal fun HomeSleepShelf(stories: List<SleepStory>, scripture: Boolean = fals
 }
 
 @Composable
-private fun SleepStoryAudioPlayer(story: SleepStory, onDismiss: () -> Unit) {
+internal fun SleepMembersPrompt(onSignIn: () -> Unit) {
+    val strings = sanctuaryStrings()
+    Column(Modifier.padding(24.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(strings.t("sleep.membersTitle"), color = Color(0xFFE5C66A), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(strings.t("sleep.membersBody"), color = SanctuaryTabInactive)
+        Button(onClick = onSignIn) { Text(strings.t("sleep.signIn")) }
+    }
+}
+
+@Composable
+private fun SleepStoryAudioPlayer(story: SleepStory, load: suspend (SleepStory) -> SleepStory, onDismiss: () -> Unit) {
+    val strings = sanctuaryStrings()
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    val player = remember(story.audioUrl) { android.media.MediaPlayer() }
-    var ready by remember { mutableStateOf(false) }
-    var playing by remember { mutableStateOf(false) }
+    var detail by remember(story.id) { mutableStateOf<SleepStory?>(null) }
     var failed by remember { mutableStateOf(false) }
+    var retry by remember { mutableStateOf(0) }
+    var expanded by remember { mutableStateOf(false) }
+    LaunchedEffect(story.id, retry) {
+        failed = false
+        runCatching { load(story) }.onSuccess { detail = it }.onFailure { failed = true }
+    }
+    val current = detail ?: story
+    val player = remember(current.audioUrl) { android.media.MediaPlayer() }
+    var ready by remember(player) { mutableStateOf(false) }
+    var playing by remember(player) { mutableStateOf(false) }
+    var position by remember(player) { mutableStateOf(0f) }
+    var duration by remember(player) { mutableStateOf(1f) }
     DisposableEffect(player, owner) {
-        player.setOnPreparedListener { ready = true; it.start(); playing = true }
+        player.setOnPreparedListener { ready = true; duration = (it.duration / 1000f).coerceAtLeast(1f) }
         player.setOnCompletionListener { playing = false }
         player.setOnErrorListener { _, _, _ -> failed = true; playing = false; true }
-        runCatching { player.setDataSource(story.audioUrl); player.prepareAsync() }.onFailure { failed = true }
+        if (current.isPlayable) runCatching { player.setDataSource(current.audioUrl); player.prepareAsync() }.onFailure { failed = true }
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && ready) { player.pause(); playing = false }
         }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer); player.release() }
     }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(story.title) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (story.kind == "scripture") Text(listOf(story.scriptureReference, story.bibleTranslation).filterNot { it.isNullOrBlank() }.joinToString(" · "))
-            if (failed) Text(sanctuaryStrings().t("home.audioError"))
-        } },
-        confirmButton = {
-            IconButton(enabled = ready && !failed, onClick = { if (playing) player.pause() else player.start(); playing = !playing }) {
-                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = sanctuaryStrings().t(if (playing) "home.pauseAudio" else "home.playAudio"))
+    LaunchedEffect(player, ready) { while (ready) { position = runCatching { player.currentPosition / 1000f }.getOrDefault(0f); delay(500) } }
+    fun clock(value: Float): String { val seconds = value.toInt().coerceAtLeast(0); return "%d:%02d".format(seconds / 60, seconds % 60) }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize()) {
+            SanctuaryBackdrop()
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(strings.t("sleep.membersTitle"), color = Color(0xFFE5C66A), modifier = Modifier.weight(1f))
+                    TextButton(onClick = onDismiss) { Text(strings.t("common.close"), color = Color.White) }
+                }
+                AsyncImage(model = current.imageUrl, contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1.5f).clip(RoundedCornerShape(20.dp)).border(1.dp, Color(0xFFE5C66A).copy(alpha = 0.5f), RoundedCornerShape(20.dp)))
+                Text(strings.t(if (current.kind == "scripture") "sleep.scriptureReading" else "sleep.originalStory"), color = Color(0xFFE5C66A), fontSize = 12.sp)
+                Text(current.title, color = Color.White, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
+                if (!current.description.isNullOrBlank()) Text(current.description.orEmpty(), color = SanctuaryTabInactive)
+                if (current.kind == "scripture") Text(listOf(current.scriptureReference, current.bibleTranslation).filterNot { it.isNullOrBlank() }.joinToString(" · "), color = SanctuaryTabInactive)
+                if (current.isPlayable) {
+                    Column(Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.07f), RoundedCornerShape(20.dp)).padding(20.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(enabled = ready, onClick = { player.seekTo(((position - 15).coerceAtLeast(0f) * 1000).toInt()) }) { Text("−15", Modifier.semantics { contentDescription = strings.t("sleep.back15") }, color = Color.White) }
+                            IconButton(enabled = ready && !failed, onClick = { if (playing) player.pause() else player.start(); playing = !playing }, modifier = Modifier.size(68.dp).background(Color.White, CircleShape)) {
+                                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, strings.t(if (playing) "home.pauseAudio" else "home.playAudio"), tint = SanctuaryGradientTop)
+                            }
+                            TextButton(enabled = ready, onClick = { player.seekTo(((position + 15).coerceAtMost(duration) * 1000).toInt()) }) { Text("+15", Modifier.semantics { contentDescription = strings.t("sleep.forward15") }, color = Color.White) }
+                        }
+                        Slider(value = position.coerceIn(0f,duration), valueRange = 0f..duration, enabled = ready, onValueChange = { position = it; player.seekTo((it * 1000).toInt()) }, modifier = Modifier.semantics { contentDescription = strings.t("sleep.progress") })
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(clock(position), color = SanctuaryTabInactive); Text(clock(duration), color = SanctuaryTabInactive) }
+                    }
+                } else {
+                    Text(strings.t("home.comingSoon"), color = Color(0xFFE5C66A), fontWeight = FontWeight.Bold)
+                    Text(strings.t("sleep.audioPending"), color = SanctuaryTabInactive)
+                }
+                if (failed) TextButton(onClick = { retry++ }) { Text(strings.t("sleep.retry"), color = Color.White) }
+                if (detail == null && !failed) CircularProgressIndicator()
+                if (!detail?.transcript.isNullOrBlank()) {
+                    TextButton(onClick = { expanded = !expanded }) { Text(strings.t("sleep.readTranscript"), color = Color.White) }
+                    if (expanded) Text(detail?.transcript.orEmpty(), color = Color.White, lineHeight = 28.sp)
+                }
             }
-        }, dismissButton = { TextButton(onClick = onDismiss) { Text(sanctuaryStrings().t("common.close")) } })
+        }
+    }
 }
 
 @Composable

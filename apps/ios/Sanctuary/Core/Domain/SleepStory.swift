@@ -6,6 +6,9 @@ struct SleepStory: Codable, Identifiable {
     let title: String
     let imageUrl: String
     let audioUrl: String
+    var description: String? = nil
+    var transcript: String? = nil
+    var availability: String? = nil
     var kind: String? = nil
     var scriptureReference: String? = nil
     var bibleTranslation: String? = nil

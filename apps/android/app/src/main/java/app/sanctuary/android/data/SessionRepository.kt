@@ -136,7 +136,11 @@ class SessionRepository(
         }
 
     suspend fun listSleepStories(kind: String = "story"): List<SleepStory> = withContext(Dispatchers.IO) {
-        runApiCall { api.listSleepStories(currentLanguage(), kind) }
+        authenticatedCall { it.listSleepStories(currentLanguage(), kind) }
+    }
+
+    suspend fun sleepStoryDetail(slug: String): SleepStory = withContext(Dispatchers.IO) {
+        authenticatedCall { it.sleepStoryDetail(slug, currentLanguage()) }
     }
 
     suspend fun listSaints(query: String): List<SaintSummary> = withContext(Dispatchers.IO) {

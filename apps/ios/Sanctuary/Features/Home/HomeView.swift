@@ -1,9 +1,11 @@
 import SwiftUI
 import AVKit
+import Combine
 
 struct HomeView: View {
     let environment: AppEnvironment
     var isActive = true
+    var onRequireAccount: () -> Void = {}
     @EnvironmentObject private var accountStore: AccountSessionStore
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var inbox = AnnouncementInboxStore()
@@ -125,8 +127,16 @@ struct HomeView: View {
                             }
 
                             featureShelf(localization.t("home.discover"), actions: [primaryActions[0], primaryActions[2], primaryActions[3]], width: contentWidth)
-                            sleepShelf(width: contentWidth)
-                            sleepShelf(width: contentWidth, scripture: true)
+                            if accountStore.isAuthenticated {
+                                sleepShelf(width: contentWidth)
+                                sleepShelf(width: contentWidth, scripture: true)
+                            } else {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    Label(localization.t("sleep.membersTitle"), systemImage: "lock.fill").font(.title2.bold())
+                                    Text(localization.t("sleep.membersBody")).foregroundStyle(AppTheme.tabInactive)
+                                    Button(localization.t("sleep.signIn"), action: onRequireAccount).buttonStyle(.borderedProminent)
+                                }.foregroundStyle(.white).padding(24).frame(maxWidth: .infinity, alignment: .leading)
+                            }
                             featureShelf(localization.t("home.routines"), actions: [primaryActions[4], primaryActions[1]], width: contentWidth)
                         }
                         .frame(maxWidth: contentWidth)
@@ -170,14 +180,16 @@ struct HomeView: View {
             .fullScreenCover(item: $selectedFeaturedSaint) { saint in
                 SaintDetailView(contentRepository: environment.contentRepository, saint: saint)
             }
-            .task(id: localization.language) {
-                async let stories = try? environment.apiClient.listSleepStories(locale: localization.language.contentLocale)
-                async let scripture = try? environment.apiClient.listSleepStories(locale: localization.language.contentLocale, kind: "scripture")
+            .task(id: "\(localization.language.rawValue)-\(accountStore.isAuthenticated)-\(accountStore.profile?.userID ?? "")-\(isActive)") {
+                sleepStories = []; sleepScripture = []
+                guard isActive, accountStore.isAuthenticated, let token = await accountStore.authorizationToken() else { selectedSleepStory = nil; return }
+                async let stories = try? environment.apiClient.listSleepStories(locale: localization.language.contentLocale, token: token)
+                async let scripture = try? environment.apiClient.listSleepStories(locale: localization.language.contentLocale, kind: "scripture", token: token)
                 sleepStories = (await stories ?? []).filter { $0.kind != "scripture" }
                 sleepScripture = (await scripture ?? []).filter { $0.kind == "scripture" }
             }
             .sheet(item: $selectedSleepStory) { story in
-                SleepStoryPlayer(story: story)
+                SleepStoryPlayer(story: story, environment: environment)
             }
             .task(id: accountStore.profile?.userID) { await refreshInbox() }
             .onChange(of: scenePhase) { phase in
@@ -246,12 +258,7 @@ struct HomeView: View {
     }
 
     private func sleepShelf(width: CGFloat, scripture: Bool = false) -> some View {
-        let keys = scripture ? ["sleep.goodShepherd", "sleep.eveningTrust", "sleep.restInChrist"] : ["sleep.garden", "sleep.lantern", "sleep.bethlehem"]
-        let placeholders = keys.enumerated().map {
-            SleepStory(id: "placeholder-\($0.offset)", slug: "", title: localization.t($0.element), imageUrl: "", audioUrl: "")
-        }
-        let catalog = scripture ? sleepScripture : sleepStories
-        let stories = catalog.isEmpty ? placeholders : catalog
+        let stories = scripture ? sleepScripture : sleepStories
         return VStack(alignment: .leading, spacing: 14) {
             Text(localization.t(scripture ? "home.sleepScripture" : "home.sleepStories")).font(.title2.bold()).foregroundStyle(.white).padding(.horizontal, 20)
             ScrollView(.horizontal, showsIndicators: false) {
@@ -264,7 +271,7 @@ struct HomeView: View {
                                         AsyncImage(url: url) { image in image.resizable().scaledToFill() }
                                             placeholder: { AppTheme.cardBackgroundSoft }
                                     } else {
-                                        Image((scripture ? ["HomeEditorialScripture", "HomeEditorialWelcome", "HomeEditorialPatronageV2"] : ["HomeEditorialSleepPeaceV2", "HomeEditorialSleepHopeV2", "HomeEditorialSleepQuietV2"])[index % 3]).resizable().scaledToFill()
+                                        AppTheme.cardBackgroundSoft.overlay { Image(systemName: "moon.stars").foregroundStyle(AppTheme.glowGold) }
                                     }
                                 }
                                 .frame(width: min(240, max(156, width * 0.56)), height: min(156, max(104, width * 0.36)))
@@ -280,8 +287,9 @@ struct HomeView: View {
                                 Text(localization.t(!story.isPlayable ? "home.comingSoon" : "home.listen"))
                                     .font(.caption).foregroundStyle(AppTheme.tabInactive)
                             }.frame(width: min(240, max(156, width * 0.56)), alignment: .leading)
-                        }.buttonStyle(.plain).disabled(!story.isPlayable)
+                        }.buttonStyle(.plain)
                     }
+                    if stories.isEmpty { Text(localization.t("sleep.empty")).foregroundStyle(AppTheme.tabInactive).padding(.vertical, 12) }
                 }.padding(.horizontal, 20)
             }
         }.padding(.top, 24).padding(.bottom, 8)
@@ -594,25 +602,90 @@ private struct HomeCarouselVisibilityKey: PreferenceKey {
 
 private struct SleepStoryPlayer: View {
     let story: SleepStory
-    @State private var player: AVPlayer?
+    let environment: AppEnvironment
+    @EnvironmentObject private var accountStore: AccountSessionStore
+    @EnvironmentObject private var localization: LocalizationManager
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @State private var detail: SleepStory?
+    @State private var player: AVPlayer?
+    @State private var playing = false
+    @State private var progress = 0.0
+    @State private var duration = 0.0
+    @State private var seeking = false
+    @State private var expanded = false
+    @State private var failed = false
+    @State private var retry = 0
+    private var current: SleepStory { detail ?? story }
+    private func clock(_ seconds: Double) -> String { let value = Int(max(0, seconds)); return String(format: "%d:%02d", value / 60, value % 60) }
     var body: some View {
-        VStack(spacing: 20) {
-            Text(story.title).font(.title2.bold()).foregroundStyle(.white)
-            if story.kind == "scripture" {
-                Text([story.scriptureReference ?? "", story.bibleTranslation ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .foregroundStyle(AppTheme.tabInactive)
+        ZStack {
+            AppBackdrop()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    HStack {
+                        Label(localization.t("sleep.membersTitle"), systemImage: "lock.fill").font(.caption).foregroundStyle(AppTheme.glowGold)
+                        Spacer()
+                        Button(localization.t("common.close")) { dismiss() }.buttonStyle(.bordered)
+                    }
+                    AsyncImage(url: URL(string: current.imageUrl)) { image in image.resizable().scaledToFill() }
+                        placeholder: { AppTheme.cardBackgroundSoft }
+                        .aspectRatio(1.5, contentMode: .fit).clipped().clipShape(RoundedRectangle(cornerRadius: 20))
+                        .overlay(RoundedRectangle(cornerRadius: 20).stroke(AppTheme.glowGold.opacity(0.5), lineWidth: 1))
+                    Text(localization.t(current.kind == "scripture" ? "sleep.scriptureReading" : "sleep.originalStory"))
+                        .font(.caption.bold()).foregroundStyle(AppTheme.glowGold)
+                    Text(current.title).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
+                    if let description = current.description, !description.isEmpty { Text(description).foregroundStyle(AppTheme.tabInactive) }
+                    if current.kind == "scripture" {
+                        Text([current.scriptureReference ?? "", current.bibleTranslation ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).foregroundStyle(AppTheme.tabInactive)
+                    }
+                    if current.isPlayable {
+                        VStack(spacing: 16) {
+                            HStack(spacing: 28) {
+                                Button { player?.seek(to: CMTime(seconds: max(0, progress - 15), preferredTimescale: 600)) } label: { Image(systemName: "gobackward.15").font(.title) }.accessibilityLabel(localization.t("sleep.back15"))
+                                Button { if playing { player?.pause() } else { player?.play() }; playing.toggle() } label: {
+                                    Image(systemName: playing ? "pause.fill" : "play.fill").font(.title).foregroundStyle(AppTheme.gradientTop).frame(width: 68, height: 68).background(.white, in: Circle())
+                                }.accessibilityLabel(localization.t(playing ? "home.pauseAudio" : "home.playAudio"))
+                                Button { player?.seek(to: CMTime(seconds: min(duration, progress + 15), preferredTimescale: 600)) } label: { Image(systemName: "goforward.15").font(.title) }.accessibilityLabel(localization.t("sleep.forward15"))
+                            }.frame(maxWidth: .infinity)
+                            Slider(value: $progress, in: 0...max(1, duration), onEditingChanged: { editing in
+                                seeking = editing; if !editing { player?.seek(to: CMTime(seconds: progress, preferredTimescale: 600)) }
+                            }).accessibilityLabel(localization.t("sleep.progress"))
+                            HStack { Text(clock(progress)); Spacer(); Text(clock(duration)) }.font(.caption.monospacedDigit()).foregroundStyle(AppTheme.tabInactive)
+                        }.padding(20).background(AppTheme.cardBackgroundSoft, in: RoundedRectangle(cornerRadius: 20))
+                    } else {
+                        Label(localization.t("home.comingSoon"), systemImage: "headphones").font(.headline).foregroundStyle(AppTheme.glowGold)
+                        Text(localization.t("sleep.audioPending")).foregroundStyle(AppTheme.tabInactive)
+                    }
+                    if failed { Button(localization.t("sleep.retry")) { retry += 1 }.buttonStyle(.bordered) }
+                    if let transcript = detail?.transcript, !transcript.isEmpty {
+                        DisclosureGroup(localization.t("sleep.readTranscript"), isExpanded: $expanded) { Text(transcript).font(.body).lineSpacing(7).textSelection(.enabled).padding(.top, 16) }
+                    } else if detail == nil && !failed { ProgressView().tint(.white) }
+                }.padding(24).frame(maxWidth: 760)
             }
-            VideoPlayer(player: player).frame(minHeight: 180)
+        }.foregroundStyle(.white).tint(AppTheme.glowBlue)
+        .task(id: retry) {
+            failed = false
+            guard accountStore.isAuthenticated, let token = await accountStore.authorizationToken() else { dismiss(); return }
+            do {
+                let loaded = try await environment.apiClient.sleepStoryDetail(slug: story.slug, locale: localization.language.contentLocale, token: token)
+                guard !Task.isCancelled, accountStore.isAuthenticated else { return }
+                detail = loaded
+                if loaded.isPlayable, let url = URL(string: loaded.audioUrl) { player?.pause(); player = AVPlayer(url: url); playing = false }
+            } catch { if !Task.isCancelled { failed = true } }
         }
-        .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).background(AppTheme.tabBarSurface)
-        .onAppear {
-            guard let url = URL(string: story.audioUrl), url.scheme == "https" else { return }
-            player = AVPlayer(url: url)
-            player?.play()
+        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
+            guard let player else { return }
+            let length = player.currentItem?.duration.seconds ?? 0
+            if length.isFinite { duration = max(0, length) }
+            let position = player.currentTime().seconds
+            if !seeking && position.isFinite { progress = max(0, position) }
+            if player.currentItem?.status == .failed { failed = true; playing = false }
+            if duration > 0 && progress >= duration { playing = false }
         }
+        .onChange(of: accountStore.isAuthenticated) { if !$0 { player?.pause(); dismiss() } }
+        .onChange(of: scenePhase) { if $0 != .active { player?.pause(); playing = false } }
         .onDisappear { player?.pause(); player = nil }
-        .onChange(of: scenePhase) { if $0 != .active { player?.pause() } }
     }
 }
 

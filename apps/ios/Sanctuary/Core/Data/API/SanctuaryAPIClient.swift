@@ -416,9 +416,13 @@ actor SanctuaryAPIClient {
         try await performVoidRequest(path: "/me/novena-commitments/\(novenaId)", method: "DELETE", body: Optional<String>.none, token: token)
     }
 
-    func listSleepStories(locale: ContentLocale, kind: String = "story") async throws -> [SleepStory] {
+    func listSleepStories(locale: ContentLocale, kind: String = "story", token: String) async throws -> [SleepStory] {
         try await performRequest(path: "/content/sleep-stories", queryItems: [URLQueryItem(name: "lang", value: locale.rawValue), URLQueryItem(name: "kind", value: kind)],
-            method: "GET", body: Optional<String>.none, token: nil)
+            method: "GET", body: Optional<String>.none, token: token)
+    }
+
+    func sleepStoryDetail(slug: String, locale: ContentLocale, token: String) async throws -> SleepStory {
+        try await performRequest(path: "/content/sleep-stories/\(slug)", queryItems: [URLQueryItem(name: "lang", value: locale.rawValue)], method: "GET", body: Optional<String>.none, token: token)
     }
 
     func listSaints(

@@ -349,6 +349,27 @@
                 <p class="muted">{{ parentNovena['title'] }} · {{ editorTitle() }}</p>
               }
               <form #contentForm="ngForm" (ngSubmit)="reviewPublish()" class="editor">
+                @if (entity === 'sleep-stories') {
+                  <section class="panel sleep-admin-media">
+                    <h2>Cover & recording</h2>
+                    <p>Only registered users can open this library. Covers, transcripts, and recordings are delivered through protected endpoints.</p>
+                    @if (sleepPreview()?.imageUrl) { <img class="sleep-admin-cover" [src]="sleepPreview()!.imageUrl" [alt]="editorTitle()" referrerpolicy="no-referrer" /> }
+                    <label>Cover artwork
+                      <select name="sleep-cover" [(ngModel)]="values['cover_key']" (ngModelChange)="refreshSleepPreview()">
+                        <option value="">Choose a cover</option>
+                        @for (cover of sleepCovers; track cover[0]) { <option [value]="cover[0]">{{ cover[1] }}</option> }
+                        @if (values['cover_key']?.startsWith('asset:')) { <option [value]="values['cover_key']">Uploaded cover</option> }
+                      </select>
+                    </label>
+                    <label>Upload or replace cover (JPEG/PNG, up to 5 MB)<input type="file" accept="image/jpeg,image/png" [disabled]="uploading() || busy()" (change)="uploadSleepMedia($event, 'cover')" /></label>
+                    <label>Upload or replace narration (MP3/M4A, up to 64 MB)<input type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,.mp3,.m4a" [disabled]="uploading() || busy()" (change)="uploadSleepMedia($event, 'audio')" /></label>
+                    @if (uploading()) { <p role="status">Uploading private media…</p> }
+                    @if (sleepPreview()?.audioUrl) { <audio controls preload="metadata" [src]="sleepPreview()!.audioUrl"></audio> }
+                    @if (values['audio_media_id']) { <button type="button" class="subtle" (click)="removeSleepAudio()">Remove recording</button> }
+                    @if (!values['audio_media_id']) { <p>Audio not attached. Everything else can be saved as a members-only Coming soon preview.</p> }
+                    <details><summary>Preview description & transcript</summary><h3>{{ editorTitle() }}</h3><p>{{ values['description_' + language] || values['description_en'] }}</p><p>{{ values['scripture_reference'] }} {{ values['bible_translation'] }}</p><div class="sleep-admin-transcript">{{ values['transcript_' + language] || values['transcript_en'] }}</div></details>
+                  </section>
+                }
                 @if (hasImage()) {
                   <section class="panel image-editor">
                     <div class="image-preview">
@@ -418,8 +439,10 @@
                         @if (entity === 'sleep-stories' && field.name === 'status') {
                           <label>Availability
                             <select name="sleep-story-status" [(ngModel)]="values['status']">
-                              <option value="draft">Draft — hidden from the app</option>
-                              <option value="published">Published — cover and audio required</option>
+                              <option value="draft">Draft — hidden from the apps</option>
+                              <option value="coming_soon">Coming soon — members can view cover and transcript</option>
+                              <option value="archived">Archived — hidden; choose another status to restore</option>
+                              <option value="published">Published — private cover and uploaded audio required</option>
                             </select>
                           </label>
                         } @else if (entity === 'sleep-stories' && field.name === 'kind') {
@@ -485,7 +508,7 @@
                   </div>
                   <p class="muted">
                     Edit each language independently. Switching languages keeps your changes.
-                    @if (entity === 'sleep-stories') { <span>Original stories are devotional fiction. For Scripture, enter the Bible passage and the approved translation; both are required before publishing. Use transcripts for narration scripts. Audio must be hosted at a stable HTTPS URL.</span> }
+                    @if (entity === 'sleep-stories') { <span>Original stories are devotional fiction. For Scripture, enter the Bible passage and the approved translation; both are required before publishing. Use transcripts for narration scripts. Upload the narration above; no external audio hosting is required.</span> }
                   </p>
                   <div class="localized-fields">
                     @for (field of localizedFields(); track field.name) {
@@ -631,6 +654,9 @@
                     }
                   }
                 </details>
+                @if (entity === 'sleep-stories' && !creating && values['status'] !== 'archived') {
+                  <button type="button" class="subtle" [disabled]="busy()" (click)="archiveSleepRecording()">Remove entry from apps (archive)</button>
+                }
                 <div class="save-bar">
                   <span>{{
                     isDirty()
@@ -638,7 +664,7 @@
                       : 'No unpublished changes.'
                   }}</span
                   ><button class="primary" [disabled]="busy() || !isDirty() || contentForm.invalid">
-                    {{ isSleepDraft() ? 'Review & save draft →' : 'Review & publish →' }}
+                    {{ entity === 'sleep-stories' ? sleepSaveLabel() + ' →' : 'Review & publish →' }}
                   </button>
                 </div>
               </form>
@@ -925,9 +951,9 @@
       </div>
     } @else if (dialog === 'publish') {
       <p class="eyebrow">READY TO SHARE</p>
-      <h2 id="dialog-title">{{ isSleepDraft() ? 'Save draft of' : 'Publish' }} {{ editorTitle() }}?</h2>
+      <h2 id="dialog-title">{{ entity === 'sleep-stories' ? sleepSaveLabel() + ':' : 'Publish' }} {{ editorTitle() }}?</h2>
       <p>
-        {{ isSleepDraft() ? 'This draft stays hidden until its cover and audio are ready and availability is Published.' : 'This updates the content available in Sanctuary. Changes are recorded in publishing history.' }}
+        {{ entity === 'sleep-stories' ? 'Save the selected availability. Draft and Archived entries stay hidden. Coming soon and Published entries are available only to registered users. All changes are recorded.' : 'This updates the content available in Sanctuary. Changes are recorded in publishing history.' }}
       </p>
       <form #publishForm="ngForm" (ngSubmit)="publish()">
         <label
@@ -947,7 +973,7 @@
         <div class="dialog-actions">
           <button type="button" (click)="closeDialog()" [disabled]="busy()">Keep editing</button
           ><button class="primary" [disabled]="busy() || publishForm.invalid || !confirmPublish">
-            {{ busy() ? 'Saving…' : isSleepDraft() ? 'Save draft' : 'Publish content' }}
+            {{ busy() ? 'Saving…' : entity === 'sleep-stories' ? sleepSaveLabel() : 'Publish content' }}
           </button>
         </div>
       </form>

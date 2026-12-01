@@ -32,8 +32,17 @@ button:focus-visible, .shelf-track:focus-visible { outline: 2px solid #e5c66a; o
 .shelf-card strong { font-size: 1rem; line-height: 1.4; overflow-wrap: anywhere; }
 .shelf-card small { display: block; color: #a5c4d0; margin-top: 6px; }
 .placeholder { opacity: .7; }
-.player { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); width: min(90vw, 540px); z-index: 100; padding: 20px; border: 1px solid #e5c66a; border-radius: 18px; background: #0d3547; box-shadow: 0 12px 48px #0009; }
-.player audio { width: 100%; }
-.player button { display: block; margin-top: 12px; background: transparent; border: 1px solid #a5c4d0; padding: 8px 16px; border-radius: 8px; }
+.sleep-lock { margin: 24px; padding: 24px; border: 1px solid #e5c66a55; border-radius: 20px; background: #ffffff0a; }
+.sleep-lock button, .sleep-detail button { background: #245b70; border: 1px solid #a5c4d0; padding: 10px 16px; border-radius: 10px; color: white; }
+.sleep-detail { width: min(90vw, 720px); max-height: 90dvh; overflow: auto; border: 1px solid #e5c66a88; border-radius: 24px; padding: clamp(16px, 4vw, 32px); background: linear-gradient(145deg,#0d3547,#081724 80%); color: white; }
+.sleep-detail::backdrop { background: #031018d9; backdrop-filter: blur(8px); }
+.sleep-detail header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; color: #e5c66a; }
+.sleep-cover { width: 100%; aspect-ratio: 1.5; object-fit: cover; border-radius: 20px; border: 1px solid #e5c66a66; }
+.sleep-detail h2 { font-size: clamp(1.8rem,4vw,2.4rem); line-height: 1.2; }
+.sleep-detail p { line-height: 1.65; color: #a5c4d0; }
+.sleep-detail .sleep-category, .sleep-detail h3 { color: #e5c66a; }
+.sleep-detail audio { width: 100%; margin: 16px 0; }
+.sleep-detail summary { cursor: pointer; padding: 16px 0; }
+.sleep-transcript { white-space: pre-wrap; line-height: 1.85; padding-bottom: 24px; }
 @media (min-width: 700px) { .hero { min-height: 540px; } .saint-slide .hero-art { height: 390px; width: 390px; } }
 @media (max-width: 380px) { .home-heading, .hero-caption { padding-left: 16px; padding-right: 16px; } }

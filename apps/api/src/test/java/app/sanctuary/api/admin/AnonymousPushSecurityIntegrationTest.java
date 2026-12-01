@@ -26,6 +26,17 @@ class AnonymousPushSecurityIntegrationTest {
         registry.add("spring.datasource.url",()->System.getenv("ADMIN_TEST_DB_URL"));
         registry.add("spring.datasource.username",()->"sanctuary_test");registry.add("spring.datasource.password",()->"sanctuary_test");
     }
+    @Test void sleepLibraryAndTranscriptsRequireARegisteredSession() throws Exception {
+        org.mockito.Mockito.when(decoder.decode("registered-test-token")).thenReturn(org.springframework.security.oauth2.jwt.Jwt.withTokenValue("registered-test-token").header("alg","none").subject("registered-test-member").issuedAt(java.time.Instant.now().minusSeconds(60)).expiresAt(java.time.Instant.now().plusSeconds(3600)).build());
+        mvc.perform(get("/content/sleep-stories")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/content/sleep-stories?kind=scripture")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/content/sleep-stories/the-good-shepherd")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/sleep-media/unknown")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/content/sleep-stories").header("Authorization","Bearer registered-test-token"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].availability").value("coming_soon"));
+        mvc.perform(get("/content/sleep-stories/the-good-shepherd").header("Authorization","Bearer registered-test-token"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.transcript").isNotEmpty());
+    }
     @Test void onlyInstallationRegistrationIsPublicAndCannotAttachAnAccount()throws Exception {
         db.update("DELETE FROM push_registration_limits");
         UUID id=UUID.randomUUID();

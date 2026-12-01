@@ -43,6 +43,9 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   readonly message = signal('');
   readonly error = signal(false);
   readonly uploading = signal(false);
+  readonly sleepPreview = signal<{ imageUrl: string; audioUrl: string } | null>(null);
+  private sleepPreviewRequest = 0;
+  readonly sleepCovers = [['garden-v1', 'Monastery garden'], ['galilee-v1', 'Galilee lantern'], ['bethlehem-v1', 'Bethlehem room'], ['shepherd-v1', 'The Good Shepherd'], ['evening-trust-v1', 'Evening trust'], ['rest-christ-v1', 'Rest in Christ']];
   readonly qrCode = signal('');
   readonly qrError = signal(false);
   mode = '';
@@ -386,7 +389,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     this.password = '';
     this.rows = [];
     this.fields = [];
-    this.values = null;
+    this.values = null; this.sleepPreview.set(null);
     this.newDays = [];
     this.novenaDays = [];
     this.parentNovena = null;
@@ -507,7 +510,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       this.rows = [];
       this.page = 0;
       this.query = '';
-      this.values = null;
+      this.values = null; this.sleepPreview.set(null);
       this.user = null;
       this.auditSnapshot = null;
       await this.load();
@@ -523,7 +526,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   async chooseCollection(entity: string) {
     if (!(await this.discard())) return;
     this.entity = entity;
-    this.values = null;
+    this.values = null; this.sleepPreview.set(null);
     this.fields = [];
     this.rows = [];
     this.query = '';
@@ -601,6 +604,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     this.newDays = [];
     this.language = 'en';
     this.capture();
+    if (this.entity === 'sleep-stories') setTimeout(() => { void this.refreshSleepPreview(); });
     setTimeout(() => {
       const heading = this.editorHeading?.nativeElement;
       if (heading?.isConnected) {
@@ -817,8 +821,66 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       });
       this.acceptContent(result);
       this.closeDialog();
-      this.message.set(this.isSleepDraft() ? 'Draft saved. It remains hidden from the app.' : 'Published. The updated content will appear when the app refreshes.');
+      this.message.set(this.entity === 'sleep-stories' ? this.sleepSaveMessage() : 'Published. The updated content will appear when the app refreshes.');
     });
+  }
+  sleepSaveLabel(): string {
+    switch (this.values?.['status']) {
+      case 'published': return 'Publish recording';
+      case 'coming_soon': return 'Save members-only preview';
+      case 'archived': return 'Archive recording';
+      default: return 'Save draft';
+    }
+  }
+  sleepSaveMessage(): string {
+    switch (this.values?.['status']) {
+      case 'published': return 'Recording published for registered users.';
+      case 'coming_soon': return 'Members-only preview saved. Audio remains Coming soon.';
+      case 'archived': return 'Recording archived and hidden. Restore it by changing Availability and saving.';
+      default: return 'Draft saved. It remains hidden from the apps.';
+    }
+  }
+  async refreshSleepPreview() {
+    const request = ++this.sleepPreviewRequest;
+    this.sleepPreview.set(null);
+    if (this.entity !== 'sleep-stories' || !this.values) return;
+    const values = this.values, generation = this.generation;
+    if (!values['cover_key'] && !values['audio_media_id']) return;
+    try {
+      const preview = await this.api('POST', '/sleep-media/preview', { coverKey: values['cover_key'] || '', audioId: values['audio_media_id'] || '' });
+      if (request === this.sleepPreviewRequest && generation === this.generation && values === this.values) this.sleepPreview.set(preview);
+    } catch {
+      if (request === this.sleepPreviewRequest && generation === this.generation && values === this.values) {
+        this.error.set(true); this.message.set('Could not load the media preview. Try selecting the cover again.');
+      }
+    }
+  }
+  async uploadSleepMedia(event: Event, kind: 'cover' | 'audio') {
+    const input = event.target as HTMLInputElement, file = input.files?.[0];
+    if (!file || !this.values) return;
+    const max = (kind === 'cover' ? 5 : 64) * 1024 * 1024;
+    if (file.size > max) { this.error.set(true); this.message.set(`Choose a ${kind} up to ${kind === 'cover' ? 5 : 64} MB.`); input.value = ''; return; }
+    const values = this.values, generation = this.generation;
+    this.uploading.set(true);
+    await this.run(async () => {
+      const data = new FormData(); data.append('file', file);
+      const result = await this.api('POST', '/sleep-media/' + kind, data);
+      if (generation !== this.generation || values !== this.values) return;
+      if (kind === 'cover') values['cover_key'] = result.coverKey;
+      else values['audio_media_id'] = result.id;
+      this.message.set('Private media uploaded. Preview it, then save the entry. Choose Published when the recording is ready.');
+    });
+    this.uploading.set(false); input.value = ''; await this.refreshSleepPreview();
+  }
+  removeSleepAudio() {
+    if (!this.values) return;
+    this.values['audio_media_id'] = null;
+    if (this.values['status'] === 'published') this.values['status'] = 'coming_soon';
+    void this.refreshSleepPreview();
+  }
+  archiveSleepRecording() {
+    if (!this.values) return;
+    this.values['status'] = 'archived'; this.reviewPublish();
   }
   async uploadImage(event: Event) {
     const input = event.target as HTMLInputElement,
@@ -945,6 +1007,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       (field) =>
         !/_(en|es|pl)$/.test(field.name) &&
         !['id', 'slug', 'image_url'].includes(field.name) &&
+        !(this.entity === 'sleep-stories' && ['cover_key', 'audio_media_id', 'audio_url'].includes(field.name)) &&
         !(this.entity === 'novena-days' && field.name === 'novena_id'),
     );
   }

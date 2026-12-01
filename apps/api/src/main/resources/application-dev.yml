@@ -13,6 +13,8 @@ server:
   port: ${SANCTUARY_API_PORT:8080}
 
 sanctuary:
+  media:
+    public-base-url: ${SANCTUARY_MEDIA_PUBLIC_BASE_URL:https://dev-api.mydailysanctuary.com}
   push:
     site-url: https://dev.mydailysanctuary.com
   web:

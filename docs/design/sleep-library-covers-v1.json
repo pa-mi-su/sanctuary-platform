@@ -1,0 +1,68 @@
+{
+  "generator": "Built-in image_gen",
+  "palette": "Sanctuary navy / teal / gold",
+  "prompts": [
+    {
+      "name": "garden",
+      "prompt": "Use case: illustration-story. Production cover artwork for Sanctuary, a Catholic prayer and sleep app. Original premium hand-painted editorial illustration with delicate gouache texture, cinematic soft light, atmospheric depth. Landscape 1536x1024, full bleed. Deep midnight navy #081724, rich Sanctuary teal #0D3547, restrained luminous warm gold #E5C66A. Peaceful and welcoming, strong central subject that reads in a small card and survives a square crop. No text, lettering, numbers, logos, border, UI, watermark, or collage. Not a copy of another app's artwork. A secluded monastery garden at blue hour: an old olive tree sheltering an inviting pale stone bench, lavender and rosemary beds, a small stone fountain glimmering nearby, a softly lit chapel doorway far behind. Intimate garden scene, no people. Warm gold highlights on leaves and water against deep teal shadows."
+    },
+    {
+      "name": "galilee",
+      "prompt": "Use case: illustration-story. Production cover artwork for Sanctuary, a Catholic prayer and sleep app. Original premium hand-painted editorial illustration with delicate gouache texture, cinematic soft light, atmospheric depth. Landscape 1536x1024, full bleed. Deep midnight navy #081724, rich Sanctuary teal #0D3547, restrained luminous warm gold #E5C66A. Peaceful and welcoming, strong central subject that reads in a small card and survives a square crop. No text, lettering, numbers, logos, border, UI, watermark, or collage. Not a copy of another app's artwork. A quiet lakeside village on the Sea of Galilee at dusk, viewed down a gently curving stone lane. A beautiful small clay oil lamp glows prominently on a low stone wall in the foreground; wooden fishing boats and calm reflected stars in the lake behind. Receding warm doorway lights. No people. Distinct scene dominated by lantern and lake, not a garden."
+    },
+    {
+      "name": "bethlehem",
+      "prompt": "Use case: illustration-story. Production cover artwork for Sanctuary, a Catholic prayer and sleep app. Original premium hand-painted editorial illustration with delicate gouache texture, cinematic soft light, atmospheric depth. Landscape 1536x1024, full bleed. Deep midnight navy #081724, rich Sanctuary teal #0D3547, restrained luminous warm gold #E5C66A. Peaceful and welcoming, strong central subject that reads in a small card and survives a square crop. No text, lettering, numbers, logos, border, UI, watermark, or collage. Not a copy of another app's artwork. An inviting humble guest room in ancient Bethlehem, peaceful at night. A neatly prepared low bed with ivory linen and a folded teal wool blanket, a clay pitcher and bowl on a low stool, fresh bread under linen, a small warm oil lamp in a wall alcove, olive branches visible through a narrow window. Beautiful stone architecture, no people, no modern furnishings. Cozy interior, distinct from outdoor garden and lake."
+    },
+    {
+      "name": "shepherd",
+      "prompt": "Use case: illustration-story. Production cover artwork for Sanctuary, a Catholic prayer and sleep app. Original premium hand-painted editorial illustration with delicate gouache texture, cinematic soft light, atmospheric depth. Landscape 1536x1024, full bleed. Deep midnight navy #081724, rich Sanctuary teal #0D3547, restrained luminous warm gold #E5C66A. Peaceful and welcoming, strong central subject that reads in a small card and survives a square crop. No text, lettering, numbers, logos, border, UI, watermark, or collage. Not a copy of another app's artwork. A luminous pastoral scene inspired by Psalm 23: a small flock of white sheep resting beside still turquoise water in a lush green meadow, a shepherd's wooden crook and folded cloak near a smooth rock, distant soft hills under the first stars. No human figures. Gold reflected light and tender atmosphere. Sheep are the clear distinctive subject."
+    },
+    {
+      "name": "evening-trust",
+      "prompt": "Use case: illustration-story. Production cover artwork for Sanctuary, a Catholic prayer and sleep app. Original premium hand-painted editorial illustration with delicate gouache texture, cinematic soft light, atmospheric depth. Landscape 1536x1024, full bleed. Deep midnight navy #081724, rich Sanctuary teal #0D3547, restrained luminous warm gold #E5C66A. Peaceful and welcoming, strong central subject that reads in a small card and survives a square crop. No text, lettering, numbers, logos, border, UI, watermark, or collage. Not a copy of another app's artwork. A tranquil ancient hillside courtyard under a huge deep-blue star-filled sky and a delicate crescent moon. An open small stone window has a single quiet warm light within; a woven prayer mat lies near the threshold, a slender cypress silhouette frames the view. Spacious twilight, contemplative Psalm 4 mood. No people, sheep, books, or prominent lantern; stars and window are the central visual identity."
+    },
+    {
+      "name": "rest-christ",
+      "prompt": "Use case: illustration-story. Production cover artwork for Sanctuary, a Catholic prayer and sleep app. Original premium hand-painted editorial illustration with delicate gouache texture, cinematic soft light, atmospheric depth. Landscape 1536x1024, full bleed. Deep midnight navy #081724, rich Sanctuary teal #0D3547, restrained luminous warm gold #E5C66A. Peaceful and welcoming, strong central subject that reads in a small card and survives a square crop. No text, lettering, numbers, logos, border, UI, watermark, or collage. Not a copy of another app's artwork. A contemplative sacred illustration of Jesus seen from behind at a respectful distance, wearing a simple ivory robe with muted teal mantle, seated on a smooth hillside rock beneath an olive branch, overlooking a wide quiet valley in the soft last gold light of evening. A plain wooden yoke rests gently on the earth nearby, a subtle reference to Matthew 11:28-30. Figure naturally proportioned, no visible facial detail, no dramatic gestures. Reassuring, still, no crowd, no text."
+    }
+  ],
+  "assets": [
+    {
+      "key": "garden-v1",
+      "file": "apps/api/src/main/resources/sleep-covers/garden-v1.jpg",
+      "sourceGeneratedFile": "exec-fbe6eadc-a409-4315-949d-4b4906cf594a.png",
+      "sha256": "76c03d0e7b1e519fd36ba9bb4c8f5049f28a8aa105daa109c8f3d6fbf5a4ca6e"
+    },
+    {
+      "key": "galilee-v1",
+      "file": "apps/api/src/main/resources/sleep-covers/galilee-v1.jpg",
+      "sourceGeneratedFile": "exec-06335d37-7d5f-4df1-9988-d71c5145c222.png",
+      "sha256": "ad3cfe6213e1c64ec41e451858fae816afe042097723352965bf45c82aae96b6"
+    },
+    {
+      "key": "bethlehem-v1",
+      "file": "apps/api/src/main/resources/sleep-covers/bethlehem-v1.jpg",
+      "sourceGeneratedFile": "exec-34746512-be7f-4a8b-91d8-5bf3cfa7d8e8.png",
+      "sha256": "d751b0e83879e893da00b8f964044f2e436820149de58fa2c7fa5dff17f1b6b0"
+    },
+    {
+      "key": "shepherd-v1",
+      "file": "apps/api/src/main/resources/sleep-covers/shepherd-v1.jpg",
+      "sourceGeneratedFile": "exec-b95082fe-3c20-4233-9366-14554d9dacd6.png",
+      "sha256": "35f434a81aea27e872b7b9191f949919405eeaff8d133aabbdb76e8ab2251119"
+    },
+    {
+      "key": "evening-trust-v1",
+      "file": "apps/api/src/main/resources/sleep-covers/evening-trust-v1.jpg",
+      "sourceGeneratedFile": "exec-447907f1-065c-4b16-8802-d7ad16e28232.png",
+      "sha256": "da37f650b53b5c8e6880c3f89cc0d640eba5e47c793e6011a899a5660cb94151"
+    },
+    {
+      "key": "rest-christ-v1",
+      "file": "apps/api/src/main/resources/sleep-covers/rest-christ-v1.jpg",
+      "sourceGeneratedFile": "exec-8f47d626-6c47-4bc3-9cd0-3a9e5b4b9a5a.png",
+      "sha256": "f13d8058643a24e947cb3eeac7dba2746ff624246dfc279b86725a4a13203088"
+    }
+  ]
+}

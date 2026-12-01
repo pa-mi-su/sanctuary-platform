@@ -1,0 +1,18 @@
+SANCTUARY — SLEEP SCRIPTURE RECORDING PACK
+
+Translation: Douay–Rheims Bible, Challoner revision.
+
+Each passage was checked against the chapter source listed in sources-and-recording-notes.json. This pack uses the public-domain Scripture wording; it does not claim ecclesiastical approval of Sanctuary or of our newly written prayers.
+
+Three short sessions:
+1. The Good Shepherd — Psalm 22:1–6 in the Douay–Rheims numbering, corresponding to Psalm 23 in many modern Bibles.
+2. An Evening Prayer of Trust — Psalm 4:2–10 in Douay–Rheims numbering. The psalm's introductory superscription is omitted.
+3. Rest in Christ — Matthew 11:28–30.
+
+The .txt file with each title includes bracketed pause directions. Do not read the bracketed instructions. The corresponding -spoken-only.txt file omits them. Source URLs and notes are not part of the recording.
+
+Read naturally and gently, around 100–115 words per minute. Keep the printed Scripture wording intact. Use a natural voice rather than a whisper. Record without music so editing stays simple.
+
+These are short readings, roughly 3–6 minutes each with the marked pauses. Rest in Christ is the shortest. They are not the 20–30 minute original fictional stories. Longer Scripture sessions can be prepared using additional passages.
+
+No audio has been generated and no app, database, or published catalog was changed for this recording pack. Attach the approved transcript, exact reference and translation when preparing the app draft, then add the cover and actual recording before publication.
