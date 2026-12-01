@@ -721,9 +721,9 @@ private struct SleepStoryPlayer: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack {
+                        FloatingBackButton { dismiss() }.accessibilityLabel(localization.t("common.back"))
+                        Spacer(minLength: 16)
                         Label(localization.t("sleep.membersTitle"), systemImage: "lock.fill").font(.caption).foregroundStyle(AppTheme.glowGold)
-                        Spacer()
-                        Button(localization.t("common.close")) { dismiss() }.buttonStyle(.bordered)
                     }
                     AsyncImage(url: URL(string: current.imageUrl)) { image in image.resizable().scaledToFit() }
                         placeholder: { AppTheme.cardBackgroundSoft }
@@ -770,10 +770,11 @@ private struct SleepStoryPlayer: View {
             }
             }
         }.foregroundStyle(.white).tint(AppTheme.glowBlue)
+        .leftEdgeSwipeBack(enabled: !showUnlock && accessMode == nil) { dismiss() }
         .confirmationDialog(localization.t("sleep.unlock"), isPresented: $showUnlock, titleVisibility: .visible) {
             Button(localization.t("sleep.login")) { accessMode = "login" }
             Button(localization.t("sleep.register")) { accessMode = "register" }
-            Button(localization.t("sleep.dismiss"), role: .cancel) { showUnlock = false }
+            Button(localization.t("sleep.dismiss")) { showUnlock = false }
         } message: { Text(localization.t("sleep.unlockBody")) }
         .sheet(isPresented: Binding(get: { accessMode != nil }, set: { if !$0 { accessMode = nil } })) {
             AccountAccessView(startAtRegistration: accessMode == "register", startAtLogin: accessMode == "login")

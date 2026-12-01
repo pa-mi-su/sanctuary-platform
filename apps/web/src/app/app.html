@@ -118,7 +118,7 @@
     </section>
   }
 
-  <div class="app-shell">
+  <div class="app-shell" appEdgeBack (edgeBack)="backOneScreen()">
     <main class="phone-frame">
       <app-header
         [currentTab]="facade.currentTab()"

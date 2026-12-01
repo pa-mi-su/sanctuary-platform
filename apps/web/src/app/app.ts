@@ -1,3 +1,4 @@
+import { EdgeBackDirective } from './core/navigation/edge-back.directive';
 import { AnnouncementsPageComponent } from './pages/announcements-page.component';
 import { AnnouncementInboxService } from './core/state/announcement-inbox.service';
 import { RouterOutlet } from '@angular/router';
@@ -20,6 +21,7 @@ import { AppShellFacade } from './core/state/app-shell.facade';
   selector: 'app-root',
   standalone: true,
   imports: [
+    EdgeBackDirective,
     RouterOutlet,
     HomePageComponent,
     AppHeaderComponent,
@@ -39,6 +41,12 @@ import { AppShellFacade } from './core/state/app-shell.facade';
   styleUrl: './app.scss',
 })
 export class App {
+  protected backOneScreen(): void {
+    if (this.overlay() === 'settings' && this.settingsSection()) { this.settingsSection.set(null); return; }
+    if (this.overlay()) { this.overlay.set(null); return; }
+    if (this.facade.activeLegalDocument()) { this.facade.closeLegalDocument(); return; }
+    if (['about','intentions','patronage','prayers','rosaries','auth'].includes(this.facade.currentTab())) this.facade.setTab('home');
+  }
   protected settingsText(en: string, es: string, pl: string): string {
     return this.facade.language() === 'es' ? es : this.facade.language() === 'pl' ? pl : en;
   }

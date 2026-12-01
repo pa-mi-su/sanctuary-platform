@@ -20,17 +20,18 @@ struct FloatingBackButton: View {
 }
 
 extension View {
-    func leftEdgeSwipeBack(_ action: @escaping () -> Void) -> some View {
+    func leftEdgeSwipeBack(enabled: Bool = true, _ action: @escaping () -> Void) -> some View {
         simultaneousGesture(
-            DragGesture(minimumDistance: 22, coordinateSpace: .local)
+            DragGesture(minimumDistance: 14, coordinateSpace: .global)
                 .onEnded { value in
-                    guard value.startLocation.x <= 32,
-                          value.translation.width >= 80,
-                          abs(value.translation.height) < 70 else {
-                        return
-                    }
+                    guard enabled, completesLeftEdgeBack(
+                        startX: value.startLocation.x,
+                        horizontal: value.translation.width,
+                        vertical: value.translation.height
+                    ) else { return }
                     action()
-                }
+                },
+            including: enabled ? .all : .subviews
         )
     }
 }

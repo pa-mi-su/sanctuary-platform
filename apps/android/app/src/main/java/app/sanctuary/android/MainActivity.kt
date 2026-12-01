@@ -6,6 +6,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
@@ -61,6 +62,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Arrangement
@@ -198,6 +203,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import androidx.lifecycle.findViewTreeViewModelStoreOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.findViewTreeSavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import androidx.compose.ui.semantics.dialog
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.core.content.ContextCompat
@@ -240,6 +254,21 @@ import kotlinx.coroutines.launch
 
 private fun Modifier.sanctuaryCardShadow(shape: RoundedCornerShape = RoundedCornerShape(24.dp)) =
     this.shadow(14.dp, shape, clip = false)
+
+internal fun Modifier.leftEdgeSwipeBack(enabled: Boolean = true, onBack: () -> Unit): Modifier =
+    if (!enabled) this else pointerInput(onBack) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (down.position.x > 24.dp.toPx()) return@awaitEachGesture
+            val start = down.position
+            val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
+                if (over > 0 && kotlin.math.abs(change.position.y - start.y) < change.position.x - start.x) change.consume()
+            } ?: return@awaitEachGesture
+            var last = drag.position
+            val completed = horizontalDrag(drag.id) { change -> last = change.position; change.consume() }
+            if (completed && completesLeftEdgeBack(start.x / density, (last.x - start.x) / density, (last.y - start.y) / density)) onBack()
+        }
+    }
 
 private fun Modifier.calendarDaySwipe(
     enabled: Boolean,
@@ -334,7 +363,7 @@ private fun shareContent(context: android.content.Context, title: String, messag
     context.startActivity(Intent.createChooser(sendIntent, "Share"))
 }
 
-private enum class AuthStep {
+internal enum class AuthStep {
     Landing,
     Login,
     Register,
@@ -449,7 +478,7 @@ internal enum class HomeAction(
     )
 }
 
-private enum class TermSearchMode {
+internal enum class TermSearchMode {
     Intentions,
     Patronage
 }
@@ -715,7 +744,7 @@ private fun AccountAccessScreen(
     }
 
     val isBusy = session.status == SessionStatus.Loading
-    BackHandler(enabled = step != AuthStep.Landing && !isBusy) {
+    fun goBack() {
         navigate(when (step) {
             AuthStep.Confirm -> AuthStep.Register
             AuthStep.ResetPassword -> AuthStep.ForgotPassword
@@ -723,6 +752,7 @@ private fun AccountAccessScreen(
             else -> AuthStep.Landing
         })
     }
+    BackHandler(enabled = step != AuthStep.Landing && !isBusy, onBack = ::goBack)
     val l10n = sanctuaryStrings()
     val introTitle = if (embedded) l10n.t("auth.chooseWay") else l10n.t("auth.androidTitle")
     val introBody = if (embedded) {
@@ -731,6 +761,7 @@ private fun AccountAccessScreen(
         l10n.t("auth.androidIntro")
     }
 
+    Box(Modifier.fillMaxWidth().leftEdgeSwipeBack(enabled = step != AuthStep.Landing && !isBusy, onBack = ::goBack)) {
     if (embedded) {
         MeAccountCard {
             AccountAccessContent(
@@ -815,6 +846,7 @@ private fun AccountAccessScreen(
                 )
             }
         }
+    }
     }
 }
 
@@ -1529,9 +1561,10 @@ private fun AuthenticatedShell(
                 onClearSelectedIntentionTerm()
             }
 
-            SanctuaryModalSheet(onDismissRequest = { closeIntentionsSearch() }) {
+            SanctuaryModalSheet(onDismissRequest = { closeIntentionsSearch() }, scrollContent = false, showBackControl = false) {
                 TermSearchSheet(
                     title = l10n.t("search.intentionsTitle"),
+                    onBack = { closeIntentionsSearch() },
                     query = intentionTerms.query,
                     prompt = l10n.t("search.intentionsPrompt"),
                     state = intentionTerms,
@@ -1560,9 +1593,10 @@ private fun AuthenticatedShell(
                 onClearSelectedPatronageTerm()
             }
 
-            SanctuaryModalSheet(onDismissRequest = { closePatronageSearch() }) {
+            SanctuaryModalSheet(onDismissRequest = { closePatronageSearch() }, scrollContent = false, showBackControl = false) {
                 TermSearchSheet(
                     title = l10n.t("search.patronageTitle"),
+                    onBack = { closePatronageSearch() },
                     query = patronageTerms.query,
                     prompt = l10n.t("search.patronagePrompt"),
                     state = patronageTerms,
@@ -2620,7 +2654,7 @@ private fun MeHeaderAction(title: String, icon: ImageVector, unread: Boolean = f
 private fun SanctuarySlidePage(visible: Boolean, onBack: () -> Unit, content: @Composable () -> Unit) {
     BackHandler(enabled=visible, onBack=onBack)
     AnimatedVisibility(visible=visible, enter=slideInHorizontally(tween(280)) { it }, exit=slideOutHorizontally(tween(280)) { it }) {
-        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(SanctuaryGradientTop,SanctuaryGradientMid,SanctuaryGradientBottom))).statusBarsPadding().navigationBarsPadding()) {
+        Box(Modifier.fillMaxSize().leftEdgeSwipeBack(onBack = onBack).background(Brush.linearGradient(listOf(SanctuaryGradientTop,SanctuaryGradientMid,SanctuaryGradientBottom))).statusBarsPadding().navigationBarsPadding()) {
             content()
             Surface(onClick=onBack, modifier=Modifier.align(Alignment.TopStart).padding(start=18.dp,top=12.dp).size(42.dp),
                 color=SanctuaryCard, shape=CircleShape, border=BorderStroke(1.dp,SanctuaryCardBorder)) {
@@ -3472,6 +3506,7 @@ private fun ContentCard(
     detail: String?,
     imageUrl: String? = null,
     imageUrls: List<String> = emptyList(),
+    compact: Boolean = false,
     onClick: () -> Unit
 ) {
     Card(
@@ -3482,7 +3517,7 @@ private fun ContentCard(
         onClick = onClick
     ) {
         Row(
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = if (compact) 16.dp else 18.dp, vertical = if (compact) 15.dp else 18.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.Top
         ) {
@@ -3490,23 +3525,23 @@ private fun ContentCard(
                 ThumbnailStack(
                     imageUrls = imageUrls,
                     contentDescription = title,
-                    modifier = Modifier.size(82.dp)
+                    modifier = if (compact) Modifier.width(82.dp).height(88.dp) else Modifier.size(82.dp)
                 )
             } else {
                 ThumbnailImage(
                     imageUrl = imageUrl,
                     contentDescription = title,
-                    modifier = Modifier.size(82.dp),
+                    modifier = if (compact) Modifier.width(64.dp).height(88.dp) else Modifier.size(82.dp),
                     shape = RoundedCornerShape(18.dp)
                 )
             }
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
             ) {
-                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = if (compact) 20.sp else 18.sp, maxLines = if (compact) 2 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
                 detail?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, color = Color(0xFF7AC8EA), style = MaterialTheme.typography.labelLarge)
+                    Text(it, color = Color(0xFF7AC8EA), style = MaterialTheme.typography.labelLarge, maxLines = if (compact) 3 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
                 }
                 subtitle?.takeIf { it.isNotBlank() }?.let {
                     Text(
@@ -3519,7 +3554,7 @@ private fun ContentCard(
                 }
             }
             Icon(
-                imageVector = Icons.Filled.SouthEast,
+                imageVector = if (compact) Icons.Filled.ChevronRight else Icons.Filled.SouthEast,
                 contentDescription = null,
                 tint = Color(0xFFBCC9D6)
             )
@@ -3583,6 +3618,73 @@ private fun DetailSheetScaffold(
 }
 
 @Composable
+private fun SanctuaryFullScreenDialog(onDismissRequest: () -> Unit, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val parentView = LocalView.current
+    val parentComposition = androidx.compose.runtime.rememberCompositionContext()
+    val dialogViewId = rememberSaveable { View.generateViewId() }
+    val currentContent by androidx.compose.runtime.rememberUpdatedState(content)
+    val currentDismiss by androidx.compose.runtime.rememberUpdatedState(onDismissRequest)
+    val page = remember(context, parentView) {
+        val dialog = androidx.activity.ComponentDialog(context, R.style.Theme_Sanctuary_FullScreenDialog)
+        val window = requireNotNull(dialog.window)
+        window.requestFeature(android.view.Window.FEATURE_NO_TITLE)
+        window.setBackgroundDrawableResource(android.R.color.transparent)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        // Preserve a secure parent window; changing presentation must not expose it.
+        val parentFlags = (parentView.rootView.layoutParams as? android.view.WindowManager.LayoutParams)?.flags ?: 0
+        if (parentFlags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        val compose = object : androidx.compose.ui.platform.AbstractComposeView(dialog.context), DialogWindowProvider {
+            override val window: android.view.Window get() = requireNotNull(dialog.window)
+            @Composable override fun Content() { Box(Modifier.semantics { dialog() }) { BlendedDialogSystemBars(); currentContent() } }
+        }
+        compose.id = dialogViewId
+        compose.setParentCompositionContext(parentComposition)
+        dialog.setContentView(compose)
+        compose.setViewTreeLifecycleOwner(parentView.findViewTreeLifecycleOwner())
+        compose.setViewTreeViewModelStoreOwner(parentView.findViewTreeViewModelStoreOwner())
+        compose.setViewTreeSavedStateRegistryOwner(parentView.findViewTreeSavedStateRegistryOwner())
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.setOnCancelListener { currentDismiss() }
+        dialog.onBackPressedDispatcher.addCallback(object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { currentDismiss() }
+        })
+        Pair(dialog, compose)
+    }
+    DisposableEffect(page) {
+        page.first.show()
+        page.first.window?.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+        onDispose { page.first.dismiss(); page.second.disposeComposition() }
+    }
+}
+
+@Suppress("DEPRECATION")
+@Composable
+private fun BlendedDialogSystemBars() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = (view.parent as? DialogWindowProvider)?.window
+        val status = window?.statusBarColor
+        val navigation = window?.navigationBarColor
+        val contrast = if (Build.VERSION.SDK_INT >= 29) window?.isStatusBarContrastEnforced else null
+        if (window != null) {
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            if (Build.VERSION.SDK_INT >= 29) window.isStatusBarContrastEnforced = false
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
+        }
+        onDispose {
+            if (window != null) {
+                if (status != null) window.statusBarColor = status
+                if (navigation != null) window.navigationBarColor = navigation
+                if (contrast != null && Build.VERSION.SDK_INT >= 29) window.isStatusBarContrastEnforced = contrast
+            }
+        }
+    }
+}
+
+@Composable
 private fun SanctuaryModalSheet(
     onDismissRequest: () -> Unit,
     heroContent: Boolean = false,
@@ -3590,17 +3692,11 @@ private fun SanctuaryModalSheet(
     showBackControl: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Dialog(
-        onDismissRequest = onDismissRequest,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = false
-        )
-    ) {
+    SanctuaryFullScreenDialog(onDismissRequest = onDismissRequest) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .leftEdgeSwipeBack(onBack = onDismissRequest)
                 .background(
                     Brush.linearGradient(
                         listOf(
@@ -4214,6 +4310,7 @@ private fun ExpandedPrayerImageDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .leftEdgeSwipeBack(onBack = onDismiss)
                 .background(Color.Black.copy(alpha = 0.94f))
                 .clickable { onDismiss() },
             contentAlignment = Alignment.Center
@@ -4419,8 +4516,9 @@ private fun resolveImageUrl(imageUrl: String?): String? =
     }
 
 @Composable
-private fun TermSearchSheet(
+internal fun TermSearchSheet(
     title: String,
+    onBack: () -> Unit,
     query: String,
     prompt: String,
     state: TermSearchUiState,
@@ -4434,84 +4532,61 @@ private fun TermSearchSheet(
 ) {
     val l10n = sanctuaryStrings()
 
-    LaunchedEffect(query) {
-        delay(250)
-        onSubmit()
+    // Reuse the same header, live search field and bounded list as Saints/Novenas.
+    val rows: List<Any> = when {
+        state.selectedTerm == null -> state.terms
+        mode == TermSearchMode.Intentions -> state.novenas
+        else -> state.saints
     }
-
-    DetailSheetScaffold(title = title) {
-        SearchCard(
-            title = prompt,
-            query = query,
-            onQueryChanged = onQueryChanged,
-            onSubmit = onSubmit
-        )
-        state.selectedTerm?.let { term ->
-            DetailSectionCard(title = term.label) {
-                SecondaryButton(
-                    title = l10n.t("common.back"),
-                    isBusy = false,
-                    onClick = onClearSelectedTerm
-                )
+    SearchListSheet(
+        title = title,
+        onBack = onBack,
+        placeholder = prompt,
+        query = query,
+        onQueryChanged = onQueryChanged,
+        onSubmit = onSubmit,
+        isLoading = state.isLoading,
+        error = state.error,
+        emptyLabel = title,
+        items = rows,
+        selectionHeader = {
+            state.selectedTerm?.let { term ->
+                Card(
+                    onClick = onClearSelectedTerm,
+                    shape = RoundedCornerShape(22.dp),
+                    border = BorderStroke(1.dp, SanctuaryCardBorder),
+                    colors = CardDefaults.cardColors(containerColor = SanctuaryCard)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = l10n.t("common.back"), tint = Color.White,
+                            modifier = Modifier.size(34.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(term.label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text(termResultLabel(term, l10n), color = Color(0xFFD0DFEA), fontSize = 13.sp,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
             }
         }
-        when {
-            state.isLoading -> InlineLoading(l10n.t("inline.loading"))
-            state.error != null -> Banner(state.error, isError = true)
-            state.selectedTerm == null && state.terms.isEmpty() -> Text(title, color = Color(0xFFD0DFEA))
-            state.selectedTerm == null -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 560.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 8.dp)
-            ) {
-                items(state.terms) { term ->
-                    ContentCard(
-                        title = term.label,
-                        subtitle = termResultLabel(term, l10n),
-                        detail = null,
-                        imageUrls = term.imageUrls,
-                        onClick = { onSelectTerm(term) }
-                    )
-                }
-            }
-            mode == TermSearchMode.Intentions && state.novenas.isEmpty() -> Text(title, color = Color(0xFFD0DFEA))
-            mode == TermSearchMode.Intentions -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 560.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 8.dp)
-            ) {
-                items(state.novenas) { novena ->
-                    ContentCard(
-                        title = novena.title,
-                        subtitle = novena.description,
-                        detail = novena.intentions.take(3).joinToString(" • ").ifBlank { "${novena.durationDays}-day novena" },
-                        imageUrl = novena.imageUrl,
-                        onClick = { onOpenNovena(novena.slug) }
-                    )
-                }
-            }
-            state.saints.isEmpty() -> Text(title, color = Color(0xFFD0DFEA))
-            else -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 560.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 8.dp)
-            ) {
-                items(state.saints) { saint ->
-                    ContentCard(
-                        title = saint.name,
-                        subtitle = saint.summary ?: l10n.t("home.saintsSubtitle"),
-                        detail = saint.patronages.take(3).joinToString(" • ").ifBlank { saint.feastLabel },
-                        imageUrl = saint.imageUrl,
-                        onClick = { onOpenSaint(saint.slug) }
-                    )
-                }
-            }
+    ) { item ->
+        when (item) {
+            is SearchTerm -> ContentCard(
+                title = item.label, subtitle = termResultLabel(item, l10n), detail = null,
+                imageUrls = item.imageUrls, compact = true, onClick = { onSelectTerm(item) })
+            is app.sanctuary.android.data.NovenaSummary -> ContentCard(
+                title = item.title, subtitle = item.description,
+                detail = "${item.durationDays}-day novena", imageUrl = item.imageUrl,
+                compact = true, onClick = { onOpenNovena(item.slug) })
+            is app.sanctuary.android.data.SaintSummary -> ContentCard(
+                title = item.name, subtitle = item.summary,
+                detail = item.patronages.take(3).joinToString(" • "), imageUrl = item.imageUrl,
+                compact = true, onClick = { onOpenSaint(item.slug) })
         }
     }
 }
@@ -4538,6 +4613,7 @@ internal fun <T> SearchListSheet(
     error: String?,
     emptyLabel: String,
     items: List<T>,
+    selectionHeader: @Composable () -> Unit = {},
     itemContent: @Composable (T) -> Unit
 ) {
     val l10n = sanctuaryStrings()
@@ -4592,6 +4668,7 @@ internal fun <T> SearchListSheet(
             shape = RoundedCornerShape(28.dp),
             modifier = Modifier.fillMaxWidth()
         )
+        selectionHeader()
         Text(
             text = "${items.size} ${l10n.t("search.results")}",
             color = Color.White.copy(alpha = 0.92f),
@@ -6320,7 +6397,7 @@ internal fun SleepGuestSession(onSignIn: () -> Unit, onRegister: () -> Unit) {
     }
     if (showUnlock) {
         Dialog(onDismissRequest = { showUnlock = false }) {
-            androidx.compose.material3.Surface(shape = RoundedCornerShape(24.dp), color = SanctuaryGradientTop, modifier = Modifier.widthIn(max = 420.dp)) {
+            androidx.compose.material3.Surface(shape = RoundedCornerShape(24.dp), color = SanctuaryGradientTop, modifier = Modifier.widthIn(max = 420.dp).leftEdgeSwipeBack { showUnlock = false }) {
                 SleepUnlockActions(onSignIn = { showUnlock = false; onSignIn() }, onRegister = { showUnlock = false; onRegister() }, onDismiss = { showUnlock = false })
             }
         }
@@ -6328,7 +6405,21 @@ internal fun SleepGuestSession(onSignIn: () -> Unit, onRegister: () -> Unit) {
 }
 
 @Composable
-private fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock: (AuthStep) -> Unit, load: suspend (SleepStory) -> SleepStory, onDismiss: () -> Unit) {
+internal fun SleepDetailHeader(onBack: () -> Unit) {
+    val strings = sanctuaryStrings()
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack, modifier = Modifier.size(48.dp).background(Color.White.copy(alpha = 0.08f), CircleShape)) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.t("common.back"), tint = Color.White)
+        }
+        Spacer(Modifier.weight(1f))
+        Icon(Icons.Filled.Lock, contentDescription = null, tint = Color(0xFFE5C66A), modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(strings.t("sleep.membersTitle"), color = Color(0xFFE5C66A), fontSize = 14.sp)
+    }
+}
+
+@Composable
+internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock: (AuthStep) -> Unit, load: suspend (SleepStory) -> SleepStory, onDismiss: () -> Unit) {
     val strings = sanctuaryStrings()
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     var detail by remember(story.id) { mutableStateOf<SleepStory?>(null) }
@@ -6359,14 +6450,11 @@ private fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock: 
     }
     LaunchedEffect(player, ready) { while (ready) { position = runCatching { player.currentPosition / 1000f }.getOrDefault(0f); delay(500) } }
     fun clock(value: Float): String { val seconds = value.toInt().coerceAtLeast(0); return "%d:%02d".format(seconds / 60, seconds % 60) }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    SanctuaryFullScreenDialog(onDismissRequest = onDismiss) {
+        Box(Modifier.fillMaxSize().testTag("sleep-detail-page").leftEdgeSwipeBack(onBack = onDismiss), contentAlignment = Alignment.TopCenter) {
             SanctuaryBackdrop()
             Column(Modifier.widthIn(max = 760.dp).fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(strings.t("sleep.membersTitle"), color = Color(0xFFE5C66A), modifier = Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) { Text(strings.t("common.close"), color = Color.White) }
-                }
+                SleepDetailHeader(onDismiss)
                 AsyncImage(model = current.imageUrl, contentDescription = null, contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).aspectRatio(1.5f).clip(RoundedCornerShape(20.dp)).border(1.dp, Color(0xFFE5C66A).copy(alpha = 0.5f), RoundedCornerShape(20.dp)))
                 Text(strings.t(if (current.kind == "scripture") "sleep.scriptureReading" else "sleep.originalStory"), color = Color(0xFFE5C66A), fontSize = 12.sp)

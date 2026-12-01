@@ -96,6 +96,16 @@ describe('Web Home carousel', () => {
     c.openSleep(item);fixture.detectChanges();expect(detail).toHaveBeenCalled();
     fixture.componentRef.setInput('isAuthenticated',false);fixture.detectChanges();expect(c.player()).toBeNull();fixture.destroy();
   });
+  it('puts Back on the story header and edge-back dismisses only the top screen',()=>{
+    const f=TestBed.createComponent(HomePageComponent);f.detectChanges();const c=f.componentInstance;
+    c.openSleep({id:'one',slug:'one',title:'Edge story',imageUrl:'https://example.org/cover.jpg',audioUrl:''});f.detectChanges();
+    const root=f.nativeElement as HTMLElement;expect(root.querySelector('.detail-back')?.getAttribute('aria-label')).toBe('Back');
+    expect(root.querySelector('.sleep-detail header span')?.textContent).toContain('Members only');
+    root.querySelector<HTMLButtonElement>('.play-session')!.click();f.detectChanges();
+    const edge=(el:Element)=>{for(const [type,x] of [['pointerdown',1],['pointerup',60]] as const){const e=new Event(type,{bubbles:true});Object.assign(e,{clientX:x,clientY:80,pointerId:1,pointerType:'touch'});el.dispatchEvent(e);}};
+    edge(root.querySelector('.unlock-overlay')!);f.detectChanges();expect(c.showSleepUnlock()).toBe(false);expect(c.player()?.id).toBe('one');
+    edge(root.querySelector('.sleep-detail')!);f.detectChanges();expect(c.player()).toBeNull();f.destroy();
+  });
   it('opens a member-only coming-soon screen with a transcript and no audio element', () => {
     const item = { id:'preview',slug:'preview',title:'Prepared story',imageUrl:'https://example.org/cover.jpg',audioUrl:'',availability:'coming_soon',description:'A peaceful story',transcript:'Complete script' };
     TestBed.overrideProvider(SanctuaryApiService, { useValue: { listSaints: () => of([]), getSleepStories: (_lang: string,kind: string) => of(kind === 'scripture' ? [] : [item]), sleepStoryDetail: () => of(item) } });

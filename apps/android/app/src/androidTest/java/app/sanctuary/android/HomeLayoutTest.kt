@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
@@ -15,6 +16,63 @@ import org.junit.Test
 
 class HomeLayoutTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun sleepHeaderUsesBackOnLeftAndMemberBadgeOnRight() {
+        var backed=false
+        compose.setContent { MaterialTheme { SleepDetailHeader { backed=true } } }
+        compose.onNodeWithText("Close").assertDoesNotExist()
+        compose.onNodeWithText("Members only").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.runOnIdle { assertEquals(true,backed) }
+    }
+
+    @Test fun shortEdgeSwipeReturnsButInteriorAndVerticalSwipesDoNot() {
+        var backs=0
+        compose.setContent { MaterialTheme { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().leftEdgeSwipeBack { backs++ }.then(Modifier.testTag("edge-page"))) } }
+        compose.onNodeWithTag("edge-page").performTouchInput { swipe(androidx.compose.ui.geometry.Offset(2f,100f),androidx.compose.ui.geometry.Offset(180f,105f),250) }
+        compose.runOnIdle { assertEquals(1,backs) }
+        compose.onNodeWithTag("edge-page").performTouchInput { swipe(androidx.compose.ui.geometry.Offset(2f,100f),androidx.compose.ui.geometry.Offset(20f,400f),250) }
+        compose.runOnIdle { assertEquals(1,backs) }
+    }
+
+    @Test fun fullScreenSleepDetailBlendsBarsAndSupportsEdgeBack() {
+        val open=mutableStateOf(true)
+        val story=app.sanctuary.android.data.SleepStory("detail","detail","Prepared Scripture","","",kind="scripture",scriptureReference="Psalm 22",bibleTranslation="Douay–Rheims",description="A peaceful reading",availability="coming_soon")
+        compose.setContent { app.sanctuary.android.ui.theme.SanctuaryTheme {
+            if(open.value) SleepStoryAudioPlayer(story,member=false,onUnlock={},load={it},onDismiss={open.value=false})
+        } }
+        compose.onNodeWithText("Prepared Scripture").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").assertIsDisplayed()
+        compose.waitForIdle()
+        val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        instrumentation.uiAutomation.waitForIdle(500,5000)
+        val screenshot=instrumentation.uiAutomation.takeScreenshot()
+        val resources=instrumentation.targetContext.resources
+        val statusId=resources.getIdentifier("status_bar_height","dimen","android")
+        val statusHeight=resources.getDimensionPixelSize(statusId)
+        val above=screenshot.getPixel(5,statusHeight-2)
+        val below=screenshot.getPixel(5,statusHeight+2)
+        // A solid status strip creates a sharp colour jump; the backdrop is smooth.
+        org.junit.Assert.assertTrue(kotlin.math.abs(android.graphics.Color.red(above)-android.graphics.Color.red(below))<=8)
+        org.junit.Assert.assertTrue(kotlin.math.abs(android.graphics.Color.green(above)-android.graphics.Color.green(below))<=8)
+        org.junit.Assert.assertTrue(kotlin.math.abs(android.graphics.Color.blue(above)-android.graphics.Color.blue(below))<=8)
+        val file=java.io.File(instrumentation.targetContext.getExternalFilesDir(null),"sleep-detail-header.png")
+        java.io.FileOutputStream(file).use { screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) }
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("cp ${file.absolutePath} /data/local/tmp/sanctuary-sleep-detail-header.png")).use { it.readBytes() }
+        compose.onNodeWithText("Play Session").performClick()
+        compose.onNodeWithText("Unlock with a free account").assertIsDisplayed()
+        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        instrumentation.uiAutomation.waitForIdle(200,3000)
+        compose.onNodeWithText("Unlock with a free account").assertDoesNotExist()
+        compose.onNodeWithText("Prepared Scripture").assertIsDisplayed()
+        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        instrumentation.uiAutomation.waitForIdle(200,3000)
+        compose.onNodeWithText("Prepared Scripture").assertDoesNotExist()
+        compose.runOnIdle { open.value=true }
+        compose.onNodeWithText("Prepared Scripture").assertIsDisplayed()
+        compose.onNodeWithTag("sleep-detail-page").performTouchInput { swipe(androidx.compose.ui.geometry.Offset(2f,400f),androidx.compose.ui.geometry.Offset(220f,405f),250) }
+        compose.onNodeWithText("Prepared Scripture").assertDoesNotExist()
+    }
 
     @Test fun miniCarouselsOpenAllFiveDestinations() {
         var opened: HomeAction? = null
