@@ -1,3 +1,4 @@
+import { EdgeBackDirective } from '../core/navigation/edge-back.directive';
 import { Component, input, output } from '@angular/core';
 import type { ProtectedAccountAction } from '../core/state/app-shell.facade';
 import { NovenaDayDetail, NovenaDetail, PrayerDetail, SaintDetail } from '../core/api/sanctuary-api.service';
@@ -15,10 +16,11 @@ type AppLanguage = 'en' | 'es' | 'pl';
 @Component({
   selector: 'app-content-detail-modal',
   standalone: true,
+  imports: [EdgeBackDirective],
   styleUrl: './content-detail-modal.component.scss',
   template: `
     <div class="modal-backdrop" (click)="close.emit()"></div>
-    <section class="detail-modal glass-card" aria-label="Content detail">
+    <section appEdgeBack (edgeBack)="close.emit()" class="detail-modal glass-card" aria-label="Content detail">
       <div class="about-header">
         <h2>
           @if (saintDetail()) {

@@ -130,6 +130,7 @@ struct AccountAccessView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
         .appGlassCard(cornerRadius: 28)
+        .leftEdgeSwipeBack(enabled: step != .landing && !isBusy, goBack)
         .onReceive(accountStore.$pendingConfirmationEmail) { newValue in
             if newValue != nil {
                 step = .confirm

@@ -226,6 +226,7 @@ struct AboutDocumentView: View {
         .padding(.leading, 18).padding(.top, 12)
     }
     .toolbar(.hidden, for: .navigationBar)
+    .leftEdgeSwipeBack(dismiss.callAsFunction)
   }
 
   private var title: String {

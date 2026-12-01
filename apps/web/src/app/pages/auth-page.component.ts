@@ -1,3 +1,4 @@
+import { EdgeBackDirective } from '../core/navigation/edge-back.directive';
 import { Component, OnDestroy, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -9,10 +10,10 @@ type AuthStep = 'landing' | 'login' | 'register' | 'confirm' | 'forgot' | 'reset
 @Component({
   selector: 'app-auth-page',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, EdgeBackDirective],
   styleUrl: './auth-page.component.scss',
   template: `
-    <section class="screen-card auth-screen glass-card">
+    <section appEdgeBack [edgeBackEnabled]="step() !== 'landing' && !pending()" (edgeBack)="goBack()" class="screen-card auth-screen glass-card">
       <div class="auth-layout">
         <div class="auth-copy">
           <p class="eyebrow">{{ t('Sanctuary account', 'Cuenta de Sanctuary', 'Konto Sanctuary') }}</p>

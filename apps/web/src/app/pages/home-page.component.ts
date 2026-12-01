@@ -1,3 +1,4 @@
+import { EdgeBackDirective } from '../core/navigation/edge-back.directive';
 import { Component, computed, effect, inject, input, OnDestroy, output, signal, viewChild, ElementRef, untracked } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { SanctuaryApiService, SaintSummary, SleepStory } from '../core/api/sanctuary-api.service';
@@ -19,7 +20,7 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
   return choices[Math.floor(Math.random() * choices.length)] ?? null;
 }
 @Component({
-  selector: 'app-home-page', standalone: true, styleUrl: './home-page.component.scss',
+  selector: 'app-home-page', standalone: true, imports: [EdgeBackDirective], styleUrl: './home-page.component.scss',
   template: `
     <div class="home-page">
       <header class="home-heading"><h1>{{ t('Home', 'Inicio', 'Start') }}</h1>
@@ -71,8 +72,8 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
         }
       }
       @if (player(); as story) {
-        <dialog #sleepDialog class="sleep-detail" (cancel)="cancelSleep($event)" [attr.aria-label]="story.title">
-          <header><span>{{ t('Members only', 'Solo para miembros', 'Tylko dla zarejestrowanych') }}</span><button type="button" (click)="closeSleep()">{{ t('Close', 'Cerrar', 'Zamknij') }}</button></header>
+        <dialog #sleepDialog appEdgeBack (edgeBack)="closeSleep()" class="sleep-detail" (cancel)="cancelSleep($event)" [attr.aria-label]="story.title">
+          <header><button type="button" class="detail-back" [attr.aria-label]="t('Back', 'Volver', 'Wstecz')" (click)="closeSleep()">←</button><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="12" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg> {{ t('Members only', 'Solo para miembros', 'Tylko dla zarejestrowanych') }}</span></header>
           <img class="sleep-cover" [src]="story.imageUrl" alt="" referrerpolicy="no-referrer" />
           <p class="sleep-category">{{ story.kind === 'scripture' ? t('Scripture reading', 'Lectura de la Biblia', 'Czytanie Pisma Świętego') : t('Original devotional story', 'Relato devocional original', 'Oryginalna opowieść religijna') }}</p>
           <h2>{{ story.title }}</h2><p>{{ story.description }}</p>
@@ -90,7 +91,7 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
           @if (audioFailed() || detailFailed()) { <button type="button" (click)="openSleep(story)">{{ t('Try again', 'Inténtalo de nuevo', 'Spróbuj ponownie') }}</button> }
           @if (isAuthenticated() && story.transcript) { <details><summary>{{ t('Read transcript', 'Leer el texto', 'Przeczytaj tekst') }}</summary><div class="sleep-transcript">{{ story.transcript }}</div></details> }
           @if (showSleepUnlock()) {
-            <dialog #unlockDialog class="unlock-overlay" [attr.aria-label]="t('Unlock with a free account', 'Desbloquea con una cuenta gratuita', 'Odblokuj z bezpłatnym kontem')" (cancel)="$event.preventDefault(); $event.stopPropagation(); dismissSleepUnlock()" (close)="showSleepUnlock.set(false)">
+            <dialog #unlockDialog appEdgeBack (edgeBack)="dismissSleepUnlock()" class="unlock-overlay" [attr.aria-label]="t('Unlock with a free account', 'Desbloquea con una cuenta gratuita', 'Odblokuj z bezpłatnym kontem')" (cancel)="$event.preventDefault(); $event.stopPropagation(); dismissSleepUnlock()" (close)="showSleepUnlock.set(false)">
               <div [attr.aria-label]="t('Unlock with a free account', 'Desbloquea con una cuenta gratuita', 'Odblokuj z bezpłatnym kontem')" class="sleep-unlock">
                 <h3>{{ t('Unlock with a free account', 'Desbloquea con una cuenta gratuita', 'Odblokuj z bezpłatnym kontem') }}</h3>
                 <p>{{ t('Register or sign in to listen and read the full transcript.', 'Regístrate o inicia sesión para escuchar y leer el texto completo.', 'Zarejestruj się lub zaloguj, aby słuchać i czytać pełny tekst.') }}</p>
