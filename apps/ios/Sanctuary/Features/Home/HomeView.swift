@@ -1,6 +1,7 @@
 import SwiftUI
 import AVKit
 import Combine
+import UIKit
 
 struct HomeView: View {
     let environment: AppEnvironment
@@ -384,7 +385,7 @@ private struct HomeFeaturedCarousel: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @ScaledMetric(relativeTo: .body) private var heroHeight: CGFloat = 470
-    @GestureState private var isDragging = false
+    @State private var isDragging = false
     @State private var position = 1
     @State private var isPaused = false
     @State private var isVisible = false
@@ -405,7 +406,8 @@ private struct HomeFeaturedCarousel: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TabView(selection: $position) {
+            HomeDirectionalPager(position: $position, isDragging: $isDragging, count: pageCount + 2) { width in
+                AnyView(HStack(spacing: 0) {
                 ForEach(0..<(pageCount + 2), id: \.self) { index in
                     Group {
                         if logicalPage(index) == 0 {
@@ -420,13 +422,12 @@ private struct HomeFeaturedCarousel: View {
                             HomeHeroSlide(action: actions[logicalPage(index) - 1 - (featuredSaint == nil ? 0 : 1)], openLabel: localization.t("calendar.openDetails"))
                         }
                     }
-                    .tag(index)
+                    .frame(width: width, height: heroHeight)
                     .accessibilityHidden(logicalPage(index) != selectedPage)
                 }
+                }.environmentObject(localization).environment(\.colorScheme, .dark))
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(height: heroHeight)
-            .simultaneousGesture(DragGesture(minimumDistance: 10).updating($isDragging) { _, state, _ in state = true })
 
             GeometryReader { controls in
                 ZStack {
@@ -483,6 +484,106 @@ private struct HomeFeaturedCarousel: View {
             do { try await Task.sleep(nanoseconds: 7_000_000_000) } catch { return }
             withAnimation(.easeInOut(duration: 0.4)) { position += 1 }
         }
+    }
+}
+
+/// The pager declines vertical pans before recognition so its enclosing Home scroll
+/// view can handle a swipe beginning anywhere on a slide (including its buttons).
+private final class HomePagingScrollView: UIScrollView {
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        if gestureRecognizer === panGestureRecognizer {
+            let velocity = panGestureRecognizer.velocity(in: self)
+            return abs(velocity.x) > abs(velocity.y)
+        }
+        return super.gestureRecognizerShouldBegin(gestureRecognizer)
+    }
+}
+
+private struct HomeDirectionalPager: UIViewControllerRepresentable {
+    @Binding var position: Int
+    @Binding var isDragging: Bool
+    let count: Int
+    let content: (CGFloat) -> AnyView
+
+    func makeUIViewController(context: Context) -> HomePagerController { HomePagerController() }
+    func updateUIViewController(_ controller: HomePagerController, context: Context) {
+        controller.selectionChanged = { position = $0 }
+        controller.dragChanged = { isDragging = $0 }
+        controller.update(count: count, position: position, animated: context.transaction.animation != nil, content: content)
+    }
+}
+
+private final class HomePagerController: UIViewController, UIScrollViewDelegate {
+    private let scroll = HomePagingScrollView()
+    private let host = UIHostingController(rootView: AnyView(EmptyView()))
+    private var render: ((CGFloat) -> AnyView)?
+    private var pages = 1
+    private var selection = 1
+    private var lastWidth: CGFloat = 0
+    private var contentWidth: NSLayoutConstraint?
+    var selectionChanged: ((Int) -> Void)?
+    var dragChanged: ((Bool) -> Void)?
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .clear
+        scroll.backgroundColor = .clear
+        scroll.isPagingEnabled = true
+        scroll.isDirectionalLockEnabled = true
+        scroll.alwaysBounceVertical = false
+        scroll.showsHorizontalScrollIndicator = false
+        scroll.contentInsetAdjustmentBehavior = .never
+        scroll.delegate = self
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(scroll)
+        addChild(host)
+        host.view.backgroundColor = .clear
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(host.view)
+        host.didMove(toParent: self)
+        NSLayoutConstraint.activate([
+            scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor), scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            scroll.topAnchor.constraint(equalTo: view.topAnchor), scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            host.view.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor), host.view.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            host.view.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor), host.view.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            host.view.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor)
+        ])
+    }
+    func update(count: Int, position: Int, animated: Bool, content: @escaping (CGFloat) -> AnyView) {
+        loadViewIfNeeded()
+        render = content
+        selection = min(max(0, position), count - 1)
+        if pages != count || contentWidth == nil {
+            pages = count
+            contentWidth?.isActive = false
+            contentWidth = host.view.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, multiplier: CGFloat(count))
+            contentWidth?.isActive = true
+        }
+        if view.bounds.width > 0 { host.rootView = content(view.bounds.width) }
+        view.layoutIfNeeded()
+        if !scroll.isDragging && !scroll.isDecelerating {
+            let target = CGFloat(selection) * scroll.bounds.width
+            if abs(scroll.contentOffset.x - target) > 0.5 { scroll.setContentOffset(CGPoint(x: target, y: 0), animated: animated) }
+        }
+    }
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let width = scroll.bounds.width
+        guard width > 0, width != lastWidth else { return }
+        lastWidth = width
+        if let render { host.rootView = render(width) }
+        scroll.setContentOffset(CGPoint(x: CGFloat(selection) * width, y: 0), animated: false)
+    }
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { dragChanged?(true) }
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { if !decelerate { finish() } }
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { finish() }
+    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { finish() }
+    private func finish() {
+        guard scroll.bounds.width > 0 else { return }
+        let page = min(pages - 1, max(0, Int((scroll.contentOffset.x / scroll.bounds.width).rounded())))
+        selection = page
+        selectionChanged?(page)
+        dragChanged?(false)
     }
 }
 
@@ -600,6 +701,7 @@ private struct SleepStoryPlayer: View {
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @State private var showUnlock = false
     @State private var accessMode: String?
     @State private var detail: SleepStory?
     @State private var player: AVPlayer?
@@ -615,6 +717,7 @@ private struct SleepStoryPlayer: View {
     var body: some View {
         ZStack {
             AppBackdrop()
+            GeometryReader { viewport in
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack {
@@ -622,9 +725,10 @@ private struct SleepStoryPlayer: View {
                         Spacer()
                         Button(localization.t("common.close")) { dismiss() }.buttonStyle(.bordered)
                     }
-                    AsyncImage(url: URL(string: current.imageUrl)) { image in image.resizable().scaledToFill() }
+                    AsyncImage(url: URL(string: current.imageUrl)) { image in image.resizable().scaledToFit() }
                         placeholder: { AppTheme.cardBackgroundSoft }
-                        .aspectRatio(1.1, contentMode: .fit).clipped().clipShape(RoundedRectangle(cornerRadius: 20))
+                        .frame(width: max(0, min(viewport.size.width, 760) - 40), height: min(360, max(0, min(viewport.size.width, 760) - 40) / 1.5))
+                        .background(AppTheme.cardBackgroundSoft).clipShape(RoundedRectangle(cornerRadius: 20))
                         .overlay(RoundedRectangle(cornerRadius: 20).stroke(AppTheme.glowGold.opacity(0.5), lineWidth: 1))
                     Text(localization.t(current.kind == "scripture" ? "sleep.scriptureReading" : "sleep.originalStory"))
                         .font(.caption.bold()).foregroundStyle(AppTheme.glowGold)
@@ -634,13 +738,11 @@ private struct SleepStoryPlayer: View {
                         Text([current.scriptureReference ?? "", current.bibleTranslation ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).foregroundStyle(AppTheme.tabInactive)
                     }
                     if !accountStore.isAuthenticated {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(localization.t("sleep.unlock")).font(.title2.bold())
-                            Text(localization.t("sleep.unlockBody")).foregroundStyle(AppTheme.tabInactive)
-                            Button(localization.t("sleep.login")) { accessMode = "login" }.buttonStyle(.borderedProminent)
-                            Button(localization.t("sleep.register")) { accessMode = "register" }.buttonStyle(.bordered)
-                            Button(localization.t("sleep.dismiss")) { dismiss() }.buttonStyle(.bordered)
-                        }.padding(20).frame(maxWidth: .infinity, alignment: .leading).background(AppTheme.cardBackgroundSoft, in: RoundedRectangle(cornerRadius: 20))
+                        Button { showUnlock = true } label: {
+                            Label(localization.t("sleep.playSession"), systemImage: "play.fill").font(.headline)
+                                .frame(maxWidth: .infinity, minHeight: 52)
+                        }.buttonStyle(.borderedProminent).tint(.white).foregroundStyle(AppTheme.gradientTop)
+                        Text(localization.t("sleep.unlockBody")).font(.subheadline).foregroundStyle(AppTheme.tabInactive)
                     } else if current.isPlayable {
                         VStack(spacing: 16) {
                             HStack(spacing: 28) {
@@ -663,9 +765,16 @@ private struct SleepStoryPlayer: View {
                     if accountStore.isAuthenticated, let transcript = detail?.transcript, !transcript.isEmpty {
                         DisclosureGroup(localization.t("sleep.readTranscript"), isExpanded: $expanded) { Text(transcript).font(.body).lineSpacing(7).textSelection(.enabled).padding(.top, 16) }
                     } else if accountStore.isAuthenticated && detail == nil && !failed { ProgressView().tint(.white) }
-                }.padding(24).frame(maxWidth: 760)
+                }.padding(20).frame(width: min(viewport.size.width, 760), alignment: .leading)
+                    .frame(maxWidth: .infinity)
+            }
             }
         }.foregroundStyle(.white).tint(AppTheme.glowBlue)
+        .confirmationDialog(localization.t("sleep.unlock"), isPresented: $showUnlock, titleVisibility: .visible) {
+            Button(localization.t("sleep.login")) { accessMode = "login" }
+            Button(localization.t("sleep.register")) { accessMode = "register" }
+            Button(localization.t("sleep.dismiss"), role: .cancel) { showUnlock = false }
+        } message: { Text(localization.t("sleep.unlockBody")) }
         .sheet(isPresented: Binding(get: { accessMode != nil }, set: { if !$0 { accessMode = nil } })) {
             AccountAccessView(startAtRegistration: accessMode == "register", startAtLogin: accessMode == "login")
         }

@@ -6307,6 +6307,27 @@ internal fun SleepUnlockActions(onSignIn: () -> Unit, onRegister: () -> Unit, on
 }
 
 @Composable
+internal fun SleepGuestSession(onSignIn: () -> Unit, onRegister: () -> Unit) {
+    val strings = sanctuaryStrings()
+    var showUnlock by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Button(onClick = { showUnlock = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = SanctuaryGradientTop)) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null)
+            Spacer(Modifier.width(12.dp))
+            Text(strings.t("sleep.playSession"), fontWeight = FontWeight.Bold)
+        }
+        Text(strings.t("sleep.unlockBody"), color = SanctuaryTabInactive)
+    }
+    if (showUnlock) {
+        Dialog(onDismissRequest = { showUnlock = false }) {
+            androidx.compose.material3.Surface(shape = RoundedCornerShape(24.dp), color = SanctuaryGradientTop, modifier = Modifier.widthIn(max = 420.dp)) {
+                SleepUnlockActions(onSignIn = { showUnlock = false; onSignIn() }, onRegister = { showUnlock = false; onRegister() }, onDismiss = { showUnlock = false })
+            }
+        }
+    }
+}
+
+@Composable
 private fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock: (AuthStep) -> Unit, load: suspend (SleepStory) -> SleepStory, onDismiss: () -> Unit) {
     val strings = sanctuaryStrings()
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -6339,21 +6360,21 @@ private fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock: 
     LaunchedEffect(player, ready) { while (ready) { position = runCatching { player.currentPosition / 1000f }.getOrDefault(0f); delay(500) } }
     fun clock(value: Float): String { val seconds = value.toInt().coerceAtLeast(0); return "%d:%02d".format(seconds / 60, seconds % 60) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             SanctuaryBackdrop()
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Column(Modifier.widthIn(max = 760.dp).fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(strings.t("sleep.membersTitle"), color = Color(0xFFE5C66A), modifier = Modifier.weight(1f))
                     TextButton(onClick = onDismiss) { Text(strings.t("common.close"), color = Color.White) }
                 }
-                AsyncImage(model = current.imageUrl, contentDescription = null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1.1f).clip(RoundedCornerShape(20.dp)).border(1.dp, Color(0xFFE5C66A).copy(alpha = 0.5f), RoundedCornerShape(20.dp)))
+                AsyncImage(model = current.imageUrl, contentDescription = null, contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).aspectRatio(1.5f).clip(RoundedCornerShape(20.dp)).border(1.dp, Color(0xFFE5C66A).copy(alpha = 0.5f), RoundedCornerShape(20.dp)))
                 Text(strings.t(if (current.kind == "scripture") "sleep.scriptureReading" else "sleep.originalStory"), color = Color(0xFFE5C66A), fontSize = 12.sp)
                 Text(current.title, color = Color.White, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
                 if (!current.description.isNullOrBlank()) Text(current.description.orEmpty(), color = SanctuaryTabInactive)
                 if (current.kind == "scripture") Text(listOf(current.scriptureReference, current.bibleTranslation).filterNot { it.isNullOrBlank() }.joinToString(" · "), color = SanctuaryTabInactive)
                 if (!member) {
-                    SleepUnlockActions(onSignIn = { onUnlock(AuthStep.Login) }, onRegister = { onUnlock(AuthStep.Register) }, onDismiss = onDismiss)
+                    SleepGuestSession(onSignIn = { onUnlock(AuthStep.Login) }, onRegister = { onUnlock(AuthStep.Register) })
                 } else if (current.isPlayable) {
                     Column(Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.07f), RoundedCornerShape(20.dp)).padding(20.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {

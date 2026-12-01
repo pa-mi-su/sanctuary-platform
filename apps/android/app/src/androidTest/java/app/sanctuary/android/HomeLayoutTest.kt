@@ -2,6 +2,10 @@ package app.sanctuary.android
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -36,16 +40,32 @@ class HomeLayoutTest {
         compose.onAllNodesWithText("Coming soon").onFirst().assertIsDisplayed()
         compose.runOnIdle { assertEquals(true, opened) }
     }
-    @Test fun guestPreviewOffersSignInRegisterAndDismiss() {
+    @Test fun playSessionShowsUnlockAndDismissKeepsDetailOpen() {
         var action = ""
-        compose.setContent { MaterialTheme { SleepUnlockActions({ action = "login" }, { action = "register" }, { action = "dismiss" }) } }
+        compose.setContent { MaterialTheme { SleepGuestSession({ action = "login" }, { action = "register" }) } }
+        compose.onNodeWithText("Unlock with a free account").assertDoesNotExist()
+        compose.onNodeWithText("Play Session").performClick()
         compose.onNodeWithText("Unlock with a free account").assertIsDisplayed()
+        compose.onNodeWithText("Dismiss").performClick()
+        compose.onNodeWithText("Unlock with a free account").assertDoesNotExist()
+        compose.onNodeWithText("Play Session").assertIsDisplayed().performClick()
         compose.onNodeWithText("Sign in").performClick()
         compose.runOnIdle { assertEquals("login", action) }
+        compose.onNodeWithText("Play Session").performClick()
         compose.onNodeWithText("Register").performClick()
         compose.runOnIdle { assertEquals("register", action) }
-        compose.onNodeWithText("Dismiss").performClick()
-        compose.runOnIdle { assertEquals("dismiss", action) }
+    }
+
+    @Test fun verticalSwipeOnCarouselScrollsHomeParent() {
+        val scroll = androidx.compose.foundation.lazy.LazyListState()
+        compose.setContent { MaterialTheme {
+            androidx.compose.foundation.lazy.LazyColumn(state = scroll, modifier = Modifier.fillMaxSize()) {
+                item { HomeFeaturedCarousel(isObscured = true, onOpen = {}) }
+                items(20) { androidx.compose.material3.Text("Below carousel $it", modifier = Modifier.height(80.dp)) }
+            }
+        } }
+        compose.onNodeWithTag("home-featured-pager").performTouchInput { swipeUp() }
+        compose.runOnIdle { org.junit.Assert.assertTrue(scroll.firstVisibleItemIndex > 0 || scroll.firstVisibleItemScrollOffset > 0) }
     }
 
     @Test fun scriptureHasItsOwnShelfAndSourceAttribution() {

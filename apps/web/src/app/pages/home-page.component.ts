@@ -28,7 +28,7 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
       <section class="carousel" aria-roledescription="carousel" [attr.aria-label]="t('Featured', 'Destacados', 'Polecane')"
         (mouseenter)="hovered = true" (mouseleave)="hovered = false" (focusin)="focused = true" (focusout)="focused = false"
         (keydown.arrowleft)="move(-1)" (keydown.arrowright)="move(1)"
-        (pointerdown)="startSwipe($event)" (pointerup)="endSwipe($event)">
+        (pointerdown)="startSwipe($event)" (pointerup)="endSwipe($event)" (pointercancel)="cancelSwipe()">
         @let slide = slides()[page()];
         <div class="hero" [class.saint-slide]="!!slide.saint">
           <img class="hero-art" [src]="slide.image" alt="" fetchpriority="high" />
@@ -71,19 +71,15 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
         }
       }
       @if (player(); as story) {
-        <dialog #sleepDialog class="sleep-detail" (cancel)="closeSleep()" [attr.aria-label]="story.title">
+        <dialog #sleepDialog class="sleep-detail" (cancel)="cancelSleep($event)" [attr.aria-label]="story.title">
           <header><span>{{ t('Members only', 'Solo para miembros', 'Tylko dla zarejestrowanych') }}</span><button type="button" (click)="closeSleep()">{{ t('Close', 'Cerrar', 'Zamknij') }}</button></header>
           <img class="sleep-cover" [src]="story.imageUrl" alt="" referrerpolicy="no-referrer" />
           <p class="sleep-category">{{ story.kind === 'scripture' ? t('Scripture reading', 'Lectura de la Biblia', 'Czytanie Pisma Świętego') : t('Original devotional story', 'Relato devocional original', 'Oryginalna opowieść religijna') }}</p>
           <h2>{{ story.title }}</h2><p>{{ story.description }}</p>
           @if (story.kind === 'scripture') { <p>{{ story.scriptureReference }} · {{ story.bibleTranslation }}</p> }
           @if (!isAuthenticated()) {
-            <section class="sleep-unlock"><h3>{{ t('Unlock with a free account', 'Desbloquea con una cuenta gratuita', 'Odblokuj z bezpłatnym kontem') }}</h3>
-              <p>{{ t('Register or sign in to listen and read the full transcript.', 'Regístrate o inicia sesión para escuchar y leer el texto completo.', 'Zarejestruj się lub zaloguj, aby słuchać i czytać pełny tekst.') }}</p>
-              <button type="button" (click)="unlockSleep('login')">{{ t('Sign in', 'Iniciar sesión', 'Zaloguj się') }}</button>
-              <button type="button" (click)="unlockSleep('register')">{{ t('Register', 'Registrarse', 'Zarejestruj się') }}</button>
-              <button type="button" (click)="closeSleep()">{{ t('Dismiss', 'Ahora no', 'Nie teraz') }}</button>
-            </section>
+            <button type="button" class="play-session" (click)="showSleepUnlock.set(true)">▶ {{ t('Play Session', 'Reproducir sesión', 'Odtwórz sesję') }}</button>
+            <p>{{ t('Registered members only. Sign in or create a free account to unlock this session.', 'Solo para usuarios registrados. Inicia sesión o crea una cuenta gratuita.', 'Tylko dla zarejestrowanych. Zaloguj się lub utwórz bezpłatne konto.') }}</p>
           } @else if (story.audioUrl) {
             <audio controls preload="metadata" [src]="story.audioUrl" (error)="audioFailed.set(true)"></audio>
           } @else {
@@ -93,6 +89,18 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
           @if (detailLoading()) { <p role="status">{{ t('Loading…', 'Cargando…', 'Wczytywanie…') }}</p> }
           @if (audioFailed() || detailFailed()) { <button type="button" (click)="openSleep(story)">{{ t('Try again', 'Inténtalo de nuevo', 'Spróbuj ponownie') }}</button> }
           @if (isAuthenticated() && story.transcript) { <details><summary>{{ t('Read transcript', 'Leer el texto', 'Przeczytaj tekst') }}</summary><div class="sleep-transcript">{{ story.transcript }}</div></details> }
+          @if (showSleepUnlock()) {
+            <dialog #unlockDialog class="unlock-overlay" [attr.aria-label]="t('Unlock with a free account', 'Desbloquea con una cuenta gratuita', 'Odblokuj z bezpłatnym kontem')" (cancel)="$event.preventDefault(); $event.stopPropagation(); dismissSleepUnlock()" (close)="showSleepUnlock.set(false)">
+              <div [attr.aria-label]="t('Unlock with a free account', 'Desbloquea con una cuenta gratuita', 'Odblokuj z bezpłatnym kontem')" class="sleep-unlock">
+                <h3>{{ t('Unlock with a free account', 'Desbloquea con una cuenta gratuita', 'Odblokuj z bezpłatnym kontem') }}</h3>
+                <p>{{ t('Register or sign in to listen and read the full transcript.', 'Regístrate o inicia sesión para escuchar y leer el texto completo.', 'Zarejestruj się lub zaloguj, aby słuchać i czytać pełny tekst.') }}</p>
+                <button type="button" (click)="unlockSleep('login')">{{ t('Sign in', 'Iniciar sesión', 'Zaloguj się') }}</button>
+                <button type="button" (click)="unlockSleep('register')">{{ t('Register', 'Registrarse', 'Zarejestruj się') }}</button>
+                <button type="button" (click)="dismissSleepUnlock()">{{ t('Dismiss', 'Ahora no', 'Nie teraz') }}</button>
+              </div>
+            </dialog>
+          }
+
         </dialog>
       }
     </div>`
@@ -100,6 +108,8 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
 export class HomePageComponent implements OnDestroy {
   readonly isAuthenticated = input(false);
   readonly requireAccount = output<'login' | 'register'>();
+  readonly showSleepUnlock = signal(false);
+  readonly unlockDialog = viewChild<ElementRef<HTMLDialogElement>>('unlockDialog');
   readonly sleepDialog = viewChild<ElementRef<HTMLDialogElement>>('sleepDialog');
   readonly detailLoading = signal(false); readonly detailFailed = signal(false);
   readonly isEnglish = input(true);
@@ -148,6 +158,10 @@ export class HomePageComponent implements OnDestroy {
     window.addEventListener('focus', this.resume);
     document.addEventListener('visibilitychange', this.resume);
     effect(() => {
+      const dialog = this.unlockDialog()?.nativeElement;
+      if (dialog && !dialog.open && typeof dialog.showModal === 'function') dialog.showModal();
+    });
+    effect(() => {
       const dialog = this.sleepDialog()?.nativeElement;
       if (dialog && !dialog.open && typeof dialog.showModal === 'function') dialog.showModal();
     });
@@ -165,7 +179,7 @@ export class HomePageComponent implements OnDestroy {
     });
   }
   openSleep(story: SleepStory): void {
-    this.stopSleepAudio(); this.audioFailed.set(false); this.detailFailed.set(false); this.detailLoading.set(this.isAuthenticated()); this.player.set({ ...story, ...(this.isAuthenticated() ? {} : {audioUrl: '', transcript: ''}) });
+    this.showSleepUnlock.set(false); this.stopSleepAudio(); this.audioFailed.set(false); this.detailFailed.set(false); this.detailLoading.set(this.isAuthenticated()); this.player.set({ ...story, ...(this.isAuthenticated() ? {} : {audioUrl: '', transcript: ''}) });
     if (!this.isAuthenticated()) return;
     this.subscriptions.add(this.api.sleepStoryDetail(story.slug, this.currentLanguage()).subscribe({
       next: detail => { if (this.isAuthenticated() && this.player()?.id === story.id) { this.player.set(detail); this.detailLoading.set(false); } },
@@ -179,7 +193,9 @@ export class HomePageComponent implements OnDestroy {
       if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
     });
   }
-  closeSleep(): void { this.stopSleepAudio(); const dialog = this.sleepDialog()?.nativeElement; if (dialog?.open) dialog.close(); this.player.set(null); this.audioFailed.set(false); }
+  dismissSleepUnlock(): void { const dialog = this.unlockDialog()?.nativeElement; if (dialog?.open) dialog.close(); this.showSleepUnlock.set(false); this.sleepDialog()?.nativeElement.querySelector<HTMLButtonElement>('.play-session')?.focus(); }
+  cancelSleep(event: Event): void { if (this.showSleepUnlock()) { event.preventDefault(); this.dismissSleepUnlock(); } else this.closeSleep(); }
+  closeSleep(): void { this.showSleepUnlock.set(false); this.stopSleepAudio(); const dialog = this.sleepDialog()?.nativeElement; if (dialog?.open) dialog.close(); this.player.set(null); this.audioFailed.set(false); }
   refreshSaint(now = new Date()): void {
     const day = localDay(now); if (day === this.day || !this.catalog.length) return;
     let cached: { day: string; saint: SaintSummary } | null = null;
@@ -193,6 +209,7 @@ export class HomePageComponent implements OnDestroy {
   }
   select(index: number): void { this.page.set(index); this.nextRotation = Date.now() + 7000; }
   move(delta: number): void { this.select((this.page() + delta + this.slides().length) % this.slides().length); }
+  cancelSwipe(): void { this.swipe = null; }
   startSwipe(event: PointerEvent): void { this.swipe = { x: event.clientX, y: event.clientY }; }
   endSwipe(event: PointerEvent): void {
     if (this.swipe && Math.abs(event.clientX - this.swipe.x) > 50 && Math.abs(event.clientY - this.swipe.y) < 60) {
