@@ -173,6 +173,10 @@
       } @else {
         @if (facade.currentTab() === 'home') {
           <app-home-page
+            [unread]="inbox.unread()"
+            [obscured]="!!facade.saintDetail() || !!facade.prayerDetail() || !!facade.novenaDetail()"
+            (openInbox)="requestedAnnouncement = ''; overlay.set('announcements')"
+            (openSaint)="facade.openSaintDetail($event)"
             [isEnglish]="facade.isEnglish()"
             [currentLanguage]="facade.language()"
             (openPrayers)="facade.openPrayersList()"
