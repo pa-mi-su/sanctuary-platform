@@ -74,10 +74,12 @@ class SleepMediaIntegrationTest {
         @SuppressWarnings("unchecked") var edited=new LinkedHashMap<>((Map<String,Object>)created.get("values"));
         edited.put("audio_media_id",audio());edited.put("status","published");
         var published=admin.save(actor,"sleep-stories",actor,new AdminContentService.Save(edited,(String)created.get("version"),"Publish recording"),false);
+        assertEquals("",catalog.preview(actor,"en").audioUrl());
+        assertEquals("",catalog.preview(actor,"en").transcript());
         String access=ticket(catalog.detail(actor,"en").audioUrl());assertEquals(200,media.read(access,null).getStatusCode().value());
         edited.put("status","archived");
         var archived=admin.save(actor,"sleep-stories",actor,new AdminContentService.Save(edited,(String)published.get("version"),"Archive recording"),false);
-        assertThrows(ResponseStatusException.class,()->catalog.detail(actor,"en"));assertThrows(ResponseStatusException.class,()->media.read(access,null));
+        assertThrows(ResponseStatusException.class,()->catalog.detail(actor,"en"));assertThrows(ResponseStatusException.class,()->catalog.preview(actor,"en"));assertThrows(ResponseStatusException.class,()->media.read(access,null));
         edited.put("status","published");
         admin.save(actor,"sleep-stories",actor,new AdminContentService.Save(edited,(String)archived.get("version"),"Restore recording"),false);
         assertEquals("published",catalog.detail(actor,"en").availability());

@@ -37,6 +37,20 @@ class AnonymousPushSecurityIntegrationTest {
         mvc.perform(get("/content/sleep-stories/the-good-shepherd").header("Authorization","Bearer registered-test-token"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.transcript").isNotEmpty());
     }
+    @Test void guestsCanDiscoverBothShelvesAndSummaryWithoutReceivingProtectedContent() throws Exception {
+        for(String kind:List.of("story","scripture")) {
+            mvc.perform(get("/content/sleep-previews").param("kind",kind))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].title").isNotEmpty()).andExpect(jsonPath("$[0].description").isNotEmpty())
+                .andExpect(jsonPath("$[0].imageUrl").isNotEmpty()).andExpect(jsonPath("$[0].transcript").value(""))
+                .andExpect(jsonPath("$[0].audioUrl").value(""));
+        }
+        mvc.perform(get("/content/sleep-previews/the-good-shepherd"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.scriptureReference").isNotEmpty())
+            .andExpect(jsonPath("$.transcript").value("")).andExpect(jsonPath("$.audioUrl").value(""));
+        mvc.perform(get("/content/sleep-previews/unknown" )).andExpect(status().isNotFound());
+        mvc.perform(get("/content/sleep-previews").param("kind","invalid")).andExpect(status().isBadRequest());
+    }
     @Test void onlyInstallationRegistrationIsPublicAndCannotAttachAnAccount()throws Exception {
         db.update("DELETE FROM push_registration_limits");
         UUID id=UUID.randomUUID();

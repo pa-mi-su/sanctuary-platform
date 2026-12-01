@@ -1244,12 +1244,8 @@ private fun AuthenticatedShell(
                         )
                     }
                     item { HomeFeatureShelf("home.discover", listOf(HomeAction.Daily, HomeAction.Patronage, HomeAction.Intentions), ::openHomeFeature) }
-                    if (session.session != null) {
-                        item { HomeSleepShelf(sleepStories) { selectedSleepStory = it } }
-                        item { HomeSleepShelf(sleepScripture, scripture = true) { selectedSleepStory = it } }
-                    } else {
-                        item { SleepMembersPrompt { onTabSelected(AppTab.Me) } }
-                    }
+                    item { HomeSleepShelf(sleepStories) { selectedSleepStory = it } }
+                    item { HomeSleepShelf(sleepScripture, scripture = true) { selectedSleepStory = it } }
                     item { HomeFeatureShelf("home.routines", listOf(HomeAction.Rosary, HomeAction.Prayers), ::openHomeFeature) }
                 }
 
@@ -1331,7 +1327,7 @@ private fun AuthenticatedShell(
             runCatching { announcementUnread(context,session.status == SessionStatus.Authenticated) }.onSuccess { inboxUnread=it }
         }
         LaunchedEffect(session.session?.email) { if (session.session == null) selectedSleepStory = null }
-        if (session.session != null) selectedSleepStory?.let { story -> SleepStoryAudioPlayer(story, load = { onAction.sleepStoryDetail(it.slug) }) { selectedSleepStory = null } }
+        selectedSleepStory?.let { story -> SleepStoryAudioPlayer(story, member = session.session != null, onUnlock = { step -> selectedSleepStory = null; openAccountAccess(step) }, load = { onAction.sleepStoryDetail(it.slug) }) { selectedSleepStory = null } }
         SanctuarySlidePage(visible=showInbox, onBack={showInbox=false;inboxRequestedID=null}) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top=64.dp,bottom=32.dp)) {
                 AnnouncementInboxSheet(initialID=inboxRequestedID,authenticated=session.status == SessionStatus.Authenticated,onUnread={inboxUnread=it},onOpen={url ->
@@ -6290,7 +6286,7 @@ internal fun HomeSleepShelf(stories: List<SleepStory>, scripture: Boolean = fals
                         if (scripture && !story.scriptureReference.isNullOrBlank()) {
                             Text(listOf(story.scriptureReference, story.bibleTranslation).filterNot { it.isNullOrBlank() }.joinToString(" · "), color = SanctuaryTabInactive, fontSize = 12.sp)
                         }
-                        Text(strings.t(if (!story.isPlayable) "home.comingSoon" else "home.listen"), color = SanctuaryTabInactive, fontSize = 12.sp)
+                        Text(strings.t(if (story.availability == "coming_soon") "home.comingSoon" else "common.openDetails"), color = SanctuaryTabInactive, fontSize = 12.sp)
                     }
                 }
             }
@@ -6299,24 +6295,27 @@ internal fun HomeSleepShelf(stories: List<SleepStory>, scripture: Boolean = fals
 }
 
 @Composable
-internal fun SleepMembersPrompt(onSignIn: () -> Unit) {
+internal fun SleepUnlockActions(onSignIn: () -> Unit, onRegister: () -> Unit, onDismiss: () -> Unit) {
     val strings = sanctuaryStrings()
-    Column(Modifier.padding(24.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(strings.t("sleep.membersTitle"), color = Color(0xFFE5C66A), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text(strings.t("sleep.membersBody"), color = SanctuaryTabInactive)
-        Button(onClick = onSignIn) { Text(strings.t("sleep.signIn")) }
+    Column(Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.07f), RoundedCornerShape(20.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(strings.t("sleep.unlock"), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(strings.t("sleep.unlockBody"), color = SanctuaryTabInactive)
+        Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) { Text(strings.t("sleep.login")) }
+        OutlinedButton(onClick = onRegister, modifier = Modifier.fillMaxWidth()) { Text(strings.t("auth.register")) }
+        TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(strings.t("sleep.dismiss"), color = Color.White) }
     }
 }
 
 @Composable
-private fun SleepStoryAudioPlayer(story: SleepStory, load: suspend (SleepStory) -> SleepStory, onDismiss: () -> Unit) {
+private fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock: (AuthStep) -> Unit, load: suspend (SleepStory) -> SleepStory, onDismiss: () -> Unit) {
     val strings = sanctuaryStrings()
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     var detail by remember(story.id) { mutableStateOf<SleepStory?>(null) }
     var failed by remember { mutableStateOf(false) }
     var retry by remember { mutableStateOf(0) }
     var expanded by remember { mutableStateOf(false) }
-    LaunchedEffect(story.id, retry) {
+    LaunchedEffect(story.id, retry, member) {
+        if (!member) { detail = null; return@LaunchedEffect }
         failed = false
         runCatching { load(story) }.onSuccess { detail = it }.onFailure { failed = true }
     }
@@ -6330,7 +6329,7 @@ private fun SleepStoryAudioPlayer(story: SleepStory, load: suspend (SleepStory) 
         player.setOnPreparedListener { ready = true; duration = (it.duration / 1000f).coerceAtLeast(1f) }
         player.setOnCompletionListener { playing = false }
         player.setOnErrorListener { _, _, _ -> failed = true; playing = false; true }
-        if (current.isPlayable) runCatching { player.setDataSource(current.audioUrl); player.prepareAsync() }.onFailure { failed = true }
+        if (member && current.isPlayable) runCatching { player.setDataSource(current.audioUrl); player.prepareAsync() }.onFailure { failed = true }
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && ready) { player.pause(); playing = false }
         }
@@ -6348,12 +6347,14 @@ private fun SleepStoryAudioPlayer(story: SleepStory, load: suspend (SleepStory) 
                     TextButton(onClick = onDismiss) { Text(strings.t("common.close"), color = Color.White) }
                 }
                 AsyncImage(model = current.imageUrl, contentDescription = null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1.5f).clip(RoundedCornerShape(20.dp)).border(1.dp, Color(0xFFE5C66A).copy(alpha = 0.5f), RoundedCornerShape(20.dp)))
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1.1f).clip(RoundedCornerShape(20.dp)).border(1.dp, Color(0xFFE5C66A).copy(alpha = 0.5f), RoundedCornerShape(20.dp)))
                 Text(strings.t(if (current.kind == "scripture") "sleep.scriptureReading" else "sleep.originalStory"), color = Color(0xFFE5C66A), fontSize = 12.sp)
                 Text(current.title, color = Color.White, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
                 if (!current.description.isNullOrBlank()) Text(current.description.orEmpty(), color = SanctuaryTabInactive)
                 if (current.kind == "scripture") Text(listOf(current.scriptureReference, current.bibleTranslation).filterNot { it.isNullOrBlank() }.joinToString(" · "), color = SanctuaryTabInactive)
-                if (current.isPlayable) {
+                if (!member) {
+                    SleepUnlockActions(onSignIn = { onUnlock(AuthStep.Login) }, onRegister = { onUnlock(AuthStep.Register) }, onDismiss = onDismiss)
+                } else if (current.isPlayable) {
                     Column(Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.07f), RoundedCornerShape(20.dp)).padding(20.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                             TextButton(enabled = ready, onClick = { player.seekTo(((position - 15).coerceAtLeast(0f) * 1000).toInt()) }) { Text("−15", Modifier.semantics { contentDescription = strings.t("sleep.back15") }, color = Color.White) }
@@ -6370,8 +6371,8 @@ private fun SleepStoryAudioPlayer(story: SleepStory, load: suspend (SleepStory) 
                     Text(strings.t("sleep.audioPending"), color = SanctuaryTabInactive)
                 }
                 if (failed) TextButton(onClick = { retry++ }) { Text(strings.t("sleep.retry"), color = Color.White) }
-                if (detail == null && !failed) CircularProgressIndicator()
-                if (!detail?.transcript.isNullOrBlank()) {
+                if (member && detail == null && !failed) CircularProgressIndicator()
+                if (member && !detail?.transcript.isNullOrBlank()) {
                     TextButton(onClick = { expanded = !expanded }) { Text(strings.t("sleep.readTranscript"), color = Color.White) }
                     if (expanded) Text(detail?.transcript.orEmpty(), color = Color.White, lineHeight = 28.sp)
                 }

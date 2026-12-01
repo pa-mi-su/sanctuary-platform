@@ -1255,12 +1255,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun loadSleepLibrary() {
         sleepLibraryJob?.cancel()
         _sleepStories.value = emptyList(); _sleepScripture.value = emptyList()
-        val owner = _session.value.session?.email ?: return
+        val owner = _session.value.session?.email
         sleepLibraryJob = viewModelScope.launch {
             val language = repository.currentLanguage()
-            val stories = runCatching { repository.listSleepStories() }.getOrDefault(emptyList())
+            val stories = runCatching { if (owner == null) repository.listSleepPreviews() else repository.listSleepStories() }.getOrDefault(emptyList())
             if (owner == _session.value.session?.email && language == repository.currentLanguage()) _sleepStories.value = stories.filter { it.kind != "scripture" }
-            val scripture = runCatching { repository.listSleepStories("scripture") }.getOrDefault(emptyList())
+            val scripture = runCatching { if (owner == null) repository.listSleepPreviews("scripture") else repository.listSleepStories("scripture") }.getOrDefault(emptyList())
             if (owner == _session.value.session?.email && language == repository.currentLanguage()) _sleepScripture.value = scripture.filter { it.kind == "scripture" }
         }
     }

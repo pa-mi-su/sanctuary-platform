@@ -174,7 +174,7 @@
         @if (facade.currentTab() === 'home') {
           <app-home-page
             [isAuthenticated]="facade.isAuthenticated()"
-            (requireAccount)="facade.openAuth()"
+            (requireAccount)="facade.openAuthenticationFromPrompt($event)"
             [unread]="inbox.unread()"
             [obscured]="!!facade.saintDetail() || !!facade.prayerDetail() || !!facade.novenaDetail()"
             (openInbox)="requestedAnnouncement = ''; overlay.set('announcements')"
