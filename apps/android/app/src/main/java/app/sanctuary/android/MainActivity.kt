@@ -6,10 +6,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
@@ -166,6 +162,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
@@ -1214,10 +1214,7 @@ private fun AuthenticatedShell(
             }
         }
     ) { padding ->
-        Box(Modifier.fillMaxSize().then(
-            if (selectedTab == AppTab.Home || selectedTab == AppTab.Liturgical)
-                Modifier.background(SanctuaryTabBackground.copy(alpha = 1f)) else Modifier
-        )) {
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -6101,7 +6098,7 @@ internal fun HomeFeaturedCarousel(
         }
     }
     Column(Modifier.fillMaxWidth()) {
-        Column(Modifier.background(SanctuaryTabBackground.copy(alpha = 1f))) {
+        Column {
             Box {
                 HorizontalPager(
                     state = pagerState,
@@ -6191,10 +6188,13 @@ private fun HomeEditorialArtwork(asset: String, modifier: Modifier = Modifier) {
 @Composable
 private fun HomeEditorialBackground(asset: String) {
     Box(Modifier.fillMaxSize()) {
-        HomeEditorialArtwork(asset, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0f to SanctuaryTabBackground.copy(alpha = 1f), 0.22f to Color.Transparent,
-            0.73f to SanctuaryTabBackground.copy(alpha = 0.8f), 1f to SanctuaryTabBackground.copy(alpha = 1f))))
+        HomeEditorialArtwork(asset, Modifier.fillMaxSize().graphicsLayer {
+            compositingStrategy = CompositingStrategy.Offscreen
+        }.drawWithContent {
+            drawContent()
+            drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.22f to Color.White,
+                0.73f to Color.White.copy(alpha = 0.2f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        })
     }
 }
 
@@ -6313,38 +6313,48 @@ private fun SleepStoryAudioPlayer(story: SleepStory, onDismiss: () -> Unit) {
 
 @Composable
 private fun FeaturedSaintSlide(saint: SaintSummary, onOpen: () -> Unit) {
-    Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClick = onOpen)) {
-        AsyncImage(model = saint.imageUrl, contentDescription = null, contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().padding(bottom = 64.dp))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0f to SanctuaryTabBackground.copy(alpha = 1f), 0.18f to Color.Transparent,
-            0.75f to Color.Transparent, 1f to SanctuaryTabBackground.copy(alpha = 1f))))
-        FeaturedSaintBadge(Modifier.align(Alignment.TopStart).padding(24.dp))
-        Text(saint.name, color = Color.White, fontSize = 28.sp, lineHeight = 34.sp,
-            fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(24.dp))
+    val l10n = sanctuaryStrings()
+    BoxWithConstraints(Modifier.fillMaxSize().clickable(role = Role.Button,
+        onClickLabel = l10n.t("common.openDetails"), onClick = onOpen)) {
+        val side = minOf(maxWidth - 24.dp, maxHeight * 0.72f)
+        Box(Modifier.align(Alignment.TopCenter).size(side).graphicsLayer {
+            compositingStrategy = CompositingStrategy.Offscreen
+        }.drawWithContent {
+            drawContent()
+            drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.08f to Color.White,
+                0.8f to Color.White, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+            drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.04f to Color.White,
+                0.96f to Color.White, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        }) {
+            Box(Modifier.fillMaxSize().blur(9.dp)
+                .border(3.dp, Color(0xFFE5C66A).copy(alpha = 0.65f), RoundedCornerShape(14.dp)))
+            AsyncImage(model = saint.imageUrl, contentDescription = null, contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().border(1.dp, Color(0xFFE5C66A).copy(alpha = 0.55f), RoundedCornerShape(14.dp)))
+        }
+        Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Color(0xFF081724),
+                    modifier = Modifier.size(60.dp).background(Color.White, CircleShape).padding(18.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            FeaturedSaintBadge()
+            Text(saint.name, color = Color.White, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold)
+            Text(l10n.t("common.openDetails"), color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp)
+        }
     }
 }
 
 @Composable
 private fun FeaturedSaintBadge(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    val lifecycleState by owner.lifecycle.currentStateFlow.collectAsState()
-    val accessibility = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
-    val animate = lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
-        && android.animation.ValueAnimator.areAnimatorsEnabled() && !accessibility.isTouchExplorationEnabled
-    val shift = if (animate) {
-        val transition = rememberInfiniteTransition(label = "Featured saint float")
-        val value by transition.animateFloat(initialValue = 0f, targetValue = -3f,
-            animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "Badge offset")
-        value
-    } else 0f
-    Row(modifier.offset(y = shift.dp).shadow(8.dp, RoundedCornerShape(32.dp))
-        .background(SanctuaryTabBackground.copy(alpha = 0.94f), RoundedCornerShape(32.dp))
-        .border(1.dp, Color(0xFFF2CF63).copy(alpha = 0.8f), RoundedCornerShape(32.dp))
-        .padding(horizontal = 14.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.Star, contentDescription = null, tint = Color(0xFFF2CF63), modifier = Modifier.size(14.dp))
-        Text(sanctuaryStrings().t("home.featuredSaint"), color = Color(0xFFF2CF63), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    val gold = Color(0xFFE5C66A)
+    Row(modifier.background(gold.copy(alpha = 0.08f), RoundedCornerShape(5.dp))
+        .border(1.dp, gold.copy(alpha = 0.6f), RoundedCornerShape(5.dp))
+        .padding(horizontal = 9.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Star, contentDescription = null, tint = gold, modifier = Modifier.size(12.dp))
+        Text(sanctuaryStrings().t("home.featuredSaint"), color = gold, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }

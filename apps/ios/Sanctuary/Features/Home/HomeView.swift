@@ -86,7 +86,7 @@ struct HomeView: View {
                 let contentWidth = min(width, 760)
 
                 ZStack {
-                    AppTheme.tabBarSurface.ignoresSafeArea()
+                    AppBackdrop()
 
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 0) {
@@ -397,27 +397,11 @@ private struct HomeFeaturedCarousel: View {
                         if logicalPage(index) == 0 {
                             HomeWelcomeSlide()
                         } else if logicalPage(index) == 1, let featuredSaint {
-                            Button { onOpenSaint(featuredSaint) } label: {
-                                ZStack(alignment: .bottomLeading) {
-                                    AsyncImage(url: featuredSaint.imageURL) { image in
-                                        image.resizable().scaledToFit()
-                                    } placeholder: { Color.clear }
-                                    .padding(.bottom, 64)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    LinearGradient(stops: [
-                                        .init(color: AppTheme.tabBarSurface, location: 0),
-                                        .init(color: .clear, location: 0.18),
-                                        .init(color: .clear, location: 0.75),
-                                        .init(color: AppTheme.tabBarSurface, location: 1)
-                                    ], startPoint: .top, endPoint: .bottom)
-                                    Text(featuredSaint.displayName(locale: localization.language.contentLocale))
-                                        .font(.title.bold()).foregroundStyle(.white).padding(24)
-                                }
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .overlay(alignment: .topLeading) { FeaturedSaintBadge().padding(24) }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
+                            FeaturedSaintSlide(
+                                saint: featuredSaint,
+                                name: featuredSaint.displayName(locale: localization.language.contentLocale),
+                                openLabel: localization.t("calendar.openDetails")
+                            ) { onOpenSaint(featuredSaint) }
                         } else {
                             HomeHeroSlide(action: actions[logicalPage(index) - 1 - (featuredSaint == nil ? 0 : 1)], openLabel: localization.t("calendar.openDetails"))
                         }
@@ -468,7 +452,6 @@ private struct HomeFeaturedCarousel: View {
             }
             .frame(height: 56)
         }
-        .background(AppTheme.tabBarSurface)
         .onAppear { isVisible = true }
         .onDisappear { isVisible = false }
         .task(id: position) {
@@ -510,12 +493,12 @@ private struct HomeEditorialBackground: View {
                 .resizable().scaledToFill()
                 .frame(width: proxy.size.width, height: proxy.size.height)
                 .clipped()
-                .overlay {
+                .mask {
                     LinearGradient(
-                        stops: [.init(color: AppTheme.tabBarSurface, location: 0),
-                                .init(color: .clear, location: 0.22),
-                                .init(color: AppTheme.tabBarSurface.opacity(0.8), location: 0.73),
-                                .init(color: AppTheme.tabBarSurface, location: 1)],
+                        stops: [.init(color: .clear, location: 0),
+                                .init(color: .white, location: 0.22),
+                                .init(color: .white.opacity(0.2), location: 0.73),
+                                .init(color: .clear, location: 1)],
                         startPoint: .top, endPoint: .bottom
                     )
                 }
@@ -616,20 +599,77 @@ private struct SleepStoryPlayer: View {
     }
 }
 
+private struct FeaturedSaintSlide: View {
+    let saint: Saint
+    let name: String
+    let openLabel: String
+    let onOpen: () -> Void
+
+    var body: some View {
+        Button(action: onOpen) {
+            VStack(alignment: .leading, spacing: 12) {
+                Spacer()
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 23, weight: .semibold))
+                    .foregroundStyle(AppTheme.tabBarSurface)
+                    .frame(width: 60, height: 60)
+                    .background(.white, in: Circle())
+                    .frame(maxWidth: .infinity)
+                Spacer()
+                FeaturedSaintBadge()
+                Text(name).font(.system(.title, weight: .bold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(openLabel).font(.body).foregroundStyle(.white.opacity(0.85))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 24).padding(.top, 90).padding(.bottom, 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .background {
+                GeometryReader { proxy in
+                    let side = min(proxy.size.width - 24, proxy.size.height * 0.72)
+                    AsyncImage(url: saint.imageURL) { image in
+                        image.resizable().scaledToFit()
+                    } placeholder: { Color.clear }
+                    .frame(width: side, height: side)
+                    .background {
+                        RoundedRectangle(cornerRadius: 14)
+                            .stroke(AppTheme.glowGold.opacity(0.65), lineWidth: 3).blur(radius: 9)
+                    }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 14)
+                            .stroke(AppTheme.glowGold.opacity(0.55), lineWidth: 1)
+                    }
+                    .mask {
+                        RoundedRectangle(cornerRadius: 14).fill(.white).blur(radius: 5)
+                    }
+                    .mask(LinearGradient(stops: [
+                        .init(color: .clear, location: 0), .init(color: .white, location: 0.08),
+                        .init(color: .white, location: 0.8), .init(color: .clear, location: 1)
+                    ], startPoint: .top, endPoint: .bottom))
+                    .mask(LinearGradient(stops: [
+                        .init(color: .clear, location: 0), .init(color: .white, location: 0.04),
+                        .init(color: .white, location: 0.96), .init(color: .clear, location: 1)
+                    ], startPoint: .leading, endPoint: .trailing))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                }
+                .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityHint(openLabel)
+    }
+}
+
 private struct FeaturedSaintBadge: View {
     @EnvironmentObject private var localization: LocalizationManager
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var floating = false
     var body: some View {
         Label(localization.t("home.featuredSaint"), systemImage: "sparkles")
-            .font(.caption.weight(.bold)).foregroundStyle(AppTheme.todayHighlight)
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(AppTheme.tabBarSurface.opacity(0.94), in: Capsule())
-            .overlay(Capsule().strokeBorder(AppTheme.todayHighlight.opacity(0.8), lineWidth: 1))
-            .shadow(color: AppTheme.todayHighlight.opacity(0.3), radius: 10)
-            .offset(y: reduceMotion ? 0 : floating ? -3 : 0)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 1.8).repeatForever(autoreverses: true), value: floating)
-            .onAppear { floating = true }.onDisappear { floating = false }
+            .font(.caption.weight(.medium)).foregroundStyle(AppTheme.glowGold)
+            .padding(.horizontal, 9).padding(.vertical, 5)
+            .background(AppTheme.glowGold.opacity(0.08), in: RoundedRectangle(cornerRadius: 5))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(AppTheme.glowGold.opacity(0.6), lineWidth: 1))
             .accessibilityIdentifier("home.featured-saint-badge")
     }
 }
