@@ -32,6 +32,9 @@ struct MeView: View {
                     }
                     .toolbar(.hidden, for: .navigationBar)
             }
+            // The outgoing page can retain its old height while the shell removes
+            // the bottom bar. Paint behind both navigation transition snapshots.
+            .background(AppTheme.gradientBottom.ignoresSafeArea())
             .preference(key: SanctuaryBottomBarHiddenKey.self, value: showSettings)
         }
     }

@@ -61,6 +61,9 @@ struct AppShellView: View {
                 SanctuaryBottomNavigation(selection: $selectedTab, localization: localization)
             }
         }
+        // Hiding the custom bar resizes the navigation content during a push.
+        // Keep the newly exposed safe-area/container surface opaque throughout it.
+        .background(AppTheme.gradientBottom.ignoresSafeArea())
         .onPreferenceChange(SanctuaryBottomBarHiddenKey.self) { bottomBarHidden = $0 }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }
