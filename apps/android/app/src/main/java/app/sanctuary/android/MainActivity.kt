@@ -1,8 +1,12 @@
 package app.sanctuary.android
 
+import app.sanctuary.android.data.SleepStory
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.ui.semantics.Role
@@ -70,10 +74,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
@@ -158,6 +162,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
@@ -176,7 +184,6 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
@@ -449,9 +456,38 @@ private enum class TermSearchMode {
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 private fun SanctuaryApp(viewModel: MainViewModel) {
+    val featuredContext = LocalContext.current
+    val featuredLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var featuredClockRevision by remember { mutableStateOf(0) }
+    DisposableEffect(featuredContext) {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                viewModel.refreshDailyFeaturedSaint()
+                featuredClockRevision++
+            }
+        }
+        val filter = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        androidx.core.content.ContextCompat.registerReceiver(featuredContext, receiver, filter,
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { featuredContext.unregisterReceiver(receiver) }
+    }
+    LaunchedEffect(featuredClockRevision, featuredLifecycle) {
+        featuredLifecycle.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                viewModel.refreshDailyFeaturedSaint()
+                delay(millisUntilFeaturedSaintMidnight(java.time.ZonedDateTime.now()))
+            }
+        }
+    }
     val session by viewModel.session.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
     val saints by viewModel.saints.collectAsState()
+    val featuredSaint by viewModel.featuredSaint.collectAsState()
+    val sleepStories by viewModel.sleepStories.collectAsState()
     val novenas by viewModel.novenas.collectAsState()
     val intentionTerms by viewModel.intentionTerms.collectAsState()
     val patronageTerms by viewModel.patronageTerms.collectAsState()
@@ -489,6 +525,8 @@ private fun SanctuaryApp(viewModel: MainViewModel) {
                     consumeAnnouncement = viewModel::consumeAnnouncement,
                     session = session,
                     saints = saints,
+                    featuredSaint = featuredSaint,
+                    sleepStories = sleepStories,
                     novenas = novenas,
                     intentionTerms = intentionTerms,
                     patronageTerms = patronageTerms,
@@ -970,6 +1008,8 @@ private fun AuthenticatedShell(
     consumeAnnouncement: () -> Unit,
     session: SessionUiState,
     saints: ContentListUiState<SaintSummary>,
+    featuredSaint: SaintSummary?,
+    sleepStories: List<SleepStory>,
     novenas: ContentListUiState<NovenaSummary>,
     intentionTerms: TermSearchUiState,
     patronageTerms: TermSearchUiState,
@@ -1024,6 +1064,7 @@ private fun AuthenticatedShell(
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var settingsSection by rememberSaveable { mutableStateOf<String?>(null) }
     var showInbox by rememberSaveable { mutableStateOf(false) }
+    var selectedSleepStory by remember { mutableStateOf<SleepStory?>(null) }
     var inboxRequestedID by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(requestedAnnouncement) { if(requestedAnnouncement!=null){inboxRequestedID=requestedAnnouncement.lowercase();showInbox=true;consumeAnnouncement()} }
     var inboxUnread by remember { mutableStateOf(false) }
@@ -1178,48 +1219,26 @@ private fun AuthenticatedShell(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(if (selectedTab == AppTab.Home || selectedTab == AppTab.Liturgical) 0.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             when (selectedTab) {
                 AppTab.Home, AppTab.Liturgical -> {
                     item {
+                        HomeHeader(inboxUnread) { inboxRequestedID = null; showInbox = true }
+                    }
+                    item {
                         HomeFeaturedCarousel(
-                            isObscured = showSettings || showInbox || showPrayerSearch || showRosarySearch
+                            isObscured = selectedSleepStory != null || showSettings || showInbox || showPrayerSearch || showRosarySearch
                                 || showPatronageSearch || showIntentionsSearch || dailyReadingsUrl != null,
-                            onOpen = ::openHomeFeature
+                            onOpen = ::openHomeFeature,
+                            featuredSaint = featuredSaint,
+                            onOpenSaint = onOpenSaint
                         )
                     }
-                    item {
-                        HomeFeatureCard(
-                            action = HomeAction.Daily,
-                            onClick = { openHomeFeature(HomeAction.Daily) }
-                        )
-                    }
-                    item {
-                        HomeFeatureCard(
-                            action = HomeAction.Prayers,
-                            onClick = { openHomeFeature(HomeAction.Prayers) }
-                        )
-                    }
-                    item {
-                        HomeFeatureCard(
-                            action = HomeAction.Patronage,
-                            onClick = { openHomeFeature(HomeAction.Patronage) }
-                        )
-                    }
-                    item {
-                        HomeFeatureCard(
-                            action = HomeAction.Intentions,
-                            onClick = { openHomeFeature(HomeAction.Intentions) }
-                        )
-                    }
-                    item {
-                        HomeFeatureCard(
-                            action = HomeAction.Rosary,
-                            onClick = { openHomeFeature(HomeAction.Rosary) }
-                        )
-                    }
+                    item { HomeFeatureShelf("home.discover", listOf(HomeAction.Daily, HomeAction.Patronage, HomeAction.Intentions), ::openHomeFeature) }
+                    item { HomeSleepShelf(sleepStories) { selectedSleepStory = it } }
+                    item { HomeFeatureShelf("home.routines", listOf(HomeAction.Rosary, HomeAction.Prayers), ::openHomeFeature) }
                 }
 
                 AppTab.Novenas -> {
@@ -1254,11 +1273,10 @@ private fun AuthenticatedShell(
                 AppTab.Me -> {
                     item {
                         Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.SpaceBetween) {
-                            MeHeaderAction(sanctuaryStrings().t("inbox.title"), Icons.Filled.NotificationsNone, inboxUnread) { inboxRequestedID=null; showInbox=true }
                             if (session.status == SessionStatus.Authenticated) {
-                                Row(Modifier.weight(1f).padding(horizontal=10.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                Row(Modifier.weight(1f), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                                     SanctuaryHaloAvatar(Modifier.size(44.dp))
-                                    Text(session.profile?.displayName ?: session.session?.displayName ?: sanctuaryStrings().t("me.title"), color=Color.White, fontSize=24.sp, fontWeight=FontWeight.Bold, modifier=Modifier.weight(1f))
+                                    Text(firstNameForHeader(session.profile?.firstName, session.profile?.displayName, session.session?.displayName) ?: sanctuaryStrings().t("me.title"), color=Color.White, fontSize=28.sp, fontWeight=FontWeight.Bold, modifier=Modifier.weight(1f))
                                 }
                             } else Text(sanctuaryStrings().t("me.title"), color=Color.White, fontSize=32.sp, fontWeight=FontWeight.Bold)
                             MeHeaderAction(sanctuaryStrings().t("settings.title"), Icons.Filled.Settings) { settingsSection=null; showSettings=true }
@@ -1300,6 +1318,7 @@ private fun AuthenticatedShell(
         LaunchedEffect(selectedTab,session.session?.email) {
             runCatching { announcementUnread(context,session.status == SessionStatus.Authenticated) }.onSuccess { inboxUnread=it }
         }
+        selectedSleepStory?.let { story -> SleepStoryAudioPlayer(story) { selectedSleepStory = null } }
         SanctuarySlidePage(visible=showInbox, onBack={showInbox=false;inboxRequestedID=null}) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top=64.dp,bottom=32.dp)) {
                 AnnouncementInboxSheet(initialID=inboxRequestedID,authenticated=session.status == SessionStatus.Authenticated,onUnread={inboxUnread=it},onOpen={url ->
@@ -6029,9 +6048,14 @@ private val homeFeaturedActions = listOf(
 )
 
 @Composable
-internal fun HomeFeaturedCarousel(isObscured: Boolean, onOpen: (HomeAction) -> Unit) {
+internal fun HomeFeaturedCarousel(
+    isObscured: Boolean,
+    onOpen: (HomeAction) -> Unit,
+    featuredSaint: SaintSummary? = null,
+    onOpenSaint: (String) -> Unit = {}
+) {
     val l10n = sanctuaryStrings()
-    val pageCount = homeFeaturedActions.size + 1
+    val pageCount = homeFeaturedActions.size + 1 + if (featuredSaint != null) 1 else 0
     // Start on a welcome page near the midpoint, leaving room to swipe either way.
     val initialPage = (Int.MAX_VALUE / 2 / pageCount) * pageCount
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { Int.MAX_VALUE })
@@ -6045,6 +6069,17 @@ internal fun HomeFeaturedCarousel(isObscured: Boolean, onOpen: (HomeAction) -> U
     var manualSelection by remember { mutableStateOf(0) }
     val isDragged by pagerState.interactionSource.collectIsDraggedAsState()
     val selectedPage = pagerState.currentPage % pageCount
+    var previousPageCount by remember { mutableStateOf(pageCount) }
+    LaunchedEffect(pageCount) {
+        if (previousPageCount != pageCount) {
+            // Adding the asynchronously loaded saint must not jump away from the current slide.
+            val selected = pagerState.currentPage % previousPageCount
+            val shifted = if (pageCount > previousPageCount && selected > 0) selected + 1
+                else if (pageCount < previousPageCount && selected > 0) selected - 1 else selected
+            pagerState.scrollToPage((pagerState.currentPage / pageCount) * pageCount + shifted.coerceAtMost(pageCount - 1))
+            previousPageCount = pageCount
+        }
+    }
     DisposableEffect(view) {
         val listener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { windowFocused = it }
         view.viewTreeObserver.addOnWindowFocusChangeListener(listener)
@@ -6062,8 +6097,8 @@ internal fun HomeFeaturedCarousel(isObscured: Boolean, onOpen: (HomeAction) -> U
             }
         }
     }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))) {
-        Column(Modifier.background(Color(0xFF081724))) {
+    Column(Modifier.fillMaxWidth()) {
+        Column {
             Box {
                 HorizontalPager(
                     state = pagerState,
@@ -6072,11 +6107,13 @@ internal fun HomeFeaturedCarousel(isObscured: Boolean, onOpen: (HomeAction) -> U
                     val logicalPage = index % pageCount
                     if (logicalPage == 0) {
                         HomeWelcomeSlide()
+                    } else if (logicalPage == 1 && featuredSaint != null) {
+                        FeaturedSaintSlide(featuredSaint) { onOpenSaint(featuredSaint.slug) }
                     } else {
-                        val action = homeFeaturedActions[logicalPage - 1]
+                        val action = homeFeaturedActions[logicalPage - 1 - if (featuredSaint != null) 1 else 0]
                         Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = l10n.t("common.openDetails")) { onOpen(action) }) {
                             HomeEditorialBackground(action.editorialAsset())
-                            Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 90.dp, bottom = 16.dp),
+                            Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Spacer(Modifier.weight(1f))
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -6095,36 +6132,36 @@ internal fun HomeFeaturedCarousel(isObscured: Boolean, onOpen: (HomeAction) -> U
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(l10n.t("tab.home"), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.weight(1f))
-                    Image(painterResource(R.drawable.brand_logo), "Sanctuary",
-                        Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)))
-                }
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically) {
-                repeat(pageCount) { index ->
-                    val isSelected = selectedPage == index
-                    Box(
-                        Modifier.size(width = 44.dp, height = 48.dp)
-                            .semantics {
-                                contentDescription = if (index == 0) l10n.t("home.welcome") else l10n.t(homeFeaturedActions[index - 1].titleKey)
-                                selected = isSelected
-                                stateDescription = "${index + 1} / $pageCount"
-                            }
-                            .clickable(role = Role.Tab) {
-                                manualSelection += 1
-                                scope.launch { pagerState.scrollToPage(pagerState.currentPage - selectedPage + index) }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(Modifier.size(width = if (isSelected) 20.dp else 5.dp, height = 5.dp)
-                            .background(Color.White.copy(alpha = if (isSelected) 0.95f else 0.3f), CircleShape))
+            BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp).testTag("home-carousel-controls")) {
+                val dotWidth = minOf(44.dp, ((maxWidth - 128.dp) / pageCount).coerceAtLeast(0.dp))
+                Row(Modifier.align(Alignment.Center).testTag("home-carousel-dots"),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    repeat(pageCount) { index ->
+                        val isSelected = selectedPage == index
+                        Box(
+                            Modifier.size(width = dotWidth, height = 48.dp)
+                                .semantics {
+                                    contentDescription = when {
+                                    index == 0 -> l10n.t("home.welcome")
+                                    index == 1 && featuredSaint != null -> featuredSaint.name
+                                    else -> l10n.t(homeFeaturedActions[index - 1 - if (featuredSaint != null) 1 else 0].titleKey)
+                                }
+                                    selected = isSelected
+                                    stateDescription = "${index + 1} / $pageCount"
+                                }
+                                .clickable(role = Role.Tab) {
+                                    manualSelection += 1
+                                    scope.launch { pagerState.scrollToPage(pagerState.currentPage - selectedPage + index) }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(Modifier.size(width = if (isSelected) 20.dp else 5.dp, height = 5.dp)
+                                .background(Color.White.copy(alpha = if (isSelected) 0.95f else 0.3f), CircleShape))
+                        }
                     }
                 }
-                IconButton(onClick = { paused = !paused }) {
+                IconButton(onClick = { paused = !paused }, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).testTag("home-carousel-playback")) {
                     Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
                         l10n.t(if (paused) "home.resumeCarousel" else "home.pauseCarousel"),
                         tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(14.dp))
@@ -6135,8 +6172,10 @@ internal fun HomeFeaturedCarousel(isObscured: Boolean, onOpen: (HomeAction) -> U
 }
 
 private fun HomeAction.editorialAsset(): String = when (this) {
-    HomeAction.Rosary -> "rosary"
-    HomeAction.Patronage -> "welcome"
+    HomeAction.Rosary -> "rosary-v2"
+    HomeAction.Intentions -> "intentions-v2"
+    HomeAction.Prayers -> "prayers-v2"
+    HomeAction.Patronage -> "patronage-v2"
     else -> "scripture"
 }
 
@@ -6149,10 +6188,13 @@ private fun HomeEditorialArtwork(asset: String, modifier: Modifier = Modifier) {
 @Composable
 private fun HomeEditorialBackground(asset: String) {
     Box(Modifier.fillMaxSize()) {
-        HomeEditorialArtwork(asset, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0f to Color.Black.copy(alpha = 0.25f), 0.38f to Color.Transparent,
-            0.73f to Color(0xFF081724).copy(alpha = 0.8f), 1f to Color(0xFF081724))))
+        HomeEditorialArtwork(asset, Modifier.fillMaxSize().graphicsLayer {
+            compositingStrategy = CompositingStrategy.Offscreen
+        }.drawWithContent {
+            drawContent()
+            drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.22f to Color.White,
+                0.73f to Color.White.copy(alpha = 0.2f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        })
     }
 }
 
@@ -6170,5 +6212,149 @@ private fun HomeWelcomeSlide() {
                 fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
             Text(l10n.t("home.connect"), color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp, lineHeight = 23.sp)
         }
+    }
+}
+
+@Composable
+internal fun HomeHeader(unread: Boolean, onInbox: () -> Unit) {
+    val strings = sanctuaryStrings()
+    Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(strings.t("tab.home"), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f).semantics { heading() })
+        Box {
+            Surface(onClick = onInbox, shape = CircleShape,
+                color = Color.White.copy(alpha = 0.09f), modifier = Modifier.size(48.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.NotificationsNone, contentDescription = strings.t("inbox.title"),
+                        tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+            }
+            if (unread) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(10.dp)
+                .background(Color(0xFFEF4444), CircleShape).testTag("home-inbox-unread"))
+        }
+    }
+}
+
+@Composable
+internal fun HomeFeatureShelf(titleKey: String, actions: List<HomeAction>, onOpen: (HomeAction) -> Unit) {
+    val strings = sanctuaryStrings()
+    Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(strings.t(titleKey), modifier = Modifier.padding(horizontal = 20.dp), color = Color.White,
+            fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cardWidth = (maxWidth * 0.56f).coerceIn(156.dp, 240.dp)
+            LazyRow(modifier = Modifier.testTag("home-shelf-" + titleKey), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(actions) { action ->
+                    Column(Modifier.width(cardWidth).clickable(role = Role.Button) { onOpen(action) },
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        HomeEditorialArtwork(action.editorialAsset(), Modifier.fillMaxWidth().height(cardWidth * 0.65f).clip(RoundedCornerShape(16.dp)))
+                        Text(strings.t(if (action == HomeAction.Daily) "calendar.dailyReadingsTitle" else action.titleKey),
+                            color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HomeSleepShelf(stories: List<SleepStory>, onOpen: (SleepStory) -> Unit) {
+    val strings = sanctuaryStrings()
+    val placeholders = listOf("sleep.peacefulNight", "sleep.restInHope", "sleep.quietWithGod").mapIndexed { index, key ->
+        SleepStory("placeholder-$index", "", strings.t(key), "", "")
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(strings.t("home.sleepStories"), modifier = Modifier.padding(horizontal = 20.dp), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cardWidth = (maxWidth * 0.56f).coerceIn(156.dp, 240.dp)
+            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(if (stories.isEmpty()) placeholders else stories) { story ->
+                    Column(Modifier.width(cardWidth).clickable(enabled = story.audioUrl.isNotBlank(), role = Role.Button) { onOpen(story) },
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AsyncImage(model = story.imageUrl.ifBlank { "file:///android_asset/home_editorial/" + when (story.id) { "placeholder-1" -> "sleep-hope-v2"; "placeholder-2" -> "sleep-quiet-v2"; else -> "sleep-peace-v2" } + ".png" }, contentDescription = null,
+                            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(cardWidth * 0.65f).clip(RoundedCornerShape(16.dp)))
+                        Text(story.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(strings.t(if (story.audioUrl.isBlank()) "home.comingSoon" else "home.listen"), color = SanctuaryTabInactive, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SleepStoryAudioPlayer(story: SleepStory, onDismiss: () -> Unit) {
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val player = remember(story.audioUrl) { android.media.MediaPlayer() }
+    var ready by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    DisposableEffect(player, owner) {
+        player.setOnPreparedListener { ready = true; it.start(); playing = true }
+        player.setOnCompletionListener { playing = false }
+        player.setOnErrorListener { _, _, _ -> failed = true; playing = false; true }
+        runCatching { player.setDataSource(story.audioUrl); player.prepareAsync() }.onFailure { failed = true }
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && ready) { player.pause(); playing = false }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer); player.release() }
+    }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(story.title) },
+        text = { if (failed) Text(sanctuaryStrings().t("home.audioError")) },
+        confirmButton = {
+            IconButton(enabled = ready && !failed, onClick = { if (playing) player.pause() else player.start(); playing = !playing }) {
+                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = sanctuaryStrings().t(if (playing) "home.pauseAudio" else "home.playAudio"))
+            }
+        }, dismissButton = { TextButton(onClick = onDismiss) { Text(sanctuaryStrings().t("common.close")) } })
+}
+
+@Composable
+private fun FeaturedSaintSlide(saint: SaintSummary, onOpen: () -> Unit) {
+    val l10n = sanctuaryStrings()
+    BoxWithConstraints(Modifier.fillMaxSize().clickable(role = Role.Button,
+        onClickLabel = l10n.t("common.openDetails"), onClick = onOpen)) {
+        val side = minOf(maxWidth - 24.dp, maxHeight * 0.72f)
+        Box(Modifier.align(Alignment.TopCenter).size(side).graphicsLayer {
+            compositingStrategy = CompositingStrategy.Offscreen
+        }.drawWithContent {
+            drawContent()
+            drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.08f to Color.White,
+                0.8f to Color.White, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+            drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.04f to Color.White,
+                0.96f to Color.White, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        }) {
+            Box(Modifier.fillMaxSize().blur(9.dp)
+                .border(3.dp, Color(0xFFE5C66A).copy(alpha = 0.65f), RoundedCornerShape(14.dp)))
+            AsyncImage(model = saint.imageUrl, contentDescription = null, contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().border(1.dp, Color(0xFFE5C66A).copy(alpha = 0.55f), RoundedCornerShape(14.dp)))
+        }
+        Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Color(0xFF081724),
+                    modifier = Modifier.size(60.dp).background(Color.White, CircleShape).padding(18.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            FeaturedSaintBadge()
+            Text(saint.name, color = Color.White, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold)
+            Text(l10n.t("common.openDetails"), color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp)
+        }
+    }
+}
+
+@Composable
+private fun FeaturedSaintBadge(modifier: Modifier = Modifier) {
+    val gold = Color(0xFFE5C66A)
+    Row(modifier.background(gold.copy(alpha = 0.08f), RoundedCornerShape(5.dp))
+        .border(1.dp, gold.copy(alpha = 0.6f), RoundedCornerShape(5.dp))
+        .padding(horizontal = 9.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Star, contentDescription = null, tint = gold, modifier = Modifier.size(12.dp))
+        Text(sanctuaryStrings().t("home.featuredSaint"), color = gold, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }

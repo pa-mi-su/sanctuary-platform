@@ -415,7 +415,14 @@
                     <h2>Details</h2>
                     <div class="field-grid">
                       @for (field of generalFields(); track field.name) {
-                        @if (field.type === 'text') {
+                        @if (entity === 'sleep-stories' && field.name === 'status') {
+                          <label>Availability
+                            <select name="sleep-story-status" [(ngModel)]="values['status']">
+                              <option value="draft">Draft — hidden from the app</option>
+                              <option value="published">Published — cover and audio required</option>
+                            </select>
+                          </label>
+                        } @else if (field.type === 'text') {
                           <admin-input
                             [label]="label(field.name)"
                             [inputId]="'field-' + field.name"
@@ -623,7 +630,7 @@
                       : 'No unpublished changes.'
                   }}</span
                   ><button class="primary" [disabled]="busy() || !isDirty() || contentForm.invalid">
-                    Review & publish →
+                    {{ isSleepDraft() ? 'Review & save draft →' : 'Review & publish →' }}
                   </button>
                 </div>
               </form>
@@ -910,9 +917,9 @@
       </div>
     } @else if (dialog === 'publish') {
       <p class="eyebrow">READY TO SHARE</p>
-      <h2 id="dialog-title">Publish {{ editorTitle() }}?</h2>
+      <h2 id="dialog-title">{{ isSleepDraft() ? 'Save draft of' : 'Publish' }} {{ editorTitle() }}?</h2>
       <p>
-        This updates the content available in Sanctuary. Changes are recorded in publishing history.
+        {{ isSleepDraft() ? 'This draft stays hidden until its cover and audio are ready and availability is Published.' : 'This updates the content available in Sanctuary. Changes are recorded in publishing history.' }}
       </p>
       <form #publishForm="ngForm" (ngSubmit)="publish()">
         <label
@@ -927,12 +934,12 @@
           ></textarea></label
         ><label class="check"
           ><input type="checkbox" name="confirm" [(ngModel)]="confirmPublish" required />I reviewed
-          this content and am ready to publish.</label
+          this content and am ready to {{ isSleepDraft() ? 'save the draft' : 'publish' }}.</label
         >
         <div class="dialog-actions">
           <button type="button" (click)="closeDialog()" [disabled]="busy()">Keep editing</button
           ><button class="primary" [disabled]="busy() || publishForm.invalid || !confirmPublish">
-            {{ busy() ? 'Publishing…' : 'Publish content' }}
+            {{ busy() ? 'Saving…' : isSleepDraft() ? 'Save draft' : 'Publish content' }}
           </button>
         </div>
       </form>

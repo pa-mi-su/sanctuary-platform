@@ -14,7 +14,7 @@ public class AdminContentService {
     static final Map<String, String> TABLES = Map.ofEntries(
         Map.entry("prayers", "prayers"), Map.entry("saints", "saints"), Map.entry("novenas", "novenas"),
         Map.entry("novena-days", "novena_days"), Map.entry("intentions", "content_intentions"),
-        Map.entry("patronages", "content_patronages"));
+        Map.entry("patronages", "content_patronages"), Map.entry("sleep-stories", "sleep_stories"));
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final AdminRelations relations;
@@ -41,6 +41,7 @@ public class AdminContentService {
         String extra = switch (entity) {
             case "saints" -> ", image_url, feast_month, feast_day";
             case "prayers" -> ", image_url, category";
+            case "sleep-stories" -> ", image_url, audio_url, status, sort_order";
             case "novenas" -> ", image_url, duration_days";
             case "novena-days" -> ", novena_id, day_number, (SELECT title_en FROM novenas WHERE id = novena_days.novena_id) AS parent_title, (SELECT image_url FROM novenas WHERE id = novena_days.novena_id) AS image_url";
             default -> "";
@@ -100,7 +101,7 @@ public class AdminContentService {
                 if (Set.of("id", "slug", "name_en", "title_en", "label_en", "novena_id", "category").contains(field.name()) && !(entity.equals("novena-days") && field.name().equals("title_en")) && text.isBlank()) throw bad("Required: " + field.name());
                 if (text.length() > 100000) throw bad("Field is too long: " + field.name());
                 if ((field.name().equals("slug") || field.name().equals("id") || field.name().equals("novena_id")) && !text.matches("[a-zA-Z0-9_-]{1,200}")) throw bad("Use letters, numbers, hyphens or underscores for identifiers.");
-                if (field.name().equals("image_url") && !text.isBlank() && !text.matches("https://[^\\s]+")) throw bad("Image URLs must use HTTPS.");
+                if ((field.name().equals("image_url") || field.name().equals("audio_url")) && !text.isBlank() && !text.matches("https://[^\\s]+")) throw bad("Media URLs must use HTTPS.");
             }
             if (value != null && (field.type().equals("integer") || field.type().equals("bigint"))) {
                 try { value = Long.parseLong(value.toString()); } catch (NumberFormatException e) { throw bad("Enter a whole number: " + field.name()); }

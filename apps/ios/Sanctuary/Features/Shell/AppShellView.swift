@@ -41,40 +41,22 @@ struct AppShellView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TabView(selection: $selectedTab) {
-                HomeView(environment: environment)
-                    .tag(AppTab.home)
-                    .tabItem {
-                        Label(localization.t("tab.home"), systemImage: "house.fill")
-                    }
-
+            // A single custom navigation bar owns tab switching. No native TabView bar is created.
+            ZStack {
+                LazyTabContent(activeTab: $selectedTab, tab: .home) {
+                    HomeView(environment: environment, isActive: selectedTab == .home)
+                }
                 LazyTabContent(activeTab: $selectedTab, tab: .novenas) {
                     NovenasCalendarView(environment: environment)
                 }
-                    .tag(AppTab.novenas)
-                    .tabItem {
-                        Label(localization.t("tab.novenas"), systemImage: "calendar.badge.clock")
-                    }
-
                 LazyTabContent(activeTab: $selectedTab, tab: .saints) {
                     SaintsCalendarView(environment: environment)
                 }
-                    .tag(AppTab.saints)
-                    .tabItem {
-                        Label(localization.t("tab.saints"), systemImage: "calendar.badge.clock")
-                    }
-
                 LazyTabContent(activeTab: $selectedTab, tab: .me) {
                     MeView(environment: environment)
                 }
-                    .tag(AppTab.me)
-                    .tabItem {
-                        Label(localization.t("tab.me"), systemImage: "person.circle.fill")
-                    }
             }
-            .toolbar(.hidden, for: .tabBar)
-            // Reserve real layout space: a TabView may not propagate an outer safe-area inset
-            // to its hosted calendar GeometryReaders.
+            // Keep content above the bar, including calendar search actions.
             if !keyboardVisible && (selectedTab != .me || !bottomBarHidden) {
                 SanctuaryBottomNavigation(selection: $selectedTab, localization: localization)
             }
@@ -261,6 +243,11 @@ private struct LazyTabContent<Content: View>: View {
                 Color.clear
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .opacity(activeTab == tab ? 1 : 0)
+        .allowsHitTesting(activeTab == tab)
+        .accessibilityHidden(activeTab != tab)
+        .zIndex(activeTab == tab ? 1 : 0)
     }
 }
 

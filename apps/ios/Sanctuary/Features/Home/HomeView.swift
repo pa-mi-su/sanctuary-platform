@@ -1,11 +1,23 @@
 import SwiftUI
+import AVKit
 
 struct HomeView: View {
     let environment: AppEnvironment
+    var isActive = true
+    @EnvironmentObject private var accountStore: AccountSessionStore
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var inbox = AnnouncementInboxStore()
+    @State private var showInbox = false
+    @State private var inboxDestination: URL?
     @EnvironmentObject private var localization: LocalizationManager
 
+    @State private var sleepStories: [SleepStory] = []
+    @State private var selectedSleepStory: SleepStory?
+    @State private var featuredSaintCatalog: [Saint] = []
+    @State private var featuredClockRevision = 0
+    @State private var featuredSaint: Saint?
+    @State private var selectedFeaturedSaint: Saint?
     @State private var heroVisible = true
-    @State private var revealContent = false
     @State private var showPrayersSearch = false
     @State private var showRosarySearch = false
     @State private var showIntentionsSearch = false
@@ -71,20 +83,38 @@ struct HomeView: View {
         NavigationStack {
             GeometryReader { proxy in
                 let width = proxy.size.width
-                let scale = ResponsiveLayout.scale(for: width)
-                let contentWidth = max(0, min(width - 24, 760))
+                let contentWidth = min(width, 760)
 
                 ZStack {
                     AppBackdrop()
 
                     ScrollView(showsIndicators: false) {
-                        VStack(spacing: 16 * scale) {
+                        VStack(spacing: 0) {
+                            HStack {
+                                Text(localization.t("tab.home"))
+                                    .font(.largeTitle.bold()).foregroundStyle(.white)
+                                Spacer()
+                                Button { showInbox = true } label: {
+                                    Image(systemName: "bell")
+                                        .font(.system(size: 24, weight: .semibold))
+                                        .foregroundStyle(.white).frame(width: 48, height: 48)
+                                        .background(.white.opacity(0.09), in: Circle())
+                                        .overlay(alignment: .topTrailing) {
+                                            if inbox.unread { Circle().fill(.red).frame(width: 10, height: 10).padding(5) }
+                                        }
+                                }
+                                .accessibilityLabel(localization.t("inbox.title"))
+                                .accessibilityIdentifier("home.inbox")
+                            }
+                            .padding(.horizontal, 24).padding(.vertical, 12)
+
                             HomeFeaturedCarousel(
                                 actions: primaryActions,
-                                isObscured: !heroVisible || showPrayersSearch || showRosarySearch || showIntentionsSearch
+                                featuredSaint: featuredSaint,
+                                onOpenSaint: { selectedFeaturedSaint = $0 },
+                                isObscured: selectedSleepStory != nil || !isActive || selectedFeaturedSaint != nil || showInbox || !heroVisible || showPrayersSearch || showRosarySearch || showIntentionsSearch
                                     || showPatronageSearch || showDailyReadings
                             )
-                            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
                             .background {
                                 GeometryReader { hero in
                                     Color.clear.preference(key: HomeCarouselVisibilityKey.self,
@@ -93,40 +123,80 @@ struct HomeView: View {
                                 }
                             }
 
-                            VStack(spacing: 16 * scale) {
-                                ForEach(Array(primaryActions.enumerated()), id: \.offset) { index, action in
-                                    Button(action: action.action) {
-                                        HomeFeatureCard(action: action, scale: scale)
-                                    }
-                                    .buttonStyle(.plain)
-                                        .opacity(revealContent ? 1 : 0)
-                                        .offset(y: revealContent ? 0 : CGFloat(18 + (index * 5)))
-                                        .animation(
-                                            .spring(response: 0.54, dampingFraction: 0.86)
-                                                .delay(0.08 + (Double(index) * 0.04)),
-                                            value: revealContent
-                                        )
-                                }
-                            }
-                            .padding(.bottom, 18 * scale)
+                            featureShelf(localization.t("home.discover"), actions: [primaryActions[0], primaryActions[2], primaryActions[3]], width: contentWidth)
+                            sleepShelf(width: contentWidth)
+                            featureShelf(localization.t("home.routines"), actions: [primaryActions[4], primaryActions[1]], width: contentWidth)
                         }
                         .frame(maxWidth: contentWidth)
-                        .padding(.horizontal, 12 * scale)
-                        .padding(.top, 6 * scale)
-                        .padding(.bottom, 16 * scale)
+                        .padding(.bottom, 16)
                     }
                     .coordinateSpace(name: "homeScroll")
                     .onPreferenceChange(HomeCarouselVisibilityKey.self) { heroVisible = $0 }
                 }
             }
-            .task {
-                guard !revealContent else { return }
-                withAnimation(.spring(response: 0.62, dampingFraction: 0.88)) {
-                    revealContent = true
-                }
-            }
             .task(id: localization.language) {
                 await loadDailyReadingsURL()
+            }
+            .task(id: localization.language) {
+                let locale = localization.language.contentLocale
+                if featuredSaintCatalog.isEmpty {
+                    featuredSaintCatalog = bundledFeaturedSaints()
+                    if let data = UserDefaults.standard.data(forKey: "home.featuredSaint.cached"),
+                       let cached = try? JSONDecoder().decode(Saint.self, from: data) {
+                        featuredSaintCatalog.insert(cached, at: 0)
+                    }
+                    refreshDailyFeaturedSaint()
+                }
+                if let saints = try? await environment.contentRepository.listSaints(locale: locale, feastDate: nil, query: nil),
+                   !Task.isCancelled {
+                    featuredSaintCatalog = saints
+                    refreshDailyFeaturedSaint()
+                }
+            }
+            .task(id: featuredClockRevision) {
+                while !Task.isCancelled {
+                    refreshDailyFeaturedSaint()
+                    let delay = max(0.001, nextFeaturedSaintMidnight(after: Date()).timeIntervalSinceNow)
+                    do { try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
+                    catch { return }
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                refreshDailyFeaturedSaint()
+                featuredClockRevision += 1
+            }
+            .fullScreenCover(item: $selectedFeaturedSaint) { saint in
+                SaintDetailView(contentRepository: environment.contentRepository, saint: saint)
+            }
+            .task(id: localization.language) {
+                sleepStories = (try? await environment.apiClient.listSleepStories(locale: localization.language.contentLocale)) ?? []
+            }
+            .sheet(item: $selectedSleepStory) { story in
+                SleepStoryPlayer(story: story)
+            }
+            .task(id: accountStore.profile?.userID) { await refreshInbox() }
+            .onChange(of: scenePhase) { phase in
+                if phase == .active {
+                    refreshDailyFeaturedSaint()
+                    featuredClockRevision += 1
+                    Task { await refreshInbox() }
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .announcementInboxChanged)) { _ in
+                Task { await refreshInbox() }
+            }
+            .fullScreenCover(isPresented: $showInbox, onDismiss: {
+                if let url = inboxDestination {
+                    inboxDestination = nil
+                    PushNotifications.shared.destination = url
+                }
+            }) {
+                NavigationStack {
+                    AnnouncementInboxView(environment: environment, store: inbox) { url in
+                        inboxDestination = url
+                        showInbox = false
+                    }
+                }
             }
             .fullScreenCover(isPresented: $showPrayersSearch) {
                 PrayersSearchView(environment: environment)
@@ -145,6 +215,82 @@ struct HomeView: View {
             }
             .toolbar(.hidden)
         }
+    }
+
+    private func featureShelf(_ title: String, actions: [HomeAction], width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title).font(.title2.bold()).foregroundStyle(.white).padding(.horizontal, 20)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
+                        Button(action: action.action) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Image(action.editorialAsset).resizable().scaledToFill()
+                                    .frame(width: min(240, max(156, width * 0.56)), height: min(156, max(104, width * 0.36)))
+                                    .clipped().clipShape(RoundedRectangle(cornerRadius: 16))
+                                Text(action.title).font(.subheadline.weight(.bold)).foregroundStyle(.white)
+                                    .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                            }
+                            .frame(width: min(240, max(156, width * 0.56)), alignment: .leading)
+                            .contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                    }
+                }.padding(.horizontal, 20)
+            }
+        }.padding(.top, 24).padding(.bottom, 8)
+    }
+
+    private func sleepShelf(width: CGFloat) -> some View {
+        let placeholders = ["sleep.peacefulNight", "sleep.restInHope", "sleep.quietWithGod"].enumerated().map {
+            SleepStory(id: "placeholder-\($0.offset)", slug: "", title: localization.t($0.element), imageUrl: "", audioUrl: "")
+        }
+        let stories = sleepStories.isEmpty ? placeholders : sleepStories
+        return VStack(alignment: .leading, spacing: 14) {
+            Text(localization.t("home.sleepStories")).font(.title2.bold()).foregroundStyle(.white).padding(.horizontal, 20)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(Array(stories.enumerated()), id: \.element.id) { index, story in
+                        Button { selectedSleepStory = story } label: {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Group {
+                                    if let url = URL(string: story.imageUrl), url.scheme == "https" {
+                                        AsyncImage(url: url) { image in image.resizable().scaledToFill() }
+                                            placeholder: { AppTheme.cardBackgroundSoft }
+                                    } else {
+                                        Image(["HomeEditorialSleepPeaceV2", "HomeEditorialSleepHopeV2", "HomeEditorialSleepQuietV2"][index % 3]).resizable().scaledToFill()
+                                    }
+                                }
+                                .frame(width: min(240, max(156, width * 0.56)), height: min(156, max(104, width * 0.36)))
+                                .clipped().clipShape(RoundedRectangle(cornerRadius: 16))
+                                Text(story.title).font(.subheadline.weight(.bold)).foregroundStyle(.white)
+                                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                Text(localization.t(story.audioUrl.isEmpty ? "home.comingSoon" : "home.listen"))
+                                    .font(.caption).foregroundStyle(AppTheme.tabInactive)
+                            }.frame(width: min(240, max(156, width * 0.56)), alignment: .leading)
+                        }.buttonStyle(.plain).disabled(story.audioUrl.isEmpty)
+                    }
+                }.padding(.horizontal, 20)
+            }
+        }.padding(.top, 24).padding(.bottom, 8)
+    }
+
+    private func refreshDailyFeaturedSaint() {
+        guard !featuredSaintCatalog.isEmpty else { return }
+        let preferences = UserDefaults.standard
+        let today = featuredSaintDay(Date())
+        let selected = selectDailyFeaturedSaint(featuredSaintCatalog, today: today,
+            savedDay: preferences.string(forKey: "home.featuredSaint.day"),
+            savedID: preferences.string(forKey: "home.featuredSaint.id"))
+        featuredSaint = selected
+        if let selected {
+            preferences.set(today, forKey: "home.featuredSaint.day")
+            preferences.set(selected.id, forKey: "home.featuredSaint.id")
+            if let data = try? JSONEncoder().encode(selected) { preferences.set(data, forKey: "home.featuredSaint.cached") }
+        }
+    }
+
+    private func refreshInbox() async {
+        await inbox.load(api: environment.apiClient, token: await accountStore.authorizationToken())
     }
 
     private func loadDailyReadingsURL() async {
@@ -207,140 +353,6 @@ private struct HomeAction {
     let action: () -> Void
 }
 
-private struct HomeFeatureCard: View {
-    let action: HomeAction
-    let scale: CGFloat
-
-    var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            RoundedRectangle(cornerRadius: 28 * scale, style: .continuous)
-                .fill(cardGradient)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 28 * scale, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.white.opacity(0.06), Color.clear, Color.black.opacity(0.18)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 28 * scale, style: .continuous)
-                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                )
-
-            VStack(alignment: .leading, spacing: 14 * scale) {
-                Spacer(minLength: 0)
-
-                HStack(alignment: .center, spacing: 14 * scale) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 14 * scale, style: .continuous)
-                            .fill(Color.white.opacity(0.12))
-                            .frame(width: 42 * scale, height: 42 * scale)
-
-                        Image(systemName: action.icon)
-                            .font(.system(size: 18 * scale, weight: .semibold))
-                            .foregroundStyle(action.tint)
-                    }
-
-                    VStack(alignment: .leading, spacing: 4 * scale) {
-                        Text(action.title)
-                            .font(AppTheme.rounded(22 * scale, weight: .bold))
-                            .foregroundStyle(.white)
-                        Text(action.subtitle)
-                            .font(AppTheme.rounded(14 * scale, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.78))
-                            .multilineTextAlignment(.leading)
-                    }
-
-                    Spacer(minLength: 0)
-
-                    ZStack {
-                        Circle()
-                            .fill(Color.white.opacity(0.12))
-                            .frame(width: 32 * scale, height: 32 * scale)
-
-                        Image(systemName: "arrow.up.right")
-                            .font(.system(size: 12 * scale, weight: .bold))
-                            .foregroundStyle(Color.white.opacity(0.78))
-                    }
-                }
-            }
-            .padding(.horizontal, 22 * scale)
-            .padding(.vertical, 20 * scale)
-
-            VStack {
-                HStack {
-                    Spacer()
-
-                    Image(action.illustrationAssetName)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 156 * scale, height: 108 * scale)
-                        .clipShape(RoundedRectangle(cornerRadius: 22 * scale, style: .continuous))
-                        .shadow(color: Color.black.opacity(0.24), radius: 18 * scale, x: 0, y: 10 * scale)
-                }
-
-                Spacer()
-            }
-            .padding(.top, 16 * scale)
-            .padding(.trailing, 16 * scale)
-            .allowsHitTesting(false)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 188 * scale)
-        .shadow(color: Color.black.opacity(0.24), radius: 18 * scale, x: 0, y: 10 * scale)
-    }
-
-    private var cardGradient: LinearGradient {
-        switch action.illustrationAssetName {
-        case "HomeCardSaints":
-            return LinearGradient(
-                colors: [Color(hex: "#153646").opacity(0.92), Color(hex: "#1C5461").opacity(0.76)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case "HomeCardNovenas":
-            return LinearGradient(
-                colors: [Color(hex: "#0D2535").opacity(0.94), Color(hex: "#1B576C").opacity(0.72)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case "HomeCardPrayers":
-            return LinearGradient(
-                colors: [Color(hex: "#2C3144").opacity(0.9), Color(hex: "#15424D").opacity(0.72)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case "HomeCardRosary":
-            return LinearGradient(
-                colors: [Color(hex: "#30384F").opacity(0.92), Color(hex: "#123E4D").opacity(0.74)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case "HomeCardDailyReadings":
-            return LinearGradient(
-                colors: [Color(hex: "#1C514C").opacity(0.9), Color(hex: "#143B4D").opacity(0.74)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case "HomeCardIntentions":
-            return LinearGradient(
-                colors: [Color(hex: "#4C3B56").opacity(0.9), Color(hex: "#15404B").opacity(0.74)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        default:
-            return LinearGradient(
-                colors: [AppTheme.cardBackground, AppTheme.cardBackground.opacity(0.76)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        }
-    }
-}
-
 struct HomeView_Previews: PreviewProvider {
     static var previews: some View {
         HomeView(environment: .local())
@@ -350,6 +362,8 @@ struct HomeView_Previews: PreviewProvider {
 /// Sentinel pages at both ends make manual swipes and automatic advances loop forward.
 private struct HomeFeaturedCarousel: View {
     let actions: [HomeAction]
+    let featuredSaint: Saint?
+    let onOpenSaint: (Saint) -> Void
     let isObscured: Bool
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.scenePhase) private var scenePhase
@@ -361,11 +375,15 @@ private struct HomeFeaturedCarousel: View {
     @State private var isPaused = false
     @State private var isVisible = false
 
-    private var pageCount: Int { actions.count + 1 }
+    private var pageCount: Int { actions.count + 1 + (featuredSaint == nil ? 0 : 1) }
     private var selectedPage: Int { logicalPage(position) }
     private func logicalPage(_ position: Int) -> Int { (position - 1 + pageCount) % pageCount }
     private func title(for page: Int) -> String {
-        page == 0 ? localization.t("home.welcome") : actions[page - 1].title
+        if page == 0 { return localization.t("home.welcome") }
+        if page == 1, let featuredSaint {
+            return featuredSaint.displayName(locale: localization.language.contentLocale)
+        }
+        return actions[page - 1 - (featuredSaint == nil ? 0 : 1)].title
     }
     private var playbackKey: String {
         "\(position)-\(isPaused)-\(isVisible)-\(scenePhase)-\(isObscured)-\(isDragging)-\(reduceMotion)-\(voiceOverEnabled)"
@@ -378,8 +396,14 @@ private struct HomeFeaturedCarousel: View {
                     Group {
                         if logicalPage(index) == 0 {
                             HomeWelcomeSlide()
+                        } else if logicalPage(index) == 1, let featuredSaint {
+                            FeaturedSaintSlide(
+                                saint: featuredSaint,
+                                name: featuredSaint.displayName(locale: localization.language.contentLocale),
+                                openLabel: localization.t("calendar.openDetails")
+                            ) { onOpenSaint(featuredSaint) }
                         } else {
-                            HomeHeroSlide(action: actions[logicalPage(index) - 1], openLabel: localization.t("calendar.openDetails"))
+                            HomeHeroSlide(action: actions[logicalPage(index) - 1 - (featuredSaint == nil ? 0 : 1)], openLabel: localization.t("calendar.openDetails"))
                         }
                     }
                     .tag(index)
@@ -388,53 +412,46 @@ private struct HomeFeaturedCarousel: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(height: heroHeight)
-            .overlay(alignment: .top) {
-                HStack {
-                    Text(localization.t("tab.home")).font(.title.bold()).foregroundStyle(.white)
-                    Spacer()
-                    Image("BrandLogo").resizable().scaledToFit().frame(width: 42, height: 42)
-                        .clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityLabel("Sanctuary")
-                }
-                .padding(.horizontal, 24).padding(.top, 12)
-                .allowsHitTesting(false)
-            }
             .simultaneousGesture(DragGesture(minimumDistance: 10).updating($isDragging) { _, state, _ in state = true })
 
-            ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 0) {
-                ForEach(0..<pageCount, id: \.self) { index in
+            GeometryReader { controls in
+                ZStack {
+                    HStack(spacing: 0) {
+                        ForEach(0..<pageCount, id: \.self) { index in
+                            Button {
+                                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { position = index + 1 }
+                            } label: {
+                                Capsule()
+                                    .fill(Color.white.opacity(selectedPage == index ? 0.95 : 0.25))
+                                    .frame(width: selectedPage == index ? 20 : 5, height: 5)
+                                    .frame(maxWidth: .infinity, minHeight: 48)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(title(for: index))
+                            .accessibilityValue("\(index + 1) / \(pageCount)")
+                            .accessibilityAddTraits(selectedPage == index ? .isSelected : [])
+                        }
+                    }
+                    .frame(width: max(0, min(CGFloat(pageCount) * 44, controls.size.width - 128)))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     Button {
-                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { position = index + 1 }
+                        isPaused.toggle()
                     } label: {
-                        Capsule()
-                            .fill(Color.white.opacity(selectedPage == index ? 0.95 : 0.25))
-                            .frame(width: selectedPage == index ? 20 : 5, height: 5)
-                            .frame(width: 40, height: 44)
+                        Image(systemName: isPaused ? "play.fill" : "pause.fill")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.6))
+                            .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(title(for: index))
-                    .accessibilityValue("\(index + 1) / \(pageCount)")
-                    .accessibilityAddTraits(selectedPage == index ? .isSelected : [])
+                    .accessibilityLabel(localization.t(isPaused ? "home.resumeCarousel" : "home.pauseCarousel"))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .padding(.trailing, 12)
                 }
-                Button {
-                    isPaused.toggle()
-                } label: {
-                    Image(systemName: isPaused ? "play.fill" : "pause.fill")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.6))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(localization.t(isPaused ? "home.resumeCarousel" : "home.pauseCarousel"))
             }
-            .frame(maxWidth: .infinity)
-            .padding(.bottom, 12)
-            }.frame(maxWidth: .infinity)
-            .minimumScaleFactor(0.8)
+            .frame(height: 56)
         }
-        .background(AppTheme.gradientTop)
         .onAppear { isVisible = true }
         .onDisappear { isVisible = false }
         .task(id: position) {
@@ -458,8 +475,10 @@ private struct HomeFeaturedCarousel: View {
 private extension HomeAction {
     var editorialAsset: String {
         switch illustrationAssetName {
-        case "HomeCardRosary": return "HomeEditorialRosary"
-        case "HomeCardSaints": return "HomeEditorialWelcome"
+        case "HomeCardRosary": return "HomeEditorialRosaryV2"
+        case "HomeCardIntentions": return "HomeEditorialIntentionsV2"
+        case "HomeCardPrayers": return "HomeEditorialPrayersV2"
+        case "HomeCardSaints": return "HomeEditorialPatronageV2"
         default: return "HomeEditorialScripture"
         }
     }
@@ -474,12 +493,12 @@ private struct HomeEditorialBackground: View {
                 .resizable().scaledToFill()
                 .frame(width: proxy.size.width, height: proxy.size.height)
                 .clipped()
-                .overlay {
+                .mask {
                     LinearGradient(
-                        stops: [.init(color: .black.opacity(0.25), location: 0),
-                                .init(color: .clear, location: 0.38),
-                                .init(color: AppTheme.gradientTop.opacity(0.8), location: 0.73),
-                                .init(color: AppTheme.gradientTop, location: 1)],
+                        stops: [.init(color: .clear, location: 0),
+                                .init(color: .white, location: 0.22),
+                                .init(color: .white.opacity(0.2), location: 0.73),
+                                .init(color: .clear, location: 1)],
                         startPoint: .top, endPoint: .bottom
                     )
                 }
@@ -524,7 +543,7 @@ private struct HomeHeroSlide: View {
                 Spacer()
                 Image(systemName: "arrow.right")
                     .font(.system(size: 23, weight: .semibold))
-                    .foregroundStyle(AppTheme.gradientTop)
+                    .foregroundStyle(AppTheme.tabBarSurface)
                     .frame(width: 60, height: 60)
                     .background(.white, in: Circle())
                     .frame(maxWidth: .infinity)
@@ -558,4 +577,99 @@ private struct HomeHeroSlide: View {
 private struct HomeCarouselVisibilityKey: PreferenceKey {
     static var defaultValue = true
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = nextValue() }
+}
+
+private struct SleepStoryPlayer: View {
+    let story: SleepStory
+    @State private var player: AVPlayer?
+    @Environment(\.scenePhase) private var scenePhase
+    var body: some View {
+        VStack(spacing: 20) {
+            Text(story.title).font(.title2.bold()).foregroundStyle(.white)
+            VideoPlayer(player: player).frame(minHeight: 180)
+        }
+        .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).background(AppTheme.tabBarSurface)
+        .onAppear {
+            guard let url = URL(string: story.audioUrl), url.scheme == "https" else { return }
+            player = AVPlayer(url: url)
+            player?.play()
+        }
+        .onDisappear { player?.pause(); player = nil }
+        .onChange(of: scenePhase) { if $0 != .active { player?.pause() } }
+    }
+}
+
+private struct FeaturedSaintSlide: View {
+    let saint: Saint
+    let name: String
+    let openLabel: String
+    let onOpen: () -> Void
+
+    var body: some View {
+        Button(action: onOpen) {
+            VStack(alignment: .leading, spacing: 12) {
+                Spacer()
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 23, weight: .semibold))
+                    .foregroundStyle(AppTheme.tabBarSurface)
+                    .frame(width: 60, height: 60)
+                    .background(.white, in: Circle())
+                    .frame(maxWidth: .infinity)
+                Spacer()
+                FeaturedSaintBadge()
+                Text(name).font(.system(.title, weight: .bold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(openLabel).font(.body).foregroundStyle(.white.opacity(0.85))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 24).padding(.top, 90).padding(.bottom, 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .background {
+                GeometryReader { proxy in
+                    let side = min(proxy.size.width - 24, proxy.size.height * 0.72)
+                    AsyncImage(url: saint.imageURL) { image in
+                        image.resizable().scaledToFit()
+                    } placeholder: { Color.clear }
+                    .frame(width: side, height: side)
+                    .background {
+                        RoundedRectangle(cornerRadius: 14)
+                            .stroke(AppTheme.glowGold.opacity(0.65), lineWidth: 3).blur(radius: 9)
+                    }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 14)
+                            .stroke(AppTheme.glowGold.opacity(0.55), lineWidth: 1)
+                    }
+                    .mask {
+                        RoundedRectangle(cornerRadius: 14).fill(.white).blur(radius: 5)
+                    }
+                    .mask(LinearGradient(stops: [
+                        .init(color: .clear, location: 0), .init(color: .white, location: 0.08),
+                        .init(color: .white, location: 0.8), .init(color: .clear, location: 1)
+                    ], startPoint: .top, endPoint: .bottom))
+                    .mask(LinearGradient(stops: [
+                        .init(color: .clear, location: 0), .init(color: .white, location: 0.04),
+                        .init(color: .white, location: 0.96), .init(color: .clear, location: 1)
+                    ], startPoint: .leading, endPoint: .trailing))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                }
+                .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityHint(openLabel)
+    }
+}
+
+private struct FeaturedSaintBadge: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    var body: some View {
+        Label(localization.t("home.featuredSaint"), systemImage: "sparkles")
+            .font(.caption.weight(.medium)).foregroundStyle(AppTheme.glowGold)
+            .padding(.horizontal, 9).padding(.vertical, 5)
+            .background(AppTheme.glowGold.opacity(0.08), in: RoundedRectangle(cornerRadius: 5))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(AppTheme.glowGold.opacity(0.6), lineWidth: 1))
+            .accessibilityIdentifier("home.featured-saint-badge")
+    }
 }

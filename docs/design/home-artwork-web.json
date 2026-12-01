@@ -1,0 +1,51 @@
+{
+  "source": "Existing native Sanctuary editorial artwork; see home-artwork-v2.json for original generation provenance.",
+  "conversion": "macOS sips: JPEG quality 80, maximum dimension 1200; native originals preserved.",
+  "assets": [
+    {
+      "web": "apps/web/public/home-editorial/intentions-v2.jpg",
+      "source": "apps/android/app/src/main/assets/home_editorial/intentions-v2.png",
+      "sha256": "ac2bbb179020ebfb36997f2e5ba17f4aa1a91828d74c4a9f8632bf84f983c9a3"
+    },
+    {
+      "web": "apps/web/public/home-editorial/patronage-v2.jpg",
+      "source": "apps/android/app/src/main/assets/home_editorial/patronage-v2.png",
+      "sha256": "61ee96110c6fba3c3f6ff50380a8d4f1e9287a9c82046f015c6bf566ad12181f"
+    },
+    {
+      "web": "apps/web/public/home-editorial/prayers-v2.jpg",
+      "source": "apps/android/app/src/main/assets/home_editorial/prayers-v2.png",
+      "sha256": "cd7c2e350acb91e3f653c08657dce07fcb18cd8b781c2d66c3976c66fc9e4078"
+    },
+    {
+      "web": "apps/web/public/home-editorial/rosary-v2.jpg",
+      "source": "apps/android/app/src/main/assets/home_editorial/rosary-v2.png",
+      "sha256": "6b8b090da214047e19f1ed508c70a71d298703b25b6f5d85a33753914c715aee"
+    },
+    {
+      "web": "apps/web/public/home-editorial/scripture.jpg",
+      "source": "apps/android/app/src/main/assets/home_editorial/scripture.png",
+      "sha256": "181ca472ccb3f4e6c5d6ad47d9301b504060557cc0a595aa6ebea3835ae6b697"
+    },
+    {
+      "web": "apps/web/public/home-editorial/sleep-hope-v2.jpg",
+      "source": "apps/android/app/src/main/assets/home_editorial/sleep-hope-v2.png",
+      "sha256": "f9d1a1ce5035924b0310a609595f293fa4e90558d2a2a188a8d220db028e0995"
+    },
+    {
+      "web": "apps/web/public/home-editorial/sleep-peace-v2.jpg",
+      "source": "apps/android/app/src/main/assets/home_editorial/sleep-peace-v2.png",
+      "sha256": "edd3e8007c0b7d8d2e97d2d79998bb59a22001468d038b268785367623e8d0f3"
+    },
+    {
+      "web": "apps/web/public/home-editorial/sleep-quiet-v2.jpg",
+      "source": "apps/android/app/src/main/assets/home_editorial/sleep-quiet-v2.png",
+      "sha256": "47ef20b747a25f7ce0e36bb6b2d5e84ffcc922a9f72577b15140b6c605bb9656"
+    },
+    {
+      "web": "apps/web/public/home-editorial/welcome.jpg",
+      "source": "apps/android/app/src/main/assets/home_editorial/welcome.png",
+      "sha256": "e211ae6b6c914087566aa0e66e916e364476a8c0f5bb9c7f654e0b80a8c03a4a"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { HomePageComponent, chooseSaint, localDay } from './home-page.component';
+import { SanctuaryApiService, SaintSummary } from '../core/api/sanctuary-api.service';
+const saint = (slug: string): SaintSummary => ({ id: slug, slug, name: slug, feastMonth: 1, feastDay: 1, feastLabel: '', summary: '', imageUrl: 'https://example.org/saint.jpg' });
+describe('Web Home carousel', () => {
+  beforeEach(() => {
+    localStorage.removeItem('sanctuary.web.featured-saint');
+    TestBed.configureTestingModule({ imports: [HomePageComponent], providers: [{ provide: SanctuaryApiService, useValue: { listSaints: () => of([]), getSleepStories: () => of([]) } }] });
+  });
+  afterEach(() => { localStorage.removeItem('sanctuary.web.featured-saint'); });
+  it('rejects missing photos and avoids the prior saint when possible', () => {
+    expect(chooseSaint([{ ...saint('bad'), imageUrl: null }])).toBeNull();
+    expect(chooseSaint([saint('one'), saint('two')], 'one')?.slug).toBe('two');
+  });
+  it('persists a daily selection and changes after local midnight', () => {
+    const fixture = TestBed.createComponent(HomePageComponent); fixture.detectChanges();
+    const c = fixture.componentInstance;
+    c.refreshSaint(new Date(2026, 10, 30, 23, 59));
+    const first = c.saint()!.slug;
+    c.refreshSaint(new Date(2026, 10, 30, 23, 59, 59)); expect(c.saint()!.slug).toBe(first);
+    c.refreshSaint(new Date(2026, 11, 1, 0, 0)); expect(c.saint()!.slug).not.toBe(first);
+    expect(localDay(new Date(2026, 11, 1, 0, 0))).toBe('2026-12-1');
+    fixture.destroy();
+  });
+  it('retains the same saint after recreating Home, including a cached live catalog record', () => {
+    const saved = saint('live-only');
+    localStorage.setItem('sanctuary.web.featured-saint', JSON.stringify({ day: localDay(new Date()), saint: saved }));
+    const fixture = TestBed.createComponent(HomePageComponent); fixture.detectChanges();
+    expect(fixture.componentInstance.saint()?.slug).toBe('live-only');
+    fixture.destroy();
+    const second = TestBed.createComponent(HomePageComponent); second.detectChanges();
+    expect(second.componentInstance.saint()?.slug).toBe('live-only'); second.destroy();
+  });
+  it('wraps seven slides and preserves shelf destinations with non-playable placeholders', () => {
+    const fixture = TestBed.createComponent(HomePageComponent); fixture.detectChanges();
+    const c = fixture.componentInstance; expect(c.slides().length).toBe(7);
+    c.move(-1); expect(c.page()).toBe(6); c.move(1); expect(c.page()).toBe(0);
+    let opened = false; c.openDaily.subscribe(() => opened = true);
+    const root = fixture.nativeElement as HTMLElement;
+    (root.querySelector('.shelf-card') as HTMLButtonElement).click(); expect(opened).toBe(true);
+    expect(root.querySelectorAll('.placeholder').length).toBe(3);
+    expect(root.querySelectorAll('button.placeholder').length).toBe(0);
+    c.select(1); fixture.detectChanges();
+    let openedSaint = ''; c.openSaint.subscribe(s => openedSaint = s.slug);
+    (root.querySelector('.hero-link') as HTMLButtonElement).click(); expect(openedSaint).toBe(c.saint()!.slug);
+    expect(root.querySelector('.label.gold')?.textContent).toContain('Featured Saint');
+    fixture.destroy();
+  });
+  it('does not open a destination from the click synthesized after a swipe', () => {
+    const fixture = TestBed.createComponent(HomePageComponent); fixture.detectChanges();
+    const c = fixture.componentInstance; let opened = false; c.openDaily.subscribe(() => opened = true);
+    c.startSwipe({ clientX: 200, clientY: 40 } as PointerEvent);
+    c.endSwipe({ clientX: 90, clientY: 45 } as PointerEvent);
+    expect(c.page()).toBe(1); c.openSlide(c.actions()[0]); expect(opened).toBe(false);
+    fixture.destroy();
+  });
+  it('only offers published catalog records with HTTPS media for audio playback', () => {
+    TestBed.overrideProvider(SanctuaryApiService, { useValue: { listSaints: () => of([]), getSleepStories: () => of([
+      { id: 'ready', slug: 'ready', title: 'Ready story', imageUrl: 'https://example.org/cover.jpg', audioUrl: 'https://example.org/audio.mp3' },
+      { id: 'invalid', title: 'Invalid', imageUrl: '', audioUrl: '' }
+    ]) } });
+    const fixture = TestBed.createComponent(HomePageComponent); fixture.detectChanges();
+    expect(fixture.componentInstance.stories().map(s => s.id)).toEqual(['ready']);
+    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.shelf-card')];
+    buttons.find(b => b.textContent?.includes('Ready story'))!.click(); fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('audio')?.getAttribute('src')).toBe('https://example.org/audio.mp3');
+    fixture.destroy();
+  });
+});

@@ -115,6 +115,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     ['prayers', 'Prayers & rosary'],
     ['saints', 'Saints'],
     ['novenas', 'Novenas'],
+    ['sleep-stories', 'Sleep Stories'],
     ['intentions', 'Intentions'],
     ['patronages', 'Patronages'],
   ];
@@ -652,6 +653,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     for (const field of this.fields)
       if (!field.generated) this.values[field.name] = field.type === 'text' ? '' : null;
     if (this.entity === 'novenas') this.values['duration_days'] = 9;
+    if (this.entity === 'sleep-stories') { this.values['status'] = 'draft'; this.values['sort_order'] = 0; }
     this.capture();
   }
   relationKinds() {
@@ -766,7 +768,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     if (
       !this.creating ||
       !this.values ||
-      !['saints', 'prayers', 'novenas', 'intentions', 'patronages'].includes(this.entity)
+      !['saints', 'prayers', 'novenas', 'intentions', 'patronages', 'sleep-stories'].includes(this.entity)
     )
       return;
     const name = String(
@@ -784,6 +786,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       this.values['id'] ||= this.values['slug'];
     if (this.entity === 'saints') this.values['name'] ||= name;
   }
+  isSleepDraft() { return this.entity === 'sleep-stories' && this.values?.['status'] !== 'published'; }
   reviewPublish() {
     this.reason = '';
     this.confirmPublish = false;
@@ -814,7 +817,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       });
       this.acceptContent(result);
       this.closeDialog();
-      this.message.set('Published. The updated content will appear when the app refreshes.');
+      this.message.set(this.isSleepDraft() ? 'Draft saved. It remains hidden from the app.' : 'Published. The updated content will appear when the app refreshes.');
     });
   }
   async uploadImage(event: Event) {
