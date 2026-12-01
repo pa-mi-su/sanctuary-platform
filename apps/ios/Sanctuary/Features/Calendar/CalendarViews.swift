@@ -1334,11 +1334,18 @@ private struct CalendarDatePickerSheet: View {
                     displayedComponents: [.date]
                 )
                 .datePickerStyle(.wheel)
+                .labelsHidden()
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, 12)
                 Spacer()
             }
             .padding(.top, 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(AppTheme.gradientTop)
             .navigationTitle(localization.t("calendar.pickDate"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(AppTheme.gradientTop, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(localization.t("common.cancel")) { dismiss() }
@@ -1351,26 +1358,20 @@ private struct CalendarDatePickerSheet: View {
                 }
             }
         }
+        .preferredColorScheme(.dark)
+        .tint(.white)
+        .presentationBackground(AppTheme.gradientTop)
         .environment(\.locale, localization.language.locale)
         .presentationDetents([.medium, .large])
     }
 }
 
 struct DailyReadingsView: View {
-    @EnvironmentObject private var localization: LocalizationManager
     let url: URL
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            InAppSafariView(url: url)
-                .ignoresSafeArea()
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button(localization.t("common.close")) { dismiss() }
-                    }
-                }
-        }
+        InAppSafariView(url: url)
+            .ignoresSafeArea()
     }
 }
 

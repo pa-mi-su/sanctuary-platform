@@ -13,6 +13,59 @@ import org.junit.Test
 class SearchListSheetTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun termSearchKeepsCompactHeaderAndReturnsFromMultipleResults() {
+        var selected by mutableStateOf(true)
+        var backs = 0
+        val term = app.sanctuary.android.data.SearchTerm("teachers", "Teachers", 2,
+            resultLabels = listOf("Saint One", "Saint Two"))
+        val saints = listOf("One", "Two").map {
+            app.sanctuary.android.data.SaintSummary(it, it, "Saint $it", "", "Summary", null)
+        }
+        compose.setContent {
+            MaterialTheme {
+                TermSearchSheet(
+                    title = "Search Patronage", onBack = { backs++ },
+                    query = "", prompt = "Search patronages or causes",
+                    state = TermSearchUiState(
+                        terms = listOf(term), selectedTerm = if (selected) term else null,
+                        saints = if (selected) saints else emptyList()),
+                    mode = TermSearchMode.Patronage, onQueryChanged = {}, onSubmit = {},
+                    onClearSelectedTerm = { selected = false }, onSelectTerm = {},
+                    onOpenSaint = {}, onOpenNovena = {})
+            }
+        }
+        compose.onNodeWithText("2 results").assertIsDisplayed()
+        compose.onNodeWithText("Saint One", substring = false).assertIsDisplayed()
+        compose.onNodeWithText("Search", substring = false).assertDoesNotExist()
+        compose.onNodeWithText("Teachers").performClick()
+        compose.onNodeWithText("1 results").assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("Back").assertCountEquals(1)
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.runOnIdle { assertEquals(1, backs) }
+    }
+
+    @Test fun intentionResultsOpenTheSelectedNovena() {
+        var opened = ""
+        val term = app.sanctuary.android.data.SearchTerm("peace", "Peace", 2, resultLabels = listOf("First", "Second"))
+        val novenas = listOf("First", "Second").map {
+            app.sanctuary.android.data.NovenaSummary(it, it, it, "Summary", 9, listOf("Peace"), null)
+        }
+        compose.setContent {
+            MaterialTheme {
+                TermSearchSheet(
+                    title = "Search Intentions", onBack = {},
+                    query = "", prompt = "Search intentions",
+                    state = TermSearchUiState(selectedTerm = term, novenas = novenas),
+                    mode = TermSearchMode.Intentions, onQueryChanged = {}, onSubmit = {},
+                    onClearSelectedTerm = {}, onSelectTerm = {}, onOpenSaint = {},
+                    onOpenNovena = { opened = it })
+            }
+        }
+        compose.onNodeWithText("2 results").assertIsDisplayed()
+        compose.onNodeWithText("Second").performClick()
+        compose.runOnIdle { assertEquals("Second", opened) }
+    }
+
     @Test fun compactSearchSupportsTypingKeyboardSubmitClearAndBack() {
         var query by mutableStateOf("")
         var submits = 0

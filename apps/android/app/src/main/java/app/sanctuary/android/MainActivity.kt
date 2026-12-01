@@ -478,7 +478,7 @@ internal enum class HomeAction(
     )
 }
 
-private enum class TermSearchMode {
+internal enum class TermSearchMode {
     Intentions,
     Patronage
 }
@@ -1561,9 +1561,10 @@ private fun AuthenticatedShell(
                 onClearSelectedIntentionTerm()
             }
 
-            SanctuaryModalSheet(onDismissRequest = { closeIntentionsSearch() }) {
+            SanctuaryModalSheet(onDismissRequest = { closeIntentionsSearch() }, scrollContent = false, showBackControl = false) {
                 TermSearchSheet(
                     title = l10n.t("search.intentionsTitle"),
+                    onBack = { closeIntentionsSearch() },
                     query = intentionTerms.query,
                     prompt = l10n.t("search.intentionsPrompt"),
                     state = intentionTerms,
@@ -1592,9 +1593,10 @@ private fun AuthenticatedShell(
                 onClearSelectedPatronageTerm()
             }
 
-            SanctuaryModalSheet(onDismissRequest = { closePatronageSearch() }) {
+            SanctuaryModalSheet(onDismissRequest = { closePatronageSearch() }, scrollContent = false, showBackControl = false) {
                 TermSearchSheet(
                     title = l10n.t("search.patronageTitle"),
+                    onBack = { closePatronageSearch() },
                     query = patronageTerms.query,
                     prompt = l10n.t("search.patronagePrompt"),
                     state = patronageTerms,
@@ -3504,6 +3506,7 @@ private fun ContentCard(
     detail: String?,
     imageUrl: String? = null,
     imageUrls: List<String> = emptyList(),
+    compact: Boolean = false,
     onClick: () -> Unit
 ) {
     Card(
@@ -3514,7 +3517,7 @@ private fun ContentCard(
         onClick = onClick
     ) {
         Row(
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = if (compact) 16.dp else 18.dp, vertical = if (compact) 15.dp else 18.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.Top
         ) {
@@ -3522,23 +3525,23 @@ private fun ContentCard(
                 ThumbnailStack(
                     imageUrls = imageUrls,
                     contentDescription = title,
-                    modifier = Modifier.size(82.dp)
+                    modifier = if (compact) Modifier.width(82.dp).height(88.dp) else Modifier.size(82.dp)
                 )
             } else {
                 ThumbnailImage(
                     imageUrl = imageUrl,
                     contentDescription = title,
-                    modifier = Modifier.size(82.dp),
+                    modifier = if (compact) Modifier.width(64.dp).height(88.dp) else Modifier.size(82.dp),
                     shape = RoundedCornerShape(18.dp)
                 )
             }
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
             ) {
-                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = if (compact) 20.sp else 18.sp, maxLines = if (compact) 2 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
                 detail?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, color = Color(0xFF7AC8EA), style = MaterialTheme.typography.labelLarge)
+                    Text(it, color = Color(0xFF7AC8EA), style = MaterialTheme.typography.labelLarge, maxLines = if (compact) 3 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
                 }
                 subtitle?.takeIf { it.isNotBlank() }?.let {
                     Text(
@@ -3551,7 +3554,7 @@ private fun ContentCard(
                 }
             }
             Icon(
-                imageVector = Icons.Filled.SouthEast,
+                imageVector = if (compact) Icons.Filled.ChevronRight else Icons.Filled.SouthEast,
                 contentDescription = null,
                 tint = Color(0xFFBCC9D6)
             )
@@ -4513,8 +4516,9 @@ private fun resolveImageUrl(imageUrl: String?): String? =
     }
 
 @Composable
-private fun TermSearchSheet(
+internal fun TermSearchSheet(
     title: String,
+    onBack: () -> Unit,
     query: String,
     prompt: String,
     state: TermSearchUiState,
@@ -4528,84 +4532,61 @@ private fun TermSearchSheet(
 ) {
     val l10n = sanctuaryStrings()
 
-    LaunchedEffect(query) {
-        delay(250)
-        onSubmit()
+    // Reuse the same header, live search field and bounded list as Saints/Novenas.
+    val rows: List<Any> = when {
+        state.selectedTerm == null -> state.terms
+        mode == TermSearchMode.Intentions -> state.novenas
+        else -> state.saints
     }
-
-    DetailSheetScaffold(title = title) {
-        SearchCard(
-            title = prompt,
-            query = query,
-            onQueryChanged = onQueryChanged,
-            onSubmit = onSubmit
-        )
-        state.selectedTerm?.let { term ->
-            DetailSectionCard(title = term.label) {
-                SecondaryButton(
-                    title = l10n.t("common.back"),
-                    isBusy = false,
-                    onClick = onClearSelectedTerm
-                )
+    SearchListSheet(
+        title = title,
+        onBack = onBack,
+        placeholder = prompt,
+        query = query,
+        onQueryChanged = onQueryChanged,
+        onSubmit = onSubmit,
+        isLoading = state.isLoading,
+        error = state.error,
+        emptyLabel = title,
+        items = rows,
+        selectionHeader = {
+            state.selectedTerm?.let { term ->
+                Card(
+                    onClick = onClearSelectedTerm,
+                    shape = RoundedCornerShape(22.dp),
+                    border = BorderStroke(1.dp, SanctuaryCardBorder),
+                    colors = CardDefaults.cardColors(containerColor = SanctuaryCard)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = l10n.t("common.back"), tint = Color.White,
+                            modifier = Modifier.size(34.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(term.label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text(termResultLabel(term, l10n), color = Color(0xFFD0DFEA), fontSize = 13.sp,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
             }
         }
-        when {
-            state.isLoading -> InlineLoading(l10n.t("inline.loading"))
-            state.error != null -> Banner(state.error, isError = true)
-            state.selectedTerm == null && state.terms.isEmpty() -> Text(title, color = Color(0xFFD0DFEA))
-            state.selectedTerm == null -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 560.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 8.dp)
-            ) {
-                items(state.terms) { term ->
-                    ContentCard(
-                        title = term.label,
-                        subtitle = termResultLabel(term, l10n),
-                        detail = null,
-                        imageUrls = term.imageUrls,
-                        onClick = { onSelectTerm(term) }
-                    )
-                }
-            }
-            mode == TermSearchMode.Intentions && state.novenas.isEmpty() -> Text(title, color = Color(0xFFD0DFEA))
-            mode == TermSearchMode.Intentions -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 560.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 8.dp)
-            ) {
-                items(state.novenas) { novena ->
-                    ContentCard(
-                        title = novena.title,
-                        subtitle = novena.description,
-                        detail = novena.intentions.take(3).joinToString(" • ").ifBlank { "${novena.durationDays}-day novena" },
-                        imageUrl = novena.imageUrl,
-                        onClick = { onOpenNovena(novena.slug) }
-                    )
-                }
-            }
-            state.saints.isEmpty() -> Text(title, color = Color(0xFFD0DFEA))
-            else -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 560.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 8.dp)
-            ) {
-                items(state.saints) { saint ->
-                    ContentCard(
-                        title = saint.name,
-                        subtitle = saint.summary ?: l10n.t("home.saintsSubtitle"),
-                        detail = saint.patronages.take(3).joinToString(" • ").ifBlank { saint.feastLabel },
-                        imageUrl = saint.imageUrl,
-                        onClick = { onOpenSaint(saint.slug) }
-                    )
-                }
-            }
+    ) { item ->
+        when (item) {
+            is SearchTerm -> ContentCard(
+                title = item.label, subtitle = termResultLabel(item, l10n), detail = null,
+                imageUrls = item.imageUrls, compact = true, onClick = { onSelectTerm(item) })
+            is app.sanctuary.android.data.NovenaSummary -> ContentCard(
+                title = item.title, subtitle = item.description,
+                detail = "${item.durationDays}-day novena", imageUrl = item.imageUrl,
+                compact = true, onClick = { onOpenNovena(item.slug) })
+            is app.sanctuary.android.data.SaintSummary -> ContentCard(
+                title = item.name, subtitle = item.summary,
+                detail = item.patronages.take(3).joinToString(" • "), imageUrl = item.imageUrl,
+                compact = true, onClick = { onOpenSaint(item.slug) })
         }
     }
 }
@@ -4632,6 +4613,7 @@ internal fun <T> SearchListSheet(
     error: String?,
     emptyLabel: String,
     items: List<T>,
+    selectionHeader: @Composable () -> Unit = {},
     itemContent: @Composable (T) -> Unit
 ) {
     val l10n = sanctuaryStrings()
@@ -4686,6 +4668,7 @@ internal fun <T> SearchListSheet(
             shape = RoundedCornerShape(28.dp),
             modifier = Modifier.fillMaxWidth()
         )
+        selectionHeader()
         Text(
             text = "${items.size} ${l10n.t("search.results")}",
             color = Color.White.copy(alpha = 0.92f),
