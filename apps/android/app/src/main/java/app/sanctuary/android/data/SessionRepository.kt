@@ -139,6 +139,8 @@ class SessionRepository(
         authenticatedCall { it.listSleepStories(currentLanguage(), kind) }
     }
 
+    suspend fun listSleepPreviews(kind: String = "story"): List<SleepStory> = withContext(Dispatchers.IO) { runApiCall { api.listSleepPreviews(currentLanguage(), kind) } }
+
     suspend fun sleepStoryDetail(slug: String): SleepStory = withContext(Dispatchers.IO) {
         authenticatedCall { it.sleepStoryDetail(slug, currentLanguage()) }
     }

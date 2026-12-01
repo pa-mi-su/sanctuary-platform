@@ -127,16 +127,8 @@ struct HomeView: View {
                             }
 
                             featureShelf(localization.t("home.discover"), actions: [primaryActions[0], primaryActions[2], primaryActions[3]], width: contentWidth)
-                            if accountStore.isAuthenticated {
-                                sleepShelf(width: contentWidth)
-                                sleepShelf(width: contentWidth, scripture: true)
-                            } else {
-                                VStack(alignment: .leading, spacing: 12) {
-                                    Label(localization.t("sleep.membersTitle"), systemImage: "lock.fill").font(.title2.bold())
-                                    Text(localization.t("sleep.membersBody")).foregroundStyle(AppTheme.tabInactive)
-                                    Button(localization.t("sleep.signIn"), action: onRequireAccount).buttonStyle(.borderedProminent)
-                                }.foregroundStyle(.white).padding(24).frame(maxWidth: .infinity, alignment: .leading)
-                            }
+                            sleepShelf(width: contentWidth)
+                            sleepShelf(width: contentWidth, scripture: true)
                             featureShelf(localization.t("home.routines"), actions: [primaryActions[4], primaryActions[1]], width: contentWidth)
                         }
                         .frame(maxWidth: contentWidth)
@@ -182,13 +174,14 @@ struct HomeView: View {
             }
             .task(id: "\(localization.language.rawValue)-\(accountStore.isAuthenticated)-\(accountStore.profile?.userID ?? "")-\(isActive)") {
                 sleepStories = []; sleepScripture = []
-                guard isActive, accountStore.isAuthenticated, let token = await accountStore.authorizationToken() else { selectedSleepStory = nil; return }
+                guard isActive else { selectedSleepStory = nil; return }
+                let token = accountStore.isAuthenticated ? await accountStore.authorizationToken() : nil
                 async let stories = try? environment.apiClient.listSleepStories(locale: localization.language.contentLocale, token: token)
                 async let scripture = try? environment.apiClient.listSleepStories(locale: localization.language.contentLocale, kind: "scripture", token: token)
                 sleepStories = (await stories ?? []).filter { $0.kind != "scripture" }
                 sleepScripture = (await scripture ?? []).filter { $0.kind == "scripture" }
             }
-            .sheet(item: $selectedSleepStory) { story in
+            .fullScreenCover(item: $selectedSleepStory) { story in
                 SleepStoryPlayer(story: story, environment: environment)
             }
             .task(id: accountStore.profile?.userID) { await refreshInbox() }
@@ -284,7 +277,7 @@ struct HomeView: View {
                                     Text([reference, story.bibleTranslation ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
                                         .font(.caption).foregroundStyle(AppTheme.tabInactive)
                                 }
-                                Text(localization.t(!story.isPlayable ? "home.comingSoon" : "home.listen"))
+                                Text(localization.t(story.availability == "coming_soon" ? "home.comingSoon" : "common.openDetails"))
                                     .font(.caption).foregroundStyle(AppTheme.tabInactive)
                             }.frame(width: min(240, max(156, width * 0.56)), alignment: .leading)
                         }.buttonStyle(.plain)
@@ -607,6 +600,7 @@ private struct SleepStoryPlayer: View {
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @State private var accessMode: String?
     @State private var detail: SleepStory?
     @State private var player: AVPlayer?
     @State private var playing = false
@@ -630,7 +624,7 @@ private struct SleepStoryPlayer: View {
                     }
                     AsyncImage(url: URL(string: current.imageUrl)) { image in image.resizable().scaledToFill() }
                         placeholder: { AppTheme.cardBackgroundSoft }
-                        .aspectRatio(1.5, contentMode: .fit).clipped().clipShape(RoundedRectangle(cornerRadius: 20))
+                        .aspectRatio(1.1, contentMode: .fit).clipped().clipShape(RoundedRectangle(cornerRadius: 20))
                         .overlay(RoundedRectangle(cornerRadius: 20).stroke(AppTheme.glowGold.opacity(0.5), lineWidth: 1))
                     Text(localization.t(current.kind == "scripture" ? "sleep.scriptureReading" : "sleep.originalStory"))
                         .font(.caption.bold()).foregroundStyle(AppTheme.glowGold)
@@ -639,7 +633,15 @@ private struct SleepStoryPlayer: View {
                     if current.kind == "scripture" {
                         Text([current.scriptureReference ?? "", current.bibleTranslation ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).foregroundStyle(AppTheme.tabInactive)
                     }
-                    if current.isPlayable {
+                    if !accountStore.isAuthenticated {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text(localization.t("sleep.unlock")).font(.title2.bold())
+                            Text(localization.t("sleep.unlockBody")).foregroundStyle(AppTheme.tabInactive)
+                            Button(localization.t("sleep.login")) { accessMode = "login" }.buttonStyle(.borderedProminent)
+                            Button(localization.t("sleep.register")) { accessMode = "register" }.buttonStyle(.bordered)
+                            Button(localization.t("sleep.dismiss")) { dismiss() }.buttonStyle(.bordered)
+                        }.padding(20).frame(maxWidth: .infinity, alignment: .leading).background(AppTheme.cardBackgroundSoft, in: RoundedRectangle(cornerRadius: 20))
+                    } else if current.isPlayable {
                         VStack(spacing: 16) {
                             HStack(spacing: 28) {
                                 Button { player?.seek(to: CMTime(seconds: max(0, progress - 15), preferredTimescale: 600)) } label: { Image(systemName: "gobackward.15").font(.title) }.accessibilityLabel(localization.t("sleep.back15"))
@@ -658,15 +660,18 @@ private struct SleepStoryPlayer: View {
                         Text(localization.t("sleep.audioPending")).foregroundStyle(AppTheme.tabInactive)
                     }
                     if failed { Button(localization.t("sleep.retry")) { retry += 1 }.buttonStyle(.bordered) }
-                    if let transcript = detail?.transcript, !transcript.isEmpty {
+                    if accountStore.isAuthenticated, let transcript = detail?.transcript, !transcript.isEmpty {
                         DisclosureGroup(localization.t("sleep.readTranscript"), isExpanded: $expanded) { Text(transcript).font(.body).lineSpacing(7).textSelection(.enabled).padding(.top, 16) }
-                    } else if detail == nil && !failed { ProgressView().tint(.white) }
+                    } else if accountStore.isAuthenticated && detail == nil && !failed { ProgressView().tint(.white) }
                 }.padding(24).frame(maxWidth: 760)
             }
         }.foregroundStyle(.white).tint(AppTheme.glowBlue)
-        .task(id: retry) {
+        .sheet(isPresented: Binding(get: { accessMode != nil }, set: { if !$0 { accessMode = nil } })) {
+            AccountAccessView(startAtRegistration: accessMode == "register", startAtLogin: accessMode == "login")
+        }
+        .task(id: "\(retry)-\(accountStore.isAuthenticated)") {
             failed = false
-            guard accountStore.isAuthenticated, let token = await accountStore.authorizationToken() else { dismiss(); return }
+            guard accountStore.isAuthenticated, let token = await accountStore.authorizationToken() else { return }
             do {
                 let loaded = try await environment.apiClient.sleepStoryDetail(slug: story.slug, locale: localization.language.contentLocale, token: token)
                 guard !Task.isCancelled, accountStore.isAuthenticated else { return }
@@ -683,7 +688,7 @@ private struct SleepStoryPlayer: View {
             if player.currentItem?.status == .failed { failed = true; playing = false }
             if duration > 0 && progress >= duration { playing = false }
         }
-        .onChange(of: accountStore.isAuthenticated) { if !$0 { player?.pause(); dismiss() } }
+        .onChange(of: accountStore.isAuthenticated) { if !$0 { player?.pause(); detail = nil } else { accessMode = nil } }
         .onChange(of: scenePhase) { if $0 != .active { player?.pause(); playing = false } }
         .onDisappear { player?.pause(); player = nil }
     }

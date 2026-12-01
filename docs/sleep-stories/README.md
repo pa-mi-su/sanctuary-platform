@@ -9,7 +9,7 @@ Sanctuary editorial artwork and existing feature destinations. Each topic and sl
 All six entries have distinct Sanctuary artwork, descriptions, full English transcripts,
 and detail/player screens on iOS, Android, and web. Three original stories and three
 Sleep Scripture readings are initially **Coming soon** for signed-in registered users.
-Guests cannot retrieve the catalog or transcripts and see a sign-in/register prompt.
+Guests can browse both shelves and open a large cover/summary preview. Each guest preview offers Sign in, Register, and Dismiss; Dismiss returns to Home. Full transcripts and audio remain member-only.
 No recording is invented or published.
 
 The Scripture readings use the public-domain Catholic Douay–Rheims, Challoner revision.
@@ -39,11 +39,17 @@ scripts remain in `docs/sleep-stories/scripts/`.
 
 Existing admin authentication, optimistic concurrency, and audit history apply.
 Media is stored privately in PostgreSQL, following the platform's existing database
-image-storage pattern. Built-in covers are private API resources. Member/admin
+image-storage pattern. Built-in covers are API resources available through the public preview as well as member/admin flows. Member/admin
 requests mint opaque media credentials valid for two hours; tokens are hashed in
 storage, responses disable caching, and audio supports byte-range seeking with
 bounded 256 KiB database reads. These are bearer links: a copied link remains usable
 until expiry or withdrawal. They are not permanent public media URLs or DRM.
+
+`GET /content/sleep-previews?lang=en|es|pl&kind=story|scripture` and
+`GET /content/sleep-previews/{slug}?lang=...` expose public cover, title, summary,
+category, source attribution, and availability for visible entries only. They always
+return empty audio/transcript fields, even for published recordings. Archived/draft
+entries stay hidden. No new database migration is needed for this preview flow.
 
 `GET /content/sleep-stories?lang=en|es|pl&kind=story|scripture` requires a valid member
 session and returns visible Coming soon/Published entries. Omitting kind defaults

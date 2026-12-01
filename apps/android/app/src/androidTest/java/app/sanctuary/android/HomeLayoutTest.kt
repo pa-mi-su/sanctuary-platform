@@ -36,13 +36,16 @@ class HomeLayoutTest {
         compose.onAllNodesWithText("Coming soon").onFirst().assertIsDisplayed()
         compose.runOnIdle { assertEquals(true, opened) }
     }
-    @Test fun guestsSeeASignInPromptRatherThanTheLibrary() {
-        var requested = false
-        compose.setContent { MaterialTheme { SleepMembersPrompt { requested = true } } }
-        compose.onNodeWithText("Members only").assertIsDisplayed()
-        compose.onNodeWithText("Sign in or register").performClick()
-        compose.onNodeWithText("The Garden After Evening Prayer").assertDoesNotExist()
-        compose.runOnIdle { assertEquals(true, requested) }
+    @Test fun guestPreviewOffersSignInRegisterAndDismiss() {
+        var action = ""
+        compose.setContent { MaterialTheme { SleepUnlockActions({ action = "login" }, { action = "register" }, { action = "dismiss" }) } }
+        compose.onNodeWithText("Unlock with a free account").assertIsDisplayed()
+        compose.onNodeWithText("Sign in").performClick()
+        compose.runOnIdle { assertEquals("login", action) }
+        compose.onNodeWithText("Register").performClick()
+        compose.runOnIdle { assertEquals("register", action) }
+        compose.onNodeWithText("Dismiss").performClick()
+        compose.runOnIdle { assertEquals("dismiss", action) }
     }
 
     @Test fun scriptureHasItsOwnShelfAndSourceAttribution() {

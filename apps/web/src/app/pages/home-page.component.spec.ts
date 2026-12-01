@@ -69,15 +69,25 @@ describe('Web Home carousel', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Psalm 23 · Approved test translation');
     fixture.destroy();
   });
-  it('does not fetch member content for guests and clears it on logout', () => {
-    let calls = 0;
-    TestBed.overrideProvider(SanctuaryApiService, { useValue: { listSaints: () => of([]), getSleepStories: () => { calls++; return of([]); } } });
-    const fixture = TestBed.createComponent(HomePageComponent); fixture.detectChanges();
-    expect(calls).toBe(0); expect((fixture.nativeElement as HTMLElement).querySelector('.sleep-lock')).not.toBeNull();
-    fixture.componentRef.setInput('isAuthenticated', true); fixture.detectChanges(); expect(calls).toBe(2);
-    fixture.componentInstance.player.set({id:'one',slug:'one',title:'Private',imageUrl:'',audioUrl:''});
-    fixture.componentRef.setInput('isAuthenticated', false); fixture.detectChanges();
-    expect(fixture.componentInstance.player()).toBeNull(); expect(fixture.componentInstance.stories()).toEqual([]); fixture.destroy();
+  it('shows guest previews, opens summary with all unlock actions, and dismisses to Home without fetching protected detail', () => {
+    const item = {id:'one',slug:'one',title:'Garden preview',description:'A peaceful walk',imageUrl:'https://example.org/cover.jpg',audioUrl:'',availability:'coming_soon'};
+    const list = vi.fn((_lang: string, kind: string, preview: boolean) => of(kind === 'scripture' ? [] : [item]));
+    const detail = vi.fn(() => of({...item,transcript:'PRIVATE'}));
+    TestBed.overrideProvider(SanctuaryApiService,{useValue:{listSaints:()=>of([]),getSleepStories:list,sleepStoryDetail:detail}});
+    const fixture=TestBed.createComponent(HomePageComponent); fixture.detectChanges();
+    expect(list).toHaveBeenCalledWith('en','story',true);
+    const c=fixture.componentInstance; c.openSleep(item); fixture.detectChanges();
+    const el=fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.sleep-detail')?.textContent).toContain('A peaceful walk');
+    expect(el.querySelector('.sleep-unlock')?.textContent).toContain('Register');
+    expect(detail).not.toHaveBeenCalled(); expect(el.querySelector('audio')).toBeNull(); expect(el.textContent).not.toContain('PRIVATE');
+    el.querySelectorAll<HTMLButtonElement>('.sleep-unlock button')[2].click();fixture.detectChanges();expect(c.player()).toBeNull();
+    let mode='';c.requireAccount.subscribe(value=>mode=value);
+    c.openSleep(item);fixture.detectChanges();el.querySelectorAll<HTMLButtonElement>('.sleep-unlock button')[0].click();expect(mode).toBe('login');expect(c.player()).toBeNull();
+    c.openSleep(item);fixture.detectChanges();el.querySelectorAll<HTMLButtonElement>('.sleep-unlock button')[1].click();expect(mode).toBe('register');
+    fixture.componentRef.setInput('isAuthenticated',true);fixture.detectChanges();expect(list).toHaveBeenCalledWith('en','story',false);
+    c.openSleep(item);fixture.detectChanges();expect(detail).toHaveBeenCalled();
+    fixture.componentRef.setInput('isAuthenticated',false);fixture.detectChanges();expect(c.player()).toBeNull();fixture.destroy();
   });
   it('opens a member-only coming-soon screen with a transcript and no audio element', () => {
     const item = { id:'preview',slug:'preview',title:'Prepared story',imageUrl:'https://example.org/cover.jpg',audioUrl:'',availability:'coming_soon',description:'A peaceful story',transcript:'Complete script' };

@@ -103,6 +103,9 @@ interface SanctuaryApiService {
         @retrofit2.http.Path("novenaId") novenaId: String
     )
 
+    @GET("content/sleep-previews")
+    suspend fun listSleepPreviews(@Query("lang") lang: String = "en", @Query("kind") kind: String = "story"): List<SleepStory>
+
     @GET("content/sleep-stories")
     suspend fun listSleepStories(@Query("lang") lang: String = "en", @Query("kind") kind: String = "story"): List<SleepStory>
 

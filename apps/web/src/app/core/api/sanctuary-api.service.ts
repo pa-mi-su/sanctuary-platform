@@ -230,8 +230,8 @@ export class SanctuaryApiService {
   private readonly http = inject(HttpClient);
   private readonly apiBaseUrl = inject(SANCTUARY_API_BASE_URL);
 
-  getSleepStories(language: 'en' | 'es' | 'pl', kind: 'story' | 'scripture' = 'story'): Observable<SleepStory[]> {
-    return this.http.get<SleepStory[]>(`${this.apiBaseUrl}/content/sleep-stories`, { params: { lang: language, kind } });
+  getSleepStories(language: 'en' | 'es' | 'pl', kind: 'story' | 'scripture' = 'story', preview = false): Observable<SleepStory[]> {
+    return this.http.get<SleepStory[]>(`${this.apiBaseUrl}/content/${preview ? 'sleep-previews' : 'sleep-stories'}`, { params: { lang: language, kind } });
   }
 
   sleepStoryDetail(slug: string, language: 'en' | 'es' | 'pl'): Observable<SleepStory> {

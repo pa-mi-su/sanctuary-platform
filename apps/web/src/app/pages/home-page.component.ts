@@ -55,25 +55,19 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
           }
         </div></section>
         @if ($first) {
-          @if (isAuthenticated()) {
             @for (catalog of sleepCatalogs(); track catalog.kind) {
               <section class="shelf"><h2>{{ catalog.title }}</h2><div class="shelf-track" tabindex="0" [attr.aria-label]="catalog.title">
                 @for (story of catalog.items; track story.id) {
                   <button type="button" class="shelf-card" (click)="openSleep(story)"><img [src]="story.imageUrl" alt="" loading="lazy" referrerpolicy="no-referrer" /><strong>{{ story.title }}</strong><small>{{ catalog.label }}</small>
                     @if (catalog.kind === 'scripture') { <small>{{ story.scriptureReference }} · {{ story.bibleTranslation }}</small> }
-                    @if (!story.audioUrl) { <small>{{ t('Coming soon', 'Próximamente', 'Wkrótce') }}</small> }
+                    @if (story.availability === 'coming_soon') { <small>{{ t('Coming soon', 'Próximamente', 'Wkrótce') }}</small> }
                   </button>
                 } @empty {
                   <p>{{ t('Recordings are being prepared.', 'Estamos preparando las grabaciones.', 'Przygotowujemy nagrania.') }}</p>
                 }
               </div></section>
             }
-          } @else {
-            <section class="sleep-lock"><h2>{{ t('Sleep Stories & Scripture', 'Historias y Escrituras para dormir', 'Opowieści i Pismo Święte na dobranoc') }}</h2>
-              <p>{{ t('Sign in or register to explore the sleep library.', 'Inicia sesión o regístrate para explorar la biblioteca.', 'Zaloguj się lub zarejestruj, aby przeglądać bibliotekę.') }}</p>
-              <button type="button" (click)="requireAccount.emit()">{{ t('Sign in or register', 'Iniciar sesión o registrarse', 'Zaloguj się lub zarejestruj') }}</button>
-            </section>
-          }
+
         }
       }
       @if (player(); as story) {
@@ -83,7 +77,14 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
           <p class="sleep-category">{{ story.kind === 'scripture' ? t('Scripture reading', 'Lectura de la Biblia', 'Czytanie Pisma Świętego') : t('Original devotional story', 'Relato devocional original', 'Oryginalna opowieść religijna') }}</p>
           <h2>{{ story.title }}</h2><p>{{ story.description }}</p>
           @if (story.kind === 'scripture') { <p>{{ story.scriptureReference }} · {{ story.bibleTranslation }}</p> }
-          @if (story.audioUrl) {
+          @if (!isAuthenticated()) {
+            <section class="sleep-unlock"><h3>{{ t('Unlock with a free account', 'Desbloquea con una cuenta gratuita', 'Odblokuj z bezpłatnym kontem') }}</h3>
+              <p>{{ t('Register or sign in to listen and read the full transcript.', 'Regístrate o inicia sesión para escuchar y leer el texto completo.', 'Zarejestruj się lub zaloguj, aby słuchać i czytać pełny tekst.') }}</p>
+              <button type="button" (click)="unlockSleep('login')">{{ t('Sign in', 'Iniciar sesión', 'Zaloguj się') }}</button>
+              <button type="button" (click)="unlockSleep('register')">{{ t('Register', 'Registrarse', 'Zarejestruj się') }}</button>
+              <button type="button" (click)="closeSleep()">{{ t('Dismiss', 'Ahora no', 'Nie teraz') }}</button>
+            </section>
+          } @else if (story.audioUrl) {
             <audio controls preload="metadata" [src]="story.audioUrl" (error)="audioFailed.set(true)"></audio>
           } @else {
             <h3>{{ t('Coming soon', 'Próximamente', 'Wkrótce') }}</h3>
@@ -91,14 +92,14 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
           }
           @if (detailLoading()) { <p role="status">{{ t('Loading…', 'Cargando…', 'Wczytywanie…') }}</p> }
           @if (audioFailed() || detailFailed()) { <button type="button" (click)="openSleep(story)">{{ t('Try again', 'Inténtalo de nuevo', 'Spróbuj ponownie') }}</button> }
-          @if (story.transcript) { <details><summary>{{ t('Read transcript', 'Leer el texto', 'Przeczytaj tekst') }}</summary><div class="sleep-transcript">{{ story.transcript }}</div></details> }
+          @if (isAuthenticated() && story.transcript) { <details><summary>{{ t('Read transcript', 'Leer el texto', 'Przeczytaj tekst') }}</summary><div class="sleep-transcript">{{ story.transcript }}</div></details> }
         </dialog>
       }
     </div>`
 })
 export class HomePageComponent implements OnDestroy {
   readonly isAuthenticated = input(false);
-  readonly requireAccount = output<void>();
+  readonly requireAccount = output<'login' | 'register'>();
   readonly sleepDialog = viewChild<ElementRef<HTMLDialogElement>>('sleepDialog');
   readonly detailLoading = signal(false); readonly detailFailed = signal(false);
   readonly isEnglish = input(true);
@@ -159,19 +160,19 @@ export class HomePageComponent implements OnDestroy {
       this.subscriptions.add(this.api.listSaints(lang, '').subscribe({ next: saints => {
         this.catalog = [...this.catalog, ...saints];
       }, error: () => {} }));
-      if (!member) return;
-      this.subscriptions.add(this.api.getSleepStories(lang).subscribe({ next: stories => this.stories.set(stories.filter(s => s.kind !== 'scripture' && sleepMediaUrlAllowed(s.imageUrl) && (s.availability === 'coming_soon' || sleepMediaUrlAllowed(s.audioUrl)))), error: () => {} }));
-      this.subscriptions.add(this.api.getSleepStories(lang, 'scripture').subscribe({ next: stories => this.scripture.set(stories.filter(s => s.kind === 'scripture' && sleepMediaUrlAllowed(s.imageUrl) && (s.availability === 'coming_soon' || sleepMediaUrlAllowed(s.audioUrl)) && s.scriptureReference?.trim() && s.bibleTranslation?.trim())), error: () => {} }));
+      this.subscriptions.add(this.api.getSleepStories(lang, 'story', !member).subscribe({ next: stories => this.stories.set(stories.filter(s => s.kind !== 'scripture' && sleepMediaUrlAllowed(s.imageUrl) && (!member || s.availability === 'coming_soon' || sleepMediaUrlAllowed(s.audioUrl)))), error: () => {} }));
+      this.subscriptions.add(this.api.getSleepStories(lang, 'scripture', !member).subscribe({ next: stories => this.scripture.set(stories.filter(s => s.kind === 'scripture' && sleepMediaUrlAllowed(s.imageUrl) && (!member || s.availability === 'coming_soon' || sleepMediaUrlAllowed(s.audioUrl)) && s.scriptureReference?.trim() && s.bibleTranslation?.trim())), error: () => {} }));
     });
   }
   openSleep(story: SleepStory): void {
-    if (!this.isAuthenticated()) { this.requireAccount.emit(); return; }
-    this.stopSleepAudio(); this.audioFailed.set(false); this.detailFailed.set(false); this.detailLoading.set(true); this.player.set(story);
+    this.stopSleepAudio(); this.audioFailed.set(false); this.detailFailed.set(false); this.detailLoading.set(this.isAuthenticated()); this.player.set({ ...story, ...(this.isAuthenticated() ? {} : {audioUrl: '', transcript: ''}) });
+    if (!this.isAuthenticated()) return;
     this.subscriptions.add(this.api.sleepStoryDetail(story.slug, this.currentLanguage()).subscribe({
       next: detail => { if (this.isAuthenticated() && this.player()?.id === story.id) { this.player.set(detail); this.detailLoading.set(false); } },
       error: () => { if (this.player()?.id === story.id) { this.detailFailed.set(true); this.detailLoading.set(false); } }
     }));
   }
+  unlockSleep(step: 'login' | 'register'): void { this.closeSleep(); this.requireAccount.emit(step); }
   private stopSleepAudio(): void {
     untracked(() => {
       const audio = this.sleepDialog()?.nativeElement.querySelector('audio');
