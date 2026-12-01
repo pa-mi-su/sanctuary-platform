@@ -1173,16 +1173,22 @@ private fun AuthenticatedShell(
             }
         }
     ) { padding ->
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().then(
+            if (selectedTab == AppTab.Home || selectedTab == AppTab.Liturgical)
+                Modifier.background(SanctuaryTabBackground.copy(alpha = 1f)) else Modifier
+        )) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(if (selectedTab == AppTab.Home || selectedTab == AppTab.Liturgical) 0.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             when (selectedTab) {
                 AppTab.Home, AppTab.Liturgical -> {
+                    item {
+                        HomeHeader(inboxUnread) { inboxRequestedID = null; showInbox = true }
+                    }
                     item {
                         HomeFeaturedCarousel(
                             isObscured = showSettings || showInbox || showPrayerSearch || showRosarySearch
@@ -1190,36 +1196,7 @@ private fun AuthenticatedShell(
                             onOpen = ::openHomeFeature
                         )
                     }
-                    item {
-                        HomeFeatureCard(
-                            action = HomeAction.Daily,
-                            onClick = { openHomeFeature(HomeAction.Daily) }
-                        )
-                    }
-                    item {
-                        HomeFeatureCard(
-                            action = HomeAction.Prayers,
-                            onClick = { openHomeFeature(HomeAction.Prayers) }
-                        )
-                    }
-                    item {
-                        HomeFeatureCard(
-                            action = HomeAction.Patronage,
-                            onClick = { openHomeFeature(HomeAction.Patronage) }
-                        )
-                    }
-                    item {
-                        HomeFeatureCard(
-                            action = HomeAction.Intentions,
-                            onClick = { openHomeFeature(HomeAction.Intentions) }
-                        )
-                    }
-                    item {
-                        HomeFeatureCard(
-                            action = HomeAction.Rosary,
-                            onClick = { openHomeFeature(HomeAction.Rosary) }
-                        )
-                    }
+                    item { HomeShortcuts(onOpen = ::openHomeFeature) }
                 }
 
                 AppTab.Novenas -> {
@@ -1254,11 +1231,10 @@ private fun AuthenticatedShell(
                 AppTab.Me -> {
                     item {
                         Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.SpaceBetween) {
-                            MeHeaderAction(sanctuaryStrings().t("inbox.title"), Icons.Filled.NotificationsNone, inboxUnread) { inboxRequestedID=null; showInbox=true }
                             if (session.status == SessionStatus.Authenticated) {
-                                Row(Modifier.weight(1f).padding(horizontal=10.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                Row(Modifier.weight(1f), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                                     SanctuaryHaloAvatar(Modifier.size(44.dp))
-                                    Text(session.profile?.displayName ?: session.session?.displayName ?: sanctuaryStrings().t("me.title"), color=Color.White, fontSize=24.sp, fontWeight=FontWeight.Bold, modifier=Modifier.weight(1f))
+                                    Text(firstNameForHeader(session.profile?.firstName, session.profile?.displayName, session.session?.displayName) ?: sanctuaryStrings().t("me.title"), color=Color.White, fontSize=28.sp, fontWeight=FontWeight.Bold, modifier=Modifier.weight(1f))
                                 }
                             } else Text(sanctuaryStrings().t("me.title"), color=Color.White, fontSize=32.sp, fontWeight=FontWeight.Bold)
                             MeHeaderAction(sanctuaryStrings().t("settings.title"), Icons.Filled.Settings) { settingsSection=null; showSettings=true }
@@ -6062,8 +6038,8 @@ internal fun HomeFeaturedCarousel(isObscured: Boolean, onOpen: (HomeAction) -> U
             }
         }
     }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))) {
-        Column(Modifier.background(Color(0xFF081724))) {
+    Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.background(SanctuaryTabBackground.copy(alpha = 1f))) {
             Box {
                 HorizontalPager(
                     state = pagerState,
@@ -6076,7 +6052,7 @@ internal fun HomeFeaturedCarousel(isObscured: Boolean, onOpen: (HomeAction) -> U
                         val action = homeFeaturedActions[logicalPage - 1]
                         Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = l10n.t("common.openDetails")) { onOpen(action) }) {
                             HomeEditorialBackground(action.editorialAsset())
-                            Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 90.dp, bottom = 16.dp),
+                            Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Spacer(Modifier.weight(1f))
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -6094,13 +6070,6 @@ internal fun HomeFeaturedCarousel(isObscured: Boolean, onOpen: (HomeAction) -> U
                             }
                         }
                     }
-                }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(l10n.t("tab.home"), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.weight(1f))
-                    Image(painterResource(R.drawable.brand_logo), "Sanctuary",
-                        Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)))
                 }
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.Center,
@@ -6151,8 +6120,8 @@ private fun HomeEditorialBackground(asset: String) {
     Box(Modifier.fillMaxSize()) {
         HomeEditorialArtwork(asset, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0f to Color.Black.copy(alpha = 0.25f), 0.38f to Color.Transparent,
-            0.73f to Color(0xFF081724).copy(alpha = 0.8f), 1f to Color(0xFF081724))))
+            0f to SanctuaryTabBackground.copy(alpha = 1f), 0.22f to Color.Transparent,
+            0.73f to SanctuaryTabBackground.copy(alpha = 1f).copy(alpha = 0.8f), 1f to SanctuaryTabBackground.copy(alpha = 1f))))
     }
 }
 
@@ -6169,6 +6138,45 @@ private fun HomeWelcomeSlide() {
             Text(l10n.t("home.welcome"), color = Color.White, fontSize = 28.sp, lineHeight = 34.sp,
                 fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
             Text(l10n.t("home.connect"), color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp, lineHeight = 23.sp)
+        }
+    }
+}
+
+@Composable
+internal fun HomeHeader(unread: Boolean, onInbox: () -> Unit) {
+    val strings = sanctuaryStrings()
+    Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(strings.t("tab.home"), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f).semantics { heading() })
+        Box {
+            Surface(onClick = onInbox, shape = CircleShape,
+                color = Color.White.copy(alpha = 0.09f), modifier = Modifier.size(48.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.NotificationsNone, contentDescription = strings.t("inbox.title"),
+                        tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+            }
+            if (unread) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(10.dp)
+                .background(Color(0xFFEF4444), CircleShape).testTag("home-inbox-unread"))
+        }
+    }
+}
+
+@Composable
+internal fun HomeShortcuts(onOpen: (HomeAction) -> Unit) {
+    val strings = sanctuaryStrings()
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(HomeAction.Patronage, HomeAction.Prayers, HomeAction.Rosary, HomeAction.Intentions).forEach { action ->
+            Column(Modifier.weight(1f).heightIn(min = 90.dp)
+                .background(SanctuaryCardSoft, RoundedCornerShape(18.dp))
+                .clickable(role = Role.Button) { onOpen(action) }.padding(horizontal = 4.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(action.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                Text(strings.t(action.titleKey), color = Color.White, fontSize = 12.sp, lineHeight = 15.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = TextAlign.Center)
+            }
         }
     }
 }

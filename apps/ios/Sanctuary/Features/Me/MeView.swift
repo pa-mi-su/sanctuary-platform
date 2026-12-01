@@ -7,8 +7,6 @@ struct MeView: View {
     var settingsMode = false
     @State private var showSettings = false
     @State private var settingsSection: String?
-    @State private var showInbox = false
-    @StateObject private var inbox = AnnouncementInboxStore()
     @State private var showLanguagePicker = false
     @ObservedObject private var push = PushNotifications.shared
     @EnvironmentObject private var localization: LocalizationManager
@@ -29,15 +27,9 @@ struct MeView: View {
                     .navigationDestination(isPresented: $showSettings) {
                         MeView(environment: environment, settingsMode: true).toolbar(.hidden, for: .tabBar).toolbar(.hidden, for: .navigationBar)
                     }
-                    .navigationDestination(isPresented: $showInbox) {
-                        AnnouncementInboxView(environment: environment, store: inbox) { url in
-                            showInbox = false
-                            PushNotifications.shared.destination = url
-                        }.toolbar(.hidden, for: .tabBar).toolbar(.hidden, for: .navigationBar)
-                    }
                     .toolbar(.hidden, for: .navigationBar)
             }
-            .preference(key: SanctuaryBottomBarHiddenKey.self, value: showSettings || showInbox)
+            .preference(key: SanctuaryBottomBarHiddenKey.self, value: showSettings)
         }
     }
 
@@ -79,13 +71,11 @@ struct MeView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if !settingsMode {
                         HStack {
-                            headerAction(localization.t("inbox.title"), icon: "bell.fill", unread: inbox.unread) { showInbox = true }
-                            Spacer()
                             if accountStore.isAuthenticated {
                                 HStack(spacing: 10) {
                                     SanctuaryHaloAvatar().frame(width: 44, height: 44)
-                                    Text(resolvedDisplayName).font(AppTheme.rounded(24, weight: .bold)).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
-                                }.padding(.horizontal, 10)
+                                    Text(resolvedFirstName).font(AppTheme.rounded(28, weight: .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.75)
+                                }
                             } else { Text(localization.t("tab.me")).font(AppTheme.rounded(32, weight: .bold)).foregroundStyle(.white) }
                             Spacer()
                             headerAction(localization.t("settings.title"), icon: "gearshape.fill") { showSettings = true }
@@ -166,12 +156,8 @@ struct MeView: View {
                 .presentationDetents([.height(370), .large])
                 .presentationDragIndicator(.visible)
         }
-        .task(id: accountStore.profile?.userID) { if !settingsMode { await refreshInbox() } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-            Task { await accountStore.syncPushDevice(); if !settingsMode { await refreshInbox() } }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .announcementInboxChanged)) { _ in
-            if !settingsMode { Task { await refreshInbox() } }
+            Task { await accountStore.syncPushDevice() }
         }
         .task {
             if accountStore.isAuthenticated {
@@ -277,10 +263,6 @@ struct MeView: View {
             .contentShape(RoundedRectangle(cornerRadius: 18))
         }
         .buttonStyle(.plain)
-    }
-
-    private func refreshInbox() async {
-        await inbox.load(api: environment.apiClient, token: await accountStore.authorizationToken())
     }
 
     private var accountHeader: some View {
@@ -544,6 +526,11 @@ struct MeView: View {
 
     private var favoritePrayers: [UserFavorite] {
         progressStore.favorites(for: .prayer)
+    }
+
+    private var resolvedFirstName: String {
+        firstNameForHeader([accountStore.profile?.firstName, accountStore.profile?.displayName,
+                            accountStore.session?.displayName]) ?? localization.t("tab.me")
     }
 
     private var resolvedDisplayName: String {

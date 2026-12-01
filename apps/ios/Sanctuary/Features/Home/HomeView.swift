@@ -2,10 +2,15 @@ import SwiftUI
 
 struct HomeView: View {
     let environment: AppEnvironment
+    var isActive = true
+    @EnvironmentObject private var accountStore: AccountSessionStore
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var inbox = AnnouncementInboxStore()
+    @State private var showInbox = false
+    @State private var inboxDestination: URL?
     @EnvironmentObject private var localization: LocalizationManager
 
     @State private var heroVisible = true
-    @State private var revealContent = false
     @State private var showPrayersSearch = false
     @State private var showRosarySearch = false
     @State private var showIntentionsSearch = false
@@ -71,20 +76,36 @@ struct HomeView: View {
         NavigationStack {
             GeometryReader { proxy in
                 let width = proxy.size.width
-                let scale = ResponsiveLayout.scale(for: width)
-                let contentWidth = max(0, min(width - 24, 760))
+                let contentWidth = min(width, 760)
 
                 ZStack {
-                    AppBackdrop()
+                    AppTheme.tabBarSurface.ignoresSafeArea()
 
                     ScrollView(showsIndicators: false) {
-                        VStack(spacing: 16 * scale) {
+                        VStack(spacing: 0) {
+                            HStack {
+                                Text(localization.t("tab.home"))
+                                    .font(.largeTitle.bold()).foregroundStyle(.white)
+                                Spacer()
+                                Button { showInbox = true } label: {
+                                    Image(systemName: "bell")
+                                        .font(.system(size: 24, weight: .semibold))
+                                        .foregroundStyle(.white).frame(width: 48, height: 48)
+                                        .background(.white.opacity(0.09), in: Circle())
+                                        .overlay(alignment: .topTrailing) {
+                                            if inbox.unread { Circle().fill(.red).frame(width: 10, height: 10).padding(5) }
+                                        }
+                                }
+                                .accessibilityLabel(localization.t("inbox.title"))
+                                .accessibilityIdentifier("home.inbox")
+                            }
+                            .padding(.horizontal, 24).padding(.vertical, 12)
+
                             HomeFeaturedCarousel(
                                 actions: primaryActions,
-                                isObscured: !heroVisible || showPrayersSearch || showRosarySearch || showIntentionsSearch
+                                isObscured: !isActive || showInbox || !heroVisible || showPrayersSearch || showRosarySearch || showIntentionsSearch
                                     || showPatronageSearch || showDailyReadings
                             )
-                            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
                             .background {
                                 GeometryReader { hero in
                                     Color.clear.preference(key: HomeCarouselVisibilityKey.self,
@@ -93,40 +114,54 @@ struct HomeView: View {
                                 }
                             }
 
-                            VStack(spacing: 16 * scale) {
-                                ForEach(Array(primaryActions.enumerated()), id: \.offset) { index, action in
+                            HStack(alignment: .top, spacing: 8) {
+                                ForEach(Array([primaryActions[2], primaryActions[1], primaryActions[4], primaryActions[3]].enumerated()), id: \.offset) { index, action in
                                     Button(action: action.action) {
-                                        HomeFeatureCard(action: action, scale: scale)
+                                        VStack(spacing: 10) {
+                                            Image(systemName: action.icon).font(.system(size: 24))
+                                            Text(action.title).font(.caption.weight(.semibold))
+                                                .lineLimit(2).minimumScaleFactor(0.75)
+                                                .multilineTextAlignment(.center)
+                                        }
+                                        .foregroundStyle(.white)
+                                        .frame(maxWidth: .infinity, minHeight: 90)
+                                        .background(AppTheme.cardBackgroundSoft, in: RoundedRectangle(cornerRadius: 18))
                                     }
                                     .buttonStyle(.plain)
-                                        .opacity(revealContent ? 1 : 0)
-                                        .offset(y: revealContent ? 0 : CGFloat(18 + (index * 5)))
-                                        .animation(
-                                            .spring(response: 0.54, dampingFraction: 0.86)
-                                                .delay(0.08 + (Double(index) * 0.04)),
-                                            value: revealContent
-                                        )
+                                    .accessibilityIdentifier("home.shortcut.\(index)")
                                 }
                             }
-                            .padding(.bottom, 18 * scale)
+                            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 28)
                         }
                         .frame(maxWidth: contentWidth)
-                        .padding(.horizontal, 12 * scale)
-                        .padding(.top, 6 * scale)
-                        .padding(.bottom, 16 * scale)
+                        .padding(.bottom, 16)
                     }
                     .coordinateSpace(name: "homeScroll")
                     .onPreferenceChange(HomeCarouselVisibilityKey.self) { heroVisible = $0 }
                 }
             }
-            .task {
-                guard !revealContent else { return }
-                withAnimation(.spring(response: 0.62, dampingFraction: 0.88)) {
-                    revealContent = true
-                }
-            }
             .task(id: localization.language) {
                 await loadDailyReadingsURL()
+            }
+            .task(id: accountStore.profile?.userID) { await refreshInbox() }
+            .onChange(of: scenePhase) { phase in
+                if phase == .active { Task { await refreshInbox() } }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .announcementInboxChanged)) { _ in
+                Task { await refreshInbox() }
+            }
+            .fullScreenCover(isPresented: $showInbox, onDismiss: {
+                if let url = inboxDestination {
+                    inboxDestination = nil
+                    PushNotifications.shared.destination = url
+                }
+            }) {
+                NavigationStack {
+                    AnnouncementInboxView(environment: environment, store: inbox) { url in
+                        inboxDestination = url
+                        showInbox = false
+                    }
+                }
             }
             .fullScreenCover(isPresented: $showPrayersSearch) {
                 PrayersSearchView(environment: environment)
@@ -145,6 +180,10 @@ struct HomeView: View {
             }
             .toolbar(.hidden)
         }
+    }
+
+    private func refreshInbox() async {
+        await inbox.load(api: environment.apiClient, token: await accountStore.authorizationToken())
     }
 
     private func loadDailyReadingsURL() async {
@@ -207,140 +246,6 @@ private struct HomeAction {
     let action: () -> Void
 }
 
-private struct HomeFeatureCard: View {
-    let action: HomeAction
-    let scale: CGFloat
-
-    var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            RoundedRectangle(cornerRadius: 28 * scale, style: .continuous)
-                .fill(cardGradient)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 28 * scale, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.white.opacity(0.06), Color.clear, Color.black.opacity(0.18)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 28 * scale, style: .continuous)
-                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                )
-
-            VStack(alignment: .leading, spacing: 14 * scale) {
-                Spacer(minLength: 0)
-
-                HStack(alignment: .center, spacing: 14 * scale) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 14 * scale, style: .continuous)
-                            .fill(Color.white.opacity(0.12))
-                            .frame(width: 42 * scale, height: 42 * scale)
-
-                        Image(systemName: action.icon)
-                            .font(.system(size: 18 * scale, weight: .semibold))
-                            .foregroundStyle(action.tint)
-                    }
-
-                    VStack(alignment: .leading, spacing: 4 * scale) {
-                        Text(action.title)
-                            .font(AppTheme.rounded(22 * scale, weight: .bold))
-                            .foregroundStyle(.white)
-                        Text(action.subtitle)
-                            .font(AppTheme.rounded(14 * scale, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.78))
-                            .multilineTextAlignment(.leading)
-                    }
-
-                    Spacer(minLength: 0)
-
-                    ZStack {
-                        Circle()
-                            .fill(Color.white.opacity(0.12))
-                            .frame(width: 32 * scale, height: 32 * scale)
-
-                        Image(systemName: "arrow.up.right")
-                            .font(.system(size: 12 * scale, weight: .bold))
-                            .foregroundStyle(Color.white.opacity(0.78))
-                    }
-                }
-            }
-            .padding(.horizontal, 22 * scale)
-            .padding(.vertical, 20 * scale)
-
-            VStack {
-                HStack {
-                    Spacer()
-
-                    Image(action.illustrationAssetName)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 156 * scale, height: 108 * scale)
-                        .clipShape(RoundedRectangle(cornerRadius: 22 * scale, style: .continuous))
-                        .shadow(color: Color.black.opacity(0.24), radius: 18 * scale, x: 0, y: 10 * scale)
-                }
-
-                Spacer()
-            }
-            .padding(.top, 16 * scale)
-            .padding(.trailing, 16 * scale)
-            .allowsHitTesting(false)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 188 * scale)
-        .shadow(color: Color.black.opacity(0.24), radius: 18 * scale, x: 0, y: 10 * scale)
-    }
-
-    private var cardGradient: LinearGradient {
-        switch action.illustrationAssetName {
-        case "HomeCardSaints":
-            return LinearGradient(
-                colors: [Color(hex: "#153646").opacity(0.92), Color(hex: "#1C5461").opacity(0.76)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case "HomeCardNovenas":
-            return LinearGradient(
-                colors: [Color(hex: "#0D2535").opacity(0.94), Color(hex: "#1B576C").opacity(0.72)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case "HomeCardPrayers":
-            return LinearGradient(
-                colors: [Color(hex: "#2C3144").opacity(0.9), Color(hex: "#15424D").opacity(0.72)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case "HomeCardRosary":
-            return LinearGradient(
-                colors: [Color(hex: "#30384F").opacity(0.92), Color(hex: "#123E4D").opacity(0.74)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case "HomeCardDailyReadings":
-            return LinearGradient(
-                colors: [Color(hex: "#1C514C").opacity(0.9), Color(hex: "#143B4D").opacity(0.74)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case "HomeCardIntentions":
-            return LinearGradient(
-                colors: [Color(hex: "#4C3B56").opacity(0.9), Color(hex: "#15404B").opacity(0.74)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        default:
-            return LinearGradient(
-                colors: [AppTheme.cardBackground, AppTheme.cardBackground.opacity(0.76)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        }
-    }
-}
-
 struct HomeView_Previews: PreviewProvider {
     static var previews: some View {
         HomeView(environment: .local())
@@ -388,16 +293,6 @@ private struct HomeFeaturedCarousel: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(height: heroHeight)
-            .overlay(alignment: .top) {
-                HStack {
-                    Text(localization.t("tab.home")).font(.title.bold()).foregroundStyle(.white)
-                    Spacer()
-                    Image("BrandLogo").resizable().scaledToFit().frame(width: 42, height: 42)
-                        .clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityLabel("Sanctuary")
-                }
-                .padding(.horizontal, 24).padding(.top, 12)
-                .allowsHitTesting(false)
-            }
             .simultaneousGesture(DragGesture(minimumDistance: 10).updating($isDragging) { _, state, _ in state = true })
 
             ScrollView(.horizontal, showsIndicators: false) {
@@ -434,7 +329,7 @@ private struct HomeFeaturedCarousel: View {
             }.frame(maxWidth: .infinity)
             .minimumScaleFactor(0.8)
         }
-        .background(AppTheme.gradientTop)
+        .background(AppTheme.tabBarSurface)
         .onAppear { isVisible = true }
         .onDisappear { isVisible = false }
         .task(id: position) {
@@ -476,10 +371,10 @@ private struct HomeEditorialBackground: View {
                 .clipped()
                 .overlay {
                     LinearGradient(
-                        stops: [.init(color: .black.opacity(0.25), location: 0),
-                                .init(color: .clear, location: 0.38),
-                                .init(color: AppTheme.gradientTop.opacity(0.8), location: 0.73),
-                                .init(color: AppTheme.gradientTop, location: 1)],
+                        stops: [.init(color: AppTheme.tabBarSurface, location: 0),
+                                .init(color: .clear, location: 0.22),
+                                .init(color: AppTheme.tabBarSurface.opacity(0.8), location: 0.73),
+                                .init(color: AppTheme.tabBarSurface, location: 1)],
                         startPoint: .top, endPoint: .bottom
                     )
                 }
@@ -524,7 +419,7 @@ private struct HomeHeroSlide: View {
                 Spacer()
                 Image(systemName: "arrow.right")
                     .font(.system(size: 23, weight: .semibold))
-                    .foregroundStyle(AppTheme.gradientTop)
+                    .foregroundStyle(AppTheme.tabBarSurface)
                     .frame(width: 60, height: 60)
                     .background(.white, in: Circle())
                     .frame(maxWidth: .infinity)
