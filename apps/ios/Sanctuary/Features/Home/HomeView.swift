@@ -10,6 +10,10 @@ struct HomeView: View {
     @State private var inboxDestination: URL?
     @EnvironmentObject private var localization: LocalizationManager
 
+    @State private var featuredSaintCatalog: [Saint] = []
+    @State private var featuredClockRevision = 0
+    @State private var featuredSaint: Saint?
+    @State private var selectedFeaturedSaint: Saint?
     @State private var heroVisible = true
     @State private var showPrayersSearch = false
     @State private var showRosarySearch = false
@@ -103,7 +107,9 @@ struct HomeView: View {
 
                             HomeFeaturedCarousel(
                                 actions: primaryActions,
-                                isObscured: !isActive || showInbox || !heroVisible || showPrayersSearch || showRosarySearch || showIntentionsSearch
+                                featuredSaint: featuredSaint,
+                                onOpenSaint: { selectedFeaturedSaint = $0 },
+                                isObscured: !isActive || selectedFeaturedSaint != nil || showInbox || !heroVisible || showPrayersSearch || showRosarySearch || showIntentionsSearch
                                     || showPatronageSearch || showDailyReadings
                             )
                             .background {
@@ -114,24 +120,16 @@ struct HomeView: View {
                                 }
                             }
 
-                            HStack(alignment: .top, spacing: 8) {
-                                ForEach(Array([primaryActions[0], primaryActions[2], primaryActions[1], primaryActions[4], primaryActions[3]].enumerated()), id: \.offset) { index, action in
-                                    Button(action: action.action) {
-                                        VStack(spacing: 10) {
-                                            Image(systemName: action.icon).font(.system(size: 24))
-                                            Text(action.title).font(.caption.weight(.semibold))
-                                                .lineLimit(2).minimumScaleFactor(0.75)
-                                                .multilineTextAlignment(.center)
-                                        }
-                                        .foregroundStyle(.white)
-                                        .frame(maxWidth: .infinity, minHeight: 90)
-                                        .background(AppTheme.cardBackgroundSoft, in: RoundedRectangle(cornerRadius: 18))
+                            VStack(spacing: 10) {
+                                shortcutButton(primaryActions[0], identifier: "daily")
+                                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                                    ForEach(Array([primaryActions[2], primaryActions[1], primaryActions[4], primaryActions[3]].enumerated()), id: \.offset) { index, action in
+                                        shortcutButton(action, identifier: "\(index)")
                                     }
-                                    .buttonStyle(.plain)
-                                    .accessibilityIdentifier("home.shortcut.\(index)")
                                 }
                             }
-                            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 28)
+                            .frame(maxWidth: 600)
+                            .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 28)
                         }
                         .frame(maxWidth: contentWidth)
                         .padding(.bottom, 16)
@@ -143,9 +141,36 @@ struct HomeView: View {
             .task(id: localization.language) {
                 await loadDailyReadingsURL()
             }
+            .task(id: localization.language) {
+                let locale = localization.language.contentLocale
+                if let saints = try? await environment.contentRepository.listSaints(locale: locale, feastDate: nil, query: nil),
+                   !Task.isCancelled {
+                    featuredSaintCatalog = saints
+                    refreshDailyFeaturedSaint()
+                }
+            }
+            .task(id: featuredClockRevision) {
+                while !Task.isCancelled {
+                    refreshDailyFeaturedSaint()
+                    let delay = max(0.001, nextFeaturedSaintMidnight(after: Date()).timeIntervalSinceNow)
+                    do { try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
+                    catch { return }
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                refreshDailyFeaturedSaint()
+                featuredClockRevision += 1
+            }
+            .fullScreenCover(item: $selectedFeaturedSaint) { saint in
+                SaintDetailView(contentRepository: environment.contentRepository, saint: saint)
+            }
             .task(id: accountStore.profile?.userID) { await refreshInbox() }
             .onChange(of: scenePhase) { phase in
-                if phase == .active { Task { await refreshInbox() } }
+                if phase == .active {
+                    refreshDailyFeaturedSaint()
+                    featuredClockRevision += 1
+                    Task { await refreshInbox() }
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: .announcementInboxChanged)) { _ in
                 Task { await refreshInbox() }
@@ -179,6 +204,41 @@ struct HomeView: View {
                 DailyReadingsView(url: dailyReadingsURL)
             }
             .toolbar(.hidden)
+        }
+    }
+
+    private func shortcutButton(_ action: HomeAction, identifier: String) -> some View {
+        Button(action: action.action) {
+            HStack(spacing: 12) {
+                Image(systemName: action.icon).font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(AppTheme.tabActive).frame(width: 28)
+                Text(action.title).font(.subheadline.weight(.semibold))
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.tabInactive)
+            }
+            .foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 16)
+            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            .background(AppTheme.cardBackgroundSoft, in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(AppTheme.tabBorder, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home.shortcut." + identifier)
+    }
+
+    private func refreshDailyFeaturedSaint() {
+        guard !featuredSaintCatalog.isEmpty else { return }
+        let preferences = UserDefaults.standard
+        let today = featuredSaintDay(Date())
+        let selected = selectDailyFeaturedSaint(featuredSaintCatalog, today: today,
+            savedDay: preferences.string(forKey: "home.featuredSaint.day"),
+            savedID: preferences.string(forKey: "home.featuredSaint.id"))
+        featuredSaint = selected
+        if let selected {
+            preferences.set(today, forKey: "home.featuredSaint.day")
+            preferences.set(selected.id, forKey: "home.featuredSaint.id")
         }
     }
 
@@ -255,6 +315,8 @@ struct HomeView_Previews: PreviewProvider {
 /// Sentinel pages at both ends make manual swipes and automatic advances loop forward.
 private struct HomeFeaturedCarousel: View {
     let actions: [HomeAction]
+    let featuredSaint: Saint?
+    let onOpenSaint: (Saint) -> Void
     let isObscured: Bool
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.scenePhase) private var scenePhase
@@ -266,11 +328,15 @@ private struct HomeFeaturedCarousel: View {
     @State private var isPaused = false
     @State private var isVisible = false
 
-    private var pageCount: Int { actions.count + 1 }
+    private var pageCount: Int { actions.count + 1 + (featuredSaint == nil ? 0 : 1) }
     private var selectedPage: Int { logicalPage(position) }
     private func logicalPage(_ position: Int) -> Int { (position - 1 + pageCount) % pageCount }
     private func title(for page: Int) -> String {
-        page == 0 ? localization.t("home.welcome") : actions[page - 1].title
+        if page == 0 { return localization.t("home.welcome") }
+        if page == actions.count + 1, let featuredSaint {
+            return featuredSaint.displayName(locale: localization.language.contentLocale)
+        }
+        return actions[page - 1].title
     }
     private var playbackKey: String {
         "\(position)-\(isPaused)-\(isVisible)-\(scenePhase)-\(isObscured)-\(isDragging)-\(reduceMotion)-\(voiceOverEnabled)"
@@ -283,6 +349,27 @@ private struct HomeFeaturedCarousel: View {
                     Group {
                         if logicalPage(index) == 0 {
                             HomeWelcomeSlide()
+                        } else if logicalPage(index) == actions.count + 1, let featuredSaint {
+                            Button { onOpenSaint(featuredSaint) } label: {
+                                ZStack(alignment: .bottomLeading) {
+                                    AsyncImage(url: featuredSaint.imageURL) { image in
+                                        image.resizable().scaledToFit()
+                                    } placeholder: { Color.clear }
+                                    .padding(.bottom, 64)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    LinearGradient(stops: [
+                                        .init(color: AppTheme.tabBarSurface, location: 0),
+                                        .init(color: .clear, location: 0.18),
+                                        .init(color: .clear, location: 0.75),
+                                        .init(color: AppTheme.tabBarSurface, location: 1)
+                                    ], startPoint: .top, endPoint: .bottom)
+                                    Text(featuredSaint.displayName(locale: localization.language.contentLocale))
+                                        .font(.title.bold()).foregroundStyle(.white).padding(24)
+                                }
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
                         } else {
                             HomeHeroSlide(action: actions[logicalPage(index) - 1], openLabel: localization.t("calendar.openDetails"))
                         }
@@ -295,39 +382,43 @@ private struct HomeFeaturedCarousel: View {
             .frame(height: heroHeight)
             .simultaneousGesture(DragGesture(minimumDistance: 10).updating($isDragging) { _, state, _ in state = true })
 
-            ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 0) {
-                ForEach(0..<pageCount, id: \.self) { index in
+            GeometryReader { controls in
+                ZStack {
+                    HStack(spacing: 0) {
+                        ForEach(0..<pageCount, id: \.self) { index in
+                            Button {
+                                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { position = index + 1 }
+                            } label: {
+                                Capsule()
+                                    .fill(Color.white.opacity(selectedPage == index ? 0.95 : 0.25))
+                                    .frame(width: selectedPage == index ? 20 : 5, height: 5)
+                                    .frame(maxWidth: .infinity, minHeight: 48)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(title(for: index))
+                            .accessibilityValue("\(index + 1) / \(pageCount)")
+                            .accessibilityAddTraits(selectedPage == index ? .isSelected : [])
+                        }
+                    }
+                    .frame(width: max(0, min(CGFloat(pageCount) * 44, controls.size.width - 128)))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     Button {
-                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { position = index + 1 }
+                        isPaused.toggle()
                     } label: {
-                        Capsule()
-                            .fill(Color.white.opacity(selectedPage == index ? 0.95 : 0.25))
-                            .frame(width: selectedPage == index ? 20 : 5, height: 5)
-                            .frame(width: 40, height: 44)
+                        Image(systemName: isPaused ? "play.fill" : "pause.fill")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.6))
+                            .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(title(for: index))
-                    .accessibilityValue("\(index + 1) / \(pageCount)")
-                    .accessibilityAddTraits(selectedPage == index ? .isSelected : [])
+                    .accessibilityLabel(localization.t(isPaused ? "home.resumeCarousel" : "home.pauseCarousel"))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .padding(.trailing, 12)
                 }
-                Button {
-                    isPaused.toggle()
-                } label: {
-                    Image(systemName: isPaused ? "play.fill" : "pause.fill")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.6))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(localization.t(isPaused ? "home.resumeCarousel" : "home.pauseCarousel"))
             }
-            .frame(maxWidth: .infinity)
-            .padding(.bottom, 12)
-            }.frame(maxWidth: .infinity)
-            .minimumScaleFactor(0.8)
+            .frame(height: 56)
         }
         .background(AppTheme.tabBarSurface)
         .onAppear { isVisible = true }

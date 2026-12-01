@@ -182,6 +182,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _saints = MutableStateFlow(ContentListUiState<SaintSummary>())
     val saints: StateFlow<ContentListUiState<SaintSummary>> = _saints.asStateFlow()
+    private val _featuredSaint = MutableStateFlow<SaintSummary?>(null)
+    val featuredSaint: StateFlow<SaintSummary?> = _featuredSaint.asStateFlow()
 
     private val _novenas = MutableStateFlow(ContentListUiState<NovenaSummary>())
     val novenas: StateFlow<ContentListUiState<NovenaSummary>> = _novenas.asStateFlow()
@@ -662,6 +664,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _patronageTerms.update { it.copy(query = query, selectedTerm = null, novenas = emptyList(), saints = emptyList()) }
     }
 
+    fun refreshDailyFeaturedSaint(items: List<SaintSummary> = _saints.value.allItems) {
+        if (items.isEmpty()) return
+        val preferences = getApplication<Application>().getSharedPreferences("featured-saint", android.content.Context.MODE_PRIVATE)
+        val today = java.time.LocalDate.now().toString()
+        val selected = selectDailyFeaturedSaint(items, today, preferences.getString("day", null), preferences.getString("id", null))
+        _featuredSaint.value = selected
+        if (selected != null) preferences.edit().putString("day", today).putString("id", selected.id).apply()
+    }
+
     fun loadSaints() {
         if (_saints.value.allItems.isNotEmpty()) {
             filterSaints()
@@ -672,6 +683,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             runCatching {
                 repository.listSaints("")
             }.onSuccess { items ->
+                refreshDailyFeaturedSaint(items)
                 _saints.value = _saints.value.copy(allItems = items, isLoading = false, error = null)
                 filterSaints()
             }.onFailure { failure ->
