@@ -9,6 +9,8 @@ on:
       - main
     paths:
       - "apps/ios/**"
+      - ".github/scripts/verify-mobile-icons.py"
+      - ".github/scripts/mobile-icon-hashes.json"
       - "!apps/ios/**/*.md"
       - ".github/workflows/ios-pipeline.yml"
   push:
@@ -18,6 +20,8 @@ on:
       - main
     paths:
       - "apps/ios/**"
+      - ".github/scripts/verify-mobile-icons.py"
+      - ".github/scripts/mobile-icon-hashes.json"
       - "!apps/ios/**/*.md"
   workflow_dispatch:
     inputs:
@@ -49,6 +53,9 @@ jobs:
         uses: actions/checkout@v5
         with:
           fetch-depth: 0
+
+      - name: Verify approved mobile icons
+        run: python3 .github/scripts/verify-mobile-icons.py
 
       - name: Select latest installed Xcode
         id: xcode
@@ -230,6 +237,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+
+      - name: Verify approved mobile icons
+        run: python3 .github/scripts/verify-mobile-icons.py
 
       - name: Select latest installed Xcode
         id: xcode
@@ -504,6 +514,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
+      - name: Verify approved mobile icons
+        run: python3 .github/scripts/verify-mobile-icons.py
+
       - name: Select latest installed Xcode
         id: xcode
         shell: bash
@@ -776,6 +789,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+
+      - name: Verify approved mobile icons
+        run: python3 .github/scripts/verify-mobile-icons.py
 
       - name: Select latest installed Xcode
         id: xcode
