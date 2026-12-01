@@ -2076,9 +2076,6 @@ private fun MeScreen(
     val l10n = sanctuaryStrings()
     val context = LocalContext.current
     val profile = session.profile
-    val favoriteNovenas = progress.favorites.filter { it.itemType == FavoriteItemType.Novena }
-    val favoriteSaints = progress.favorites.filter { it.itemType == FavoriteItemType.Saint }
-    val favoritePrayers = progress.favorites.filter { it.itemType == FavoriteItemType.Prayer }
     var showDeleteAccountDialog by rememberSaveable { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -2140,78 +2137,13 @@ private fun MeScreen(
 
 
         if(!settingsMode) {
+        MeLibrary(
+            progress = progress,
+            onOpenNovena = onOpenNovena,
+            onOpenSaint = onOpenSaint,
+            onOpenPrayer = onOpenPrayer
+        )
         ScheduledRemindersCard(onOpenNovena = onOpenNovena, onOpenPrayer = onOpenPrayer)
-
-        MeSectionCard(title = l10n.t("me.inProgress")) {
-            if (progress.commitments.none { it.status == CommitmentStatus.Active }) {
-                Text(l10n.t("me.noInProgress"), color = Color(0xFFD0DFEA))
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    progress.commitments
-                        .filter { it.status == CommitmentStatus.Active }
-                        .sortedByDescending { it.updatedAt }
-                        .forEach { commitment ->
-                            LinkedMeRow(
-                                title = progress.novenaTitles[commitment.novenaId]
-                                    ?: commitment.novenaId.replace("_", " ").replace("-", " ").replaceFirstChar { it.uppercase() },
-                                subtitle = "${l10n.t("calendar.dayNumberPrefix")} ${commitment.currentDay} / ${progress.novenaDurations[commitment.novenaId] ?: 9}",
-                                onClick = { onOpenNovena(commitment.novenaId) }
-                            )
-                        }
-                }
-            }
-        }
-
-        MeSectionCard(title = l10n.t("me.favoriteNovenas")) {
-            if (favoriteNovenas.isEmpty()) {
-                Text(l10n.t("me.noneFavoriteNovenas"), color = Color(0xFFD0DFEA))
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    favoriteNovenas.forEach { favorite ->
-                        LinkedMeRow(
-                            title = progress.novenaTitles[favorite.itemId]
-                                ?: favorite.itemId.replace("_", " ").replace("-", " ").replaceFirstChar { it.uppercase() },
-                            subtitle = null,
-                            onClick = { onOpenNovena(favorite.itemId) }
-                        )
-                    }
-                }
-            }
-        }
-
-        MeSectionCard(title = l10n.t("me.favoriteSaints")) {
-            if (favoriteSaints.isEmpty()) {
-                Text(l10n.t("me.noneFavoriteSaints"), color = Color(0xFFD0DFEA))
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    favoriteSaints.forEach { favorite ->
-                        LinkedMeRow(
-                            title = progress.saintNames[favorite.itemId]
-                                ?: favorite.itemId.replace("_", " ").replace("-", " ").replaceFirstChar { it.uppercase() },
-                            subtitle = null,
-                            onClick = { onOpenSaint(progress.saintSlugs[favorite.itemId] ?: favorite.itemId) }
-                        )
-                    }
-                }
-            }
-        }
-
-        MeSectionCard(title = l10n.t("me.favoritePrayers")) {
-            if (favoritePrayers.isEmpty()) {
-                Text(l10n.t("me.noneFavoritePrayers"), color = Color(0xFFD0DFEA))
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    favoritePrayers.forEach { favorite ->
-                        LinkedMeRow(
-                            title = progress.prayerTitles[favorite.itemId]
-                                ?: favorite.itemId.replace("_", " ").replace("-", " ").replaceFirstChar { it.uppercase() },
-                            subtitle = null,
-                            onClick = { onOpenPrayer(progress.prayerSlugs[favorite.itemId] ?: favorite.itemId) }
-                        )
-                    }
-                }
-            }
-        }
 
         }
         if(settingsMode) {
@@ -2362,45 +2294,6 @@ private fun SettingsNavigationRow(title: String, onClick: () -> Unit) {
             Text(title, Modifier.weight(1f), color = Color.White, fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Start)
             Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = SanctuaryTabActive, modifier = Modifier.size(22.dp))
-        }
-    }
-}
-
-@Composable
-private fun LinkedMeRow(
-    title: String,
-    subtitle: String?,
-    onClick: () -> Unit
-) {
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF2A4153)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    title,
-                    color = Color.White,
-                    textAlign = TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth(),
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                subtitle?.let {
-                    Text(it, color = Color(0xFFD0DFEA), fontSize = 13.sp, modifier = Modifier.fillMaxWidth())
-                }
-            }
-            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = 0.85f))
         }
     }
 }

@@ -18,6 +18,9 @@ struct MeView: View {
     @State private var prayerDetailsByID: [String: Prayer] = [:]
     @State private var isShowingDeleteAccountConfirmation = false
     @State private var isDeletingAccount = false
+    @State private var libraryFilter: FavoriteItemType?
+    @State private var showAllFavorites = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         if settingsMode { page }
@@ -136,11 +139,9 @@ struct MeView: View {
                                 .font(AppTheme.rounded(14, weight: .medium)).foregroundStyle(AppTheme.subtitleText).frame(maxWidth: .infinity).padding()
                         }
                     } else if accountStore.isAuthenticated {
-                        ScheduledRemindersCard(environment: environment)
                         inProgressCard
-                        favoriteNovenasCard
-                        favoriteSaintsCard
-                        favoritePrayersCard
+                        favoritesLibrary
+                        ScheduledRemindersCard(environment: environment)
                     } else {
                         AccountAccessView()
                     }
@@ -331,82 +332,157 @@ struct MeView: View {
     }
 
     private var inProgressCard: some View {
-        MeCard(title: localization.t("me.inProgress")) {
+        VStack(alignment: .leading, spacing: 12) {
+            libraryHeading(localization.t("me.inProgress"), count: progressStore.activeCommitments.count)
             if progressStore.activeCommitments.isEmpty {
                 Text(localization.t("me.noneInProgress"))
-                    .font(AppTheme.rounded(16, weight: .medium))
-                    .foregroundStyle(AppTheme.cardText.opacity(0.85))
+                    .font(AppTheme.rounded(15, weight: .medium))
+                    .foregroundStyle(AppTheme.subtitleText)
             } else {
-                VStack(spacing: 10) {
-                    ForEach(progressStore.activeCommitments, id: \.novenaID) { commitment in
-                        let title = novenaTitle(for: commitment.novenaID)
-                        let total = novenaDuration(for: commitment.novenaID)
-                        let dayLabel = "Day \(min(commitment.currentDay, total)) of \(total)"
-                        accountLinkedRow(title: title, subtitle: dayLabel) {
-                            selectedRoute = .novena(id: commitment.novenaID)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private var favoriteNovenasCard: some View {
-        MeCard(title: localization.t("me.favoriteNovenas")) {
-            if favoriteNovenas.isEmpty {
-                Text(localization.t("me.noneFavoriteNovenas"))
-                    .font(AppTheme.rounded(16, weight: .medium))
-                    .foregroundStyle(AppTheme.cardText.opacity(0.85))
-            } else {
-                VStack(spacing: 10) {
-                    ForEach(favoriteNovenas, id: \.itemID) { favorite in
-                        accountLinkedRow(title: novenaTitle(for: favorite.itemID), subtitle: nil) {
-                            selectedRoute = .novena(id: favorite.itemID)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private var favoriteSaintsCard: some View {
-        MeCard(title: localization.t("me.favoriteSaints")) {
-            if favoriteSaints.isEmpty {
-                Text(localization.t("me.noneFavoriteSaints"))
-                    .font(AppTheme.rounded(16, weight: .medium))
-                    .foregroundStyle(AppTheme.cardText.opacity(0.85))
-            } else {
-                VStack(spacing: 10) {
-                    ForEach(favoriteSaints, id: \.itemID) { favorite in
-                        accountLinkedRow(title: saintName(for: favorite.itemID), subtitle: nil) {
-                            Task {
-                                await openFavoriteSaint(favorite.itemID)
+                ForEach(progressStore.activeCommitments, id: \.novenaID) { commitment in
+                    let total = novenaDuration(for: commitment.novenaID)
+                    let completed = Set(commitment.completedDays.filter { (1...total).contains($0) }).count
+                    Button { selectedRoute = .novena(id: commitment.novenaID) } label: {
+                        HStack(spacing: 14) {
+                            MeLibraryArtwork(url: novenaDetailsByID[commitment.novenaID]?.imageURL, symbol: "book.closed.fill")
+                                .frame(width: 64, height: 82)
+                            VStack(alignment: .leading, spacing: 7) {
+                                Text(novenaTitle(for: commitment.novenaID))
+                                    .font(AppTheme.rounded(17, weight: .bold)).foregroundStyle(.white)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text("\(localization.t("calendar.day")) \(min(max(1, commitment.currentDay), total)) / \(total)")
+                                    .font(AppTheme.rounded(14, weight: .medium)).foregroundStyle(AppTheme.subtitleText)
+                                ProgressView(value: Double(completed), total: Double(total))
+                                    .tint(AppTheme.tabActive)
+                                    .accessibilityLabel(localization.t("me.completedDays"))
+                                    .accessibilityValue("\(completed) / \(total)")
                             }
+                            Image(systemName: "chevron.right").foregroundStyle(AppTheme.tabActive)
                         }
-                    }
+                        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                        .appGlassCard(cornerRadius: 20)
+                    }.buttonStyle(.plain)
                 }
             }
-        }
+        }.padding(.vertical, 8)
     }
 
-    private var favoritePrayersCard: some View {
-        MeCard(title: localization.t("me.favoritePrayers")) {
-            if favoritePrayers.isEmpty {
-                Text(localization.t("me.noneFavoritePrayers"))
-                    .font(AppTheme.rounded(16, weight: .medium))
-                    .foregroundStyle(AppTheme.cardText.opacity(0.85))
-            } else {
-                VStack(spacing: 10) {
-                    ForEach(favoritePrayers, id: \.itemID) { favorite in
-                        accountLinkedRow(title: prayerTitle(for: favorite.itemID), subtitle: nil) {
-                            Task {
-                                await openFavoritePrayer(favorite.itemID)
-                            }
-                        }
+    private var favoritesLibrary: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                libraryHeading(localization.t("me.library"), count: progressStore.favorites.count)
+                Spacer(minLength: 8)
+                if !progressStore.favorites.isEmpty && dynamicTypeSize < .xxxLarge {
+                    Button(localization.t(showAllFavorites ? "me.showShelf" : "me.seeAll")) {
+                        showAllFavorites.toggle()
                     }
+                    .font(AppTheme.rounded(14, weight: .semibold))
+                    .foregroundStyle(AppTheme.tabActive)
+                    .padding(.vertical, 10)
                 }
             }
+            if progressStore.favorites.isEmpty {
+                Text(localization.t("me.libraryEmpty"))
+                    .font(AppTheme.rounded(15, weight: .medium)).foregroundStyle(AppTheme.subtitleText)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        libraryFilterButton(nil, key: "me.all")
+                        libraryFilterButton(.novena, key: "tab.novenas")
+                        libraryFilterButton(.saint, key: "tab.saints")
+                        libraryFilterButton(.prayer, key: "home.prayers")
+                    }
+                }
+                if filteredFavorites.isEmpty {
+                    Text(localization.t("me.libraryCategoryEmpty"))
+                        .font(AppTheme.rounded(15, weight: .medium)).foregroundStyle(AppTheme.subtitleText)
+                } else if showAllFavorites || dynamicTypeSize >= .xxxLarge {
+                    LazyVStack(spacing: 10) {
+                        ForEach(filteredFavorites, id: \.libraryID) { favorite in
+                            favoriteLibraryItem(favorite, asRow: true)
+                        }
+                    }
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(alignment: .top, spacing: 14) {
+                            ForEach(filteredFavorites, id: \.libraryID) { favorite in
+                                favoriteLibraryItem(favorite, asRow: false).frame(width: 164)
+                            }
+                        }.padding(.bottom, 4)
+                    }.id(libraryFilter?.rawValue ?? "all")
+                }
+            }
+        }.padding(.vertical, 8)
+    }
+
+    private var filteredFavorites: [UserFavorite] {
+        progressStore.favorites.filter { libraryFilter == nil || $0.itemType == libraryFilter }
+            .sorted { $0.createdAt > $1.createdAt }
+    }
+
+    private func libraryHeading(_ title: String, count: Int) -> some View {
+        HStack(spacing: 8) {
+            Text(title).font(AppTheme.rounded(24, weight: .bold)).foregroundStyle(.white)
+            Text("\(count)").font(AppTheme.rounded(14, weight: .semibold)).foregroundStyle(AppTheme.subtitleText)
+        }.accessibilityElement(children: .combine)
+    }
+
+    private func libraryFilterButton(_ type: FavoriteItemType?, key: String) -> some View {
+        let count = progressStore.favorites.filter { type == nil || $0.itemType == type }.count
+        return Button { libraryFilter = type } label: {
+            Text("\(localization.t(key)) · \(count)")
+                .font(AppTheme.rounded(14, weight: .semibold))
+                .foregroundStyle(libraryFilter == type ? AppTheme.gradientTop : .white)
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .background(libraryFilter == type ? AppTheme.tabActive : AppTheme.cardBackgroundSoft, in: Capsule())
+        }.buttonStyle(.plain)
+            .accessibilityAddTraits(libraryFilter == type ? .isSelected : [])
+    }
+
+    private func favoriteLibraryItem(_ favorite: UserFavorite, asRow: Bool) -> some View {
+        let title: String
+        let url: URL?
+        let symbol: String
+        let category: String
+        switch favorite.itemType {
+        case .novena:
+            title = novenaTitle(for: favorite.itemID)
+            url = novenaDetailsByID[favorite.itemID]?.imageURL
+            symbol = "book.closed.fill"; category = localization.t("tab.novenas")
+        case .saint:
+            title = saintName(for: favorite.itemID)
+            url = saintDetailsByID[favorite.itemID]?.imageURL
+            symbol = "person.fill"; category = localization.t("tab.saints")
+        case .prayer:
+            title = prayerTitle(for: favorite.itemID)
+            url = prayerDetailsByID[favorite.itemID]?.imageURL
+            symbol = "hands.sparkles.fill"; category = localization.t("home.prayers")
         }
+        return Button {
+            switch favorite.itemType {
+            case .novena: selectedRoute = .novena(id: favorite.itemID)
+            case .saint: Task { await openFavoriteSaint(favorite.itemID) }
+            case .prayer: Task { await openFavoritePrayer(favorite.itemID) }
+            }
+        } label: {
+            if asRow {
+                HStack(spacing: 14) {
+                    MeLibraryArtwork(url: url, symbol: symbol).frame(width: 56, height: 70)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(title).font(AppTheme.rounded(16, weight: .semibold)).foregroundStyle(.white)
+                        Text(category).font(AppTheme.rounded(13, weight: .medium)).foregroundStyle(AppTheme.subtitleText)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right").foregroundStyle(AppTheme.tabActive)
+                }.padding(12).appGlassCard(cornerRadius: 18)
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    MeLibraryArtwork(url: url, symbol: symbol).frame(height: 120)
+                    Text(title).font(AppTheme.rounded(16, weight: .bold)).foregroundStyle(.white)
+                        .lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(category).font(AppTheme.rounded(13, weight: .medium)).foregroundStyle(AppTheme.subtitleText)
+                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }
+        }.buttonStyle(.plain)
     }
 
     private var deleteAccountCard: some View {
@@ -433,37 +509,6 @@ struct MeView: View {
                 .disabled(isDeletingAccount || accountStore.status == .loading)
             }
         }
-    }
-
-    private func accountLinkedRow(title: String, subtitle: String?, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .font(.system(size: 16, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
-                    if let subtitle, !subtitle.isEmpty {
-                        Text(subtitle)
-                            .font(AppTheme.rounded(13, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.82))
-                    }
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.9))
-            }
-            .padding(.vertical, 12)
-            .padding(.horizontal, 14)
-            .background(AppTheme.cardBackgroundSoft)
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        }
-        .buttonStyle(.plain)
     }
 
     private func reminderToggleRow(title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
@@ -983,5 +1028,32 @@ private struct SanctuaryHaloAvatar: View {
                 }.stroke(Color(red: 230/255, green: 197/255, blue: 117/255), style: StrokeStyle(lineWidth: w * 0.025, lineCap: .round))
             }
         }.accessibilityHidden(true)
+    }
+}
+
+private extension UserFavorite {
+    var libraryID: String { "\(itemType.rawValue):\(itemID)" }
+}
+
+private struct MeLibraryArtwork: View {
+    let url: URL?
+    let symbol: String
+
+    var body: some View {
+        GeometryReader { geometry in
+            AsyncImage(url: url) { phase in
+                if case .success(let image) = phase {
+                    image.resizable().scaledToFill()
+                } else {
+                    ZStack {
+                        LinearGradient(colors: [AppTheme.cardBackgroundSoft, AppTheme.gradientTop],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                        Image(systemName: symbol).font(.system(size: 26, weight: .medium))
+                            .foregroundStyle(AppTheme.tabActive)
+                    }
+                }
+            }.frame(width: geometry.size.width, height: geometry.size.height).clipped()
+        }.clipShape(RoundedRectangle(cornerRadius: 14))
+            .accessibilityHidden(true)
     }
 }

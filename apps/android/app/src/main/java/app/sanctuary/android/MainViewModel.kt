@@ -109,6 +109,9 @@ data class NovenaProgressUiState(
     val novenaDurations: Map<String, Int> = emptyMap(),
     val prayerTitles: Map<String, String> = emptyMap(),
     val prayerSlugs: Map<String, String> = emptyMap(),
+    val novenaImages: Map<String, String> = emptyMap(),
+    val saintImages: Map<String, String> = emptyMap(),
+    val prayerImages: Map<String, String> = emptyMap(),
     val isLoading: Boolean = false,
     val error: String? = null
 )
@@ -993,6 +996,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 pendingNovenaStarts = existing.pendingNovenaStarts,
                                 pendingNovenaStops = existing.pendingNovenaStops,
                                 pendingNovenaCompletions = existing.pendingNovenaCompletions,
+                                novenaImages = existing.novenaImages + novenaDetails.mapNotNull { (id, detail) -> detail?.imageUrl?.let { id to it } }.toMap(),
+                                saintImages = existing.saintImages + saintIds.mapNotNull { id -> (saintDetails[id]?.imageUrl ?: saintSummaries[id]?.imageUrl)?.let { id to it } }.toMap(),
+                                prayerImages = existing.prayerImages + prayerDetails.mapNotNull { (id, detail) -> detail?.imageUrl?.let { id to it } }.toMap(),
                                 saintNames = existing.saintNames + saintNames,
                                 saintSlugs = existing.saintSlugs + saintSlugs,
                                 novenaTitles = existing.novenaTitles + novenaDetails.mapNotNull { (id, detail) -> detail?.let { id to it.title } }.toMap(),
@@ -1009,6 +1015,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 pendingNovenaStarts = existing.pendingNovenaStarts,
                                 pendingNovenaStops = existing.pendingNovenaStops,
                                 pendingNovenaCompletions = existing.pendingNovenaCompletions,
+                                novenaImages = existing.novenaImages,
+                                saintImages = existing.saintImages,
+                                prayerImages = existing.prayerImages,
                                 saintNames = existing.saintNames,
                                 saintSlugs = existing.saintSlugs,
                                 novenaTitles = existing.novenaTitles,
@@ -1020,22 +1029,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             )
                         }
                 }.onFailure { failure ->
-                    val existing = _novenaProgress.value
-                    _novenaProgress.value = NovenaProgressUiState(
-                        commitments = existing.commitments,
-                        favorites = existing.favorites,
-                        pendingNovenaStarts = existing.pendingNovenaStarts,
-                                pendingNovenaStops = existing.pendingNovenaStops,
-                                pendingNovenaCompletions = existing.pendingNovenaCompletions,
-                        saintNames = existing.saintNames,
-                        saintSlugs = existing.saintSlugs,
-                        novenaTitles = existing.novenaTitles,
-                        novenaDurations = existing.novenaDurations,
-                        prayerTitles = existing.prayerTitles,
-                        prayerSlugs = existing.prayerSlugs,
-                        isLoading = false,
-                        error = failure.message
-                    )
+                    _novenaProgress.update { it.copy(isLoading = false, error = failure.message) }
                 }
         }
     }
