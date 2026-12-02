@@ -113,9 +113,8 @@ summary:focus-visible,
   align-items: center;
   gap: 24px;
   padding: 18px 38px;
-  border-bottom: 1px solid #86afc326;
-  background: #0a2837b3;
-  backdrop-filter: blur(20px);
+  border-bottom: 1px solid #ffffff14;
+  background: transparent;
 }
 .brand {
   display: flex;
@@ -736,14 +735,16 @@ dd {
   gap: 7px;
 }
 .history-card strong {
-  font-size: 13px;
+  font-size: 18px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 .history-card span span {
-  font-size: 12px;
+  font-size: 15px;
   color: #b4cdd8;
 }
 .history-card small {
-  font-size: 10px;
+  font-size: 13px;
   color: #83acbf;
 }
 .history-icon {
@@ -1252,4 +1253,50 @@ footer {
   line-height: 1.8;
   max-height: 420px;
   overflow: auto;
+}
+
+.audit-filters {
+  display: flex;
+  gap: 16px;
+  align-items: end;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+.audit-filters label:first-child {
+  flex: 1;
+  min-width: 180px;
+}
+.audit-filters input,
+.audit-filters select {
+  margin-bottom: 0;
+}
+.history-open {
+  color: #b2e3ed;
+  font-size: 14px;
+}
+.audit-comparison {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.audit-comparison > div {
+  min-width: 0;
+}
+.audit-comparison pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 400px;
+  overflow: auto;
+}
+.audit-change {
+  padding: 20px 0;
+  border-bottom: 1px solid #ffffff20;
+}
+@media (max-width: 760px) {
+  .audit-comparison {
+    grid-template-columns: 1fr;
+  }
+  .history-open {
+    display: none;
+  }
 }

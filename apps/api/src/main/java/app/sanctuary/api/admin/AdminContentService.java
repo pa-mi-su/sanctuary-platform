@@ -183,8 +183,27 @@ public class AdminContentService {
         values.put("label_en", name); values.put("label_es", labels.getOrDefault("label_es", "")); values.put("label_pl", labels.getOrDefault("label_pl", ""));
         return save(actor, kind, "", new Save(values, "", reason, Map.of()), true);
     }
-    public Map<String, Object> audit(int page) {
-        var rows = db.queryForList("SELECT id, entity, record_id, reason, actor_sub, created_at FROM admin_content_audit ORDER BY id DESC LIMIT 21 OFFSET ?", page * 20);
+    public Map<String, Object> audit(int page) { return audit(page, "", ""); }
+    public Map<String, Object> audit(int page, String query, String entity) {
+        var rows = db.queryForList("""
+            WITH changes AS (
+            SELECT a.id,a.entity,a.record_id,a.reason,a.actor_sub,a.created_at,
+              CASE WHEN a.before_value IS NULL OR a.before_value='null'::jsonb THEN 'Created' ELSE 'Updated' END AS action,
+              coalesce(s.title_en,p.title_en,n.title_en,sa.name_en,r.name,
+                a.after_value->'values'->>'title_en',a.after_value->'values'->>'name_en',
+                a.after_value->'values'->>'label_en',a.after_value->>'name',
+                CASE WHEN a.entity='sleep-media' THEN (SELECT string_agg(x.title_en, ', ' ORDER BY x.title_en) FROM sleep_stories x WHERE x.cover_key='asset:'||a.record_id OR x.audio_media_id::text=a.record_id) END,
+                a.record_id) AS title,
+              CASE WHEN a.entity='sleep-media' THEN coalesce(a.after_value->>'kind','media') ELSE '' END AS media_kind
+            FROM admin_content_audit a
+            LEFT JOIN sleep_stories s ON a.entity='sleep-stories' AND s.id=a.record_id
+            LEFT JOIN prayers p ON a.entity='prayers' AND p.id=a.record_id
+            LEFT JOIN novenas n ON a.entity='novenas' AND n.id=a.record_id
+            LEFT JOIN saints sa ON a.entity='saints' AND sa.id=a.record_id
+            LEFT JOIN admin_content_releases r ON a.entity='content-release' AND r.id::text=a.record_id
+            ) SELECT * FROM changes WHERE (?='' OR entity=?) AND (?='' OR position(lower(?) in lower(title || ' ' || reason || ' ' || record_id))>0)
+            ORDER BY id DESC LIMIT 21 OFFSET ?
+            """, entity, entity, query, query, page * 20);
         return Map.of("items", rows.stream().limit(20).toList(), "hasMore", rows.size() > 20);
     }
     public Map<String, Object> auditDetail(long id) {

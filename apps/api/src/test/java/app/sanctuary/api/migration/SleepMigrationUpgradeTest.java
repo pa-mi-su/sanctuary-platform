@@ -57,7 +57,9 @@ class SleepMigrationUpgradeTest {
         at("latest").migrate(); verify();
     }
     void verify() {
-        assertEquals("36", at("latest").info().current().getVersion().getVersion());
+        assertEquals("37", at("latest").info().current().getVersion().getVersion());
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM " + schema + ".admin_content_releases", Integer.class));
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM " + schema + ".admin_release_media", Integer.class));
         assertEquals(3, db.queryForObject("SELECT count(*) FROM " + schema + ".sleep_stories WHERE kind='story' AND transcript_en<>''", Integer.class));
         assertEquals(3, db.queryForObject("SELECT count(*) FROM " + schema + ".sleep_stories WHERE kind='scripture' AND scripture_reference<>''", Integer.class));
         assertEquals(0, db.queryForObject("SELECT count(*) FROM " + schema + ".sleep_stories WHERE status='published'", Integer.class));

@@ -33,6 +33,11 @@ class AdminSecurityIntegrationTest {
             .content("{\"email\":\"fixture@example.org\",\"password\":\"password\"}"))
             .andExpect(status().isServiceUnavailable());
     }
+    @Test void contentReleaseRoutesRemainOwnerOnly() throws Exception {
+        mvc.perform(get("/admin-api/releases").header("X-Sanctuary-Admin", "1")).andExpect(status().isServiceUnavailable());
+        mvc.perform(post("/admin-api/releases/export").header("X-Sanctuary-Admin", "1").contentType("application/json").content("{\"ids\":[\"one\"],\"name\":\"Test\"}")).andExpect(status().isServiceUnavailable());
+        mvc.perform(post("/admin-api/releases/00000000-0000-0000-0000-000000000000/apply")).andExpect(status().isForbidden());
+    }
     @Test void cookieOrOrdinaryTokenCannotBypassAdminFilter() throws Exception {
         mvc.perform(get("/admin-api/users").header("Authorization", "Bearer ordinary.cognito.jwt"))
             .andExpect(status().isForbidden());
