@@ -18,12 +18,15 @@ public class AdminContentService {
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final AdminRelations relations;
+    private final app.sanctuary.api.content.shared.SharedSleepLibrary shared;
     public record Field(String name, String type, boolean required, boolean generated) {}
     public record Save(Map<String, Object> values, String version, String reason, Map<String, List<String>> links, List<Map<String, Object>> days) {
         public Save(Map<String, Object> values, String version, String reason) { this(values, version, reason, null, null); }
         public Save(Map<String, Object> values, String version, String reason, Map<String, List<String>> links) { this(values, version, reason, links, null); }
     }
-    public AdminContentService(JdbcTemplate db, ObjectMapper json) { this.db = db; this.json = json; this.relations = new AdminRelations(db); }
+    public AdminContentService(JdbcTemplate db, ObjectMapper json) { this(db,json,null); }
+    @org.springframework.beans.factory.annotation.Autowired
+    public AdminContentService(JdbcTemplate db, ObjectMapper json, app.sanctuary.api.content.shared.SharedSleepLibrary shared) { this.db = db; this.json = json; this.relations = new AdminRelations(db);this.shared=shared; }
     String table(String entity) {
         String table = TABLES.get(entity);
         if (table == null) throw new AuthFlowException(HttpStatus.NOT_FOUND, "Unknown content collection.");
@@ -35,6 +38,7 @@ public class AdminContentService {
             (rs, row) -> new Field(rs.getString(1), rs.getString(2), "NO".equals(rs.getString(3)), rs.getString(4) != null), table(entity));
     }
     public Map<String, Object> list(String entity, String query, int page) {
+        if(entity.equals("sleep-stories") && shared!=null && shared.active())return shared.list(query,page);
         String table = table(entity);
         String label = switch (entity) { case "saints" -> "name_en"; case "intentions", "patronages" -> "label_en"; default -> "title_en"; };
         String match = "%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
@@ -64,6 +68,7 @@ public class AdminContentService {
         return Map.of("items", db.queryForList("SELECT id::text AS id, day_number, title_en AS title FROM novena_days WHERE novena_id = ? ORDER BY day_number, id", id));
     }
     public Map<String, Object> detail(String entity, String id) {
+        if(entity.equals("sleep-stories") && shared!=null && shared.active())return shared.detail(id);
         var rows = db.queryForList("SELECT * FROM " + table(entity) + " WHERE id::text = ?", id);
         if (rows.isEmpty()) throw new AuthFlowException(HttpStatus.NOT_FOUND, "Content not found.");
         Map<String, Object> row = new LinkedHashMap<>(rows.getFirst());
@@ -74,6 +79,10 @@ public class AdminContentService {
     }
     @Transactional
     public Map<String, Object> save(String actor, String entity, String id, Save request, boolean create) {
+        if(entity.equals("sleep-stories") && shared!=null && shared.active()) {
+            if(request.days()!=null || (request.links()!=null && !request.links().isEmpty()))throw bad("Sleep recordings do not accept linked collections.");
+            return shared.save(actor,id,request.values(),request.version(),request.reason(),create);
+        }
         String table = table(entity);
         if (request.values() == null || request.reason() == null || request.reason().strip().length() < 3 || request.reason().length() > 1000)
             throw bad("Enter a change reason between 3 and 1,000 characters.");

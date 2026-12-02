@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-02",
+  "account": "160885294528",
+  "region": "us-east-1",
+  "stack": "sanctuary-shared-sleep-content",
+  "status": "CREATE_COMPLETE",
+  "bucket": "sanctuary-shared-content-160885294528-use1",
+  "versioning": "Enabled",
+  "encryption": "AES256",
+  "publicAccessBlocked": true,
+  "contentTaskRoles": ["sanctuary-api-dev-task", "sanctuary-api-prod-task"],
+  "activationEnabled": false,
+  "contentCopied": false,
+  "sourceAndProductionDatabasesChanged": false,
+  "nextStep": "Deploy with shared storage disabled, copy and verify the DEV library once, then activate DEV. The compatible production release will use the same bucket."
+}

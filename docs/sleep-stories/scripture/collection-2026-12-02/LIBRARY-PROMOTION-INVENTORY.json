@@ -115,12 +115,12 @@
     }
   ],
   "promotionRules": [
-    "Export authoritative DEV fields plus all referenced private covers and audio after recordings and review are complete.",
-    "Compare with PROD and review additions, updates, missing recordings, and conflicts before applying.",
-    "Transfer only the selected sleep library and its required media; preserve accounts, favorites, progress, reminders, and environment settings.",
-    "Retain a before-state snapshot for changed PROD content and record the operator, reason, and content/media hashes.",
-    "Create missing entries as drafts; preserve existing live PROD entries unless their specific update is approved.",
-    "Verify imported transcripts, references, covers, audio hashes and actual playback before publishing."
+    "Copy the existing DEV sleep library and all referenced media once into the shared S3 library; preserve existing IDs and source rows.",
+    "Do not activate if source records changed after copying; reconcile edits first.",
+    "DEV and production use the same bucket after the compatible API deployments.",
+    "Saving a draft preserves the current approved live revision. Publishing advances it for both environments.",
+    "Keep all accounts, favorites, progress, reminders, and environment settings in their separate databases.",
+    "Verify cover images, transcripts, references, and member-only audio playback before publishing new entries."
   ],
-  "automationStatus": "Admin Content releases is implemented on codex/admin-content-releases, not yet deployed. This inventory alone does not copy content or media; export a release ZIP from the source Admin after deployment."
+  "automationStatus": "Superseded by the shared S3 library on codex/shared-sleep-library. Bucket provisioned; content copy and activation pending compatible API/Admin deployment. The inventory is still a reference, not an import package."
 }

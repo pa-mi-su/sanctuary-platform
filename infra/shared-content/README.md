@@ -1,0 +1,73 @@
+# Shared sleep content
+
+One private, encrypted, versioned S3 bucket holds the sleep catalog, immutable editorial
+revisions, covers, and narration. DEV and PROD APIs point to that same bucket. No user
+information or application database credentials are stored there. Other content types
+(saints, prayers, novenas) keep their existing storage in this change.
+
+`catalog.json` is a small shared index. Each item points to a draft revision and an
+optional approved live revision. Editing/saving a draft never changes the live pointer.
+Publishing advances it atomically; archiving withdraws it. S3 conditional writes prevent
+lost changes across environments; immutable revisions plus bucket versioning retain history.
+
+## Prepare storage (does not activate or replace either API)
+
+```sh
+aws cloudformation deploy --region us-east-1 \
+  --stack-name sanctuary-shared-sleep-content \
+  --template-file infra/shared-content/template.yml \
+  --capabilities CAPABILITY_NAMED_IAM
+```
+
+This creates a new dedicated bucket and adds a policy to the existing DEV/PROD task
+roles granting only content-object read/write and bucket listing. It grants no public
+access, delete permission, database access, or access to other buckets. CloudFormation
+retains the bucket if the stack is deleted. Existing API task roles retain their other policies.
+
+## One-time cutover
+
+1. Set repository variable `SHARED_SLEEP_CONTENT_BUCKET` to the bucket output. Leave
+   `SHARED_SLEEP_CONTENT_ENABLED` false. Deploy this API/Admin branch to DEV.
+2. In DEV Admin > Shared library, select **Copy existing library**. This reads a consistent
+   snapshot of the current DEV sleep records and copies every referenced media file,
+   verifying bytes on readback. All existing IDs, slugs, transcripts, status, and audio are
+   retained. Built-in covers are copied too. No source database or user tables are written.
+   The shared index is created only after every object has been verified. Repeating
+   initialization cannot replace an existing shared library.
+3. Verify the 13-entry collection (10 Scripture, 3 original stories) and current recordings.
+   Avoid editing sleep content between this snapshot and activation. The new shared
+   library is not active until the next step; changes to the old DEV database after the
+   copy would not be synchronized. DEV startup checks the copied source fingerprint
+   and refuses activation if those source records changed, so no edits are silently lost.
+   If source edits are necessary, complete them before initialization instead. A changed
+   source after copying requires a reviewed reconciliation before activation.
+4. Set `SHARED_SLEEP_CONTENT_ENABLED=true`, then deploy DEV. API catalog reads and
+   Admin sleep edits now use S3. Check covers, protected narration/seek, public previews,
+   drafts, and publishing. Empty/unreachable shared storage fails closed; it never
+   silently substitutes different DEV/PROD content.
+5. When the compatible API is released to production, its deployment reads the same
+   repository bucket/enabled variables. No content import, ZIP transfer, or mobile build
+   is required. Production users retain their own accounts, favorites, and progress.
+
+Before step 5, compare any production-only sleep entries/recordings with the chosen DEV
+source. This copy does not merge a second database or silently discard production edits.
+
+New entries: Content library > Sleep Stories & Scripture > Add content. Upload a cover
+and MP3/M4A, save a draft, preview in Admin, then explicitly choose Published. Edits to
+approved content open as drafts. Shared changes are listed in Admin > Shared library.
+
+## Access, caching, and rollback
+
+Public previews contain discovery metadata and covers only. Full transcripts/audio still
+require the existing member-authenticated endpoint; it issues a two-hour signed S3 GET
+URL. The bucket remains private. Cover-only API URLs are stable and cacheable, preserving
+native image caches. Audio URLs remain private and do not share cover-cache behavior.
+Existing database-backed media tickets continue to work during the rolling deployment.
+
+Turning the shared feature off restores access to the preserved local database copy;
+it does not bring later shared edits back into that copy. Prefer restoring a reviewed
+prior immutable revision/catalog version for editorial rollback. No automatic S3 deletion
+or catalog rollback is provided by the Admin UI in this change.
+
+The old content-release endpoints reject transfers once shared mode is active. The new
+Admin screen replaces that transfer UI. Existing release audit tables remain for history.

@@ -1,0 +1,76 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: One private, versioned Sleep Stories and Scripture library for both API environments.
+Parameters:
+  BucketName:
+    Type: String
+    Default: sanctuary-shared-content-160885294528-use1
+  DevTaskRoleName:
+    Type: String
+    Default: sanctuary-api-dev-task
+  ProdTaskRoleName:
+    Type: String
+    Default: sanctuary-api-prod-task
+Resources:
+  Library:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref BucketName
+      VersioningConfiguration:
+        Status: Enabled
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [GET, HEAD]
+            AllowedOrigins: ['https://mydailysanctuary.com', 'https://www.mydailysanctuary.com', 'https://dev.mydailysanctuary.com', 'http://localhost:4200', 'http://127.0.0.1:4200']
+            AllowedHeaders: ['Range']
+            ExposedHeaders: ['Accept-Ranges', 'Content-Range', 'Content-Length', 'ETag']
+            MaxAge: 3600
+      Tags:
+        - Key: Application
+          Value: Sanctuary
+        - Key: Purpose
+          Value: shared-sleep-content
+  TransportPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Library
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt Library.Arn, !Sub '${Library.Arn}/*']
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+  ApiContentAccess:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: sanctuary-shared-sleep-content
+      Roles: [!Ref DevTaskRoleName, !Ref ProdTaskRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: ['s3:ListBucket']
+            Resource: !GetAtt Library.Arn
+          - Effect: Allow
+            Action: ['s3:GetObject', 's3:GetObjectVersion', 's3:PutObject']
+            Resource: !Sub '${Library.Arn}/sleep/*'
+Outputs:
+  SharedContentBucket:
+    Value: !Ref Library
