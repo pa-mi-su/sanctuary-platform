@@ -88,7 +88,7 @@ struct MeView: View {
                         }
                     }
                     if !settingsMode && !accountStore.isAuthenticated {
-                        SanctuaryHaloAvatar().frame(width: 112, height: 112).frame(maxWidth: .infinity).padding(.vertical, 12)
+                        SanctuaryHaloAvatar().frame(width: 88, height: 88).frame(maxWidth: .infinity).padding(.vertical, 12)
                     }
                     if settingsMode {
                         Button { if settingsSection != nil { settingsSection = nil } else { dismiss() } } label: {

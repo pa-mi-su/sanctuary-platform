@@ -762,7 +762,10 @@ private fun AccountAccessScreen(
     }
 
     Box(Modifier.fillMaxWidth().leftEdgeSwipeBack(enabled = step != AuthStep.Landing && !isBusy, onBack = ::goBack)) {
-    if (embedded) {
+    if (embedded && step == AuthStep.Landing) {
+        GuestAccountWelcome(isBusy, session.message, session.isErrorMessage,
+            onLogin = { navigate(AuthStep.Login) }, onRegister = { navigate(AuthStep.Register) })
+    } else if (embedded) {
         MeAccountCard {
             AccountAccessContent(
                 step = step,
@@ -2052,7 +2055,7 @@ private fun SanctuaryHaloAvatar(modifier: Modifier = Modifier) {
 @Composable
 private fun MeIdentityHero() {
     Column(Modifier.fillMaxWidth().padding(vertical=12.dp), horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        SanctuaryHaloAvatar(Modifier.size(112.dp))
+        SanctuaryHaloAvatar(Modifier.size(88.dp))
     }
 }
 
