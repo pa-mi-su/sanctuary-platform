@@ -60,7 +60,7 @@ struct AccountAccessView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: step == .landing ? .center : .leading, spacing: 18) {
             if step != .landing {
                 Text(copy("Sanctuary account", "Cuenta de Sanctuary", "Konto Sanctuary"))
                     .font(AppTheme.rounded(16, weight: .bold))
@@ -70,10 +70,14 @@ struct AccountAccessView: View {
             Text(heading)
                 .font(AppTheme.rounded(36, weight: .bold))
                 .foregroundStyle(.white)
+                .multilineTextAlignment(step == .landing ? .center : .leading)
+                .frame(maxWidth: .infinity, alignment: step == .landing ? .center : .leading)
 
             Text(supportingCopy)
                 .font(AppTheme.rounded(18, weight: .medium))
                 .foregroundStyle(AppTheme.subtitleText)
+                .multilineTextAlignment(step == .landing ? .center : .leading)
+                .frame(maxWidth: .infinity, alignment: step == .landing ? .center : .leading)
 
             if let message = accountStore.message, !message.isEmpty {
                 Text(message)
@@ -81,7 +85,8 @@ struct AccountAccessView: View {
                     .foregroundStyle(accountStore.isErrorMessage ? Color(red: 1, green: 0.86, blue: 0.86) : AppTheme.tabActive)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: step == .landing ? .center : .leading)
+                    .multilineTextAlignment(step == .landing ? .center : .leading)
                     .background(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
                             .fill(accountStore.isErrorMessage ? Color.red.opacity(0.16) : AppTheme.cardBackgroundSoft)
@@ -114,6 +119,7 @@ struct AccountAccessView: View {
                         .accessibilityIdentifier("guest-register")
                     }
                 }
+                .multilineTextAlignment(.center)
                 .padding(.top, 12)
             } else {
                 Button {
@@ -130,7 +136,7 @@ struct AccountAccessView: View {
             }
 
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: step == .landing ? .center : .leading)
         .padding(step == .landing ? 0 : 18)
         .modifier(AccountAccessContainer(isLanding: step == .landing))
         .leftEdgeSwipeBack(enabled: step != .landing && !isBusy, goBack)
