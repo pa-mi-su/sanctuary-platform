@@ -1,8 +1,9 @@
+import { AccountPromptPanelComponent } from './pages/account-prompt-panel.component';
 import { EdgeBackDirective } from './core/navigation/edge-back.directive';
 import { AnnouncementsPageComponent } from './pages/announcements-page.component';
 import { AnnouncementInboxService } from './core/state/announcement-inbox.service';
 import { RouterOutlet } from '@angular/router';
-import { Component, Injector, effect, inject, signal } from '@angular/core';
+import { Component, Injector, effect, inject, signal, viewChild, ElementRef } from '@angular/core';
 import { HomePageComponent } from './pages/home-page.component';
 import { AppHeaderComponent } from './pages/app-header.component';
 import { AppFooterComponent } from './pages/app-footer.component';
@@ -21,6 +22,7 @@ import { AppShellFacade } from './core/state/app-shell.facade';
   selector: 'app-root',
   standalone: true,
   imports: [
+    AccountPromptPanelComponent,
     EdgeBackDirective,
     RouterOutlet,
     HomePageComponent,
@@ -63,7 +65,12 @@ export class App {
   protected requestedAnnouncement =
     typeof window !== 'undefined' ? window.location.pathname.split('/')[2] || '' : '';
   private hasAuthenticated = false;
+  private readonly accountRequiredDialog = viewChild<ElementRef<HTMLDialogElement>>('accountRequiredDialog');
   constructor() {
+    effect(() => {
+      const dialog = this.accountRequiredDialog()?.nativeElement;
+      if (dialog && !dialog.open && typeof dialog.showModal === 'function') dialog.showModal();
+    });
     if (this.isAdmin) return;
     effect(() => {
       if (this.facade.isAuthenticated()) {

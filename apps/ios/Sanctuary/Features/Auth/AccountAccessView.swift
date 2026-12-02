@@ -911,43 +911,36 @@ private struct AccountRequiredModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert(localization.t("accountRequired.title"), isPresented: $isPresented) {
-                Button(localization.t("accountRequired.createAccount")) {
-                    startAtRegistration = true
-                    isShowingAccountAccess = true
-                }
-                Button(localization.t("accountRequired.signIn")) {
-                    startAtRegistration = false
-                    isShowingAccountAccess = true
-                }
-                Button(localization.t("accountRequired.dismiss"), role: .cancel) {
-                    onDismiss()
-                }
-            } message: {
-                Text(localization.t("accountRequired.body"))
-            }
-            .fullScreenCover(isPresented: $isShowingAccountAccess) {
-                ZStack(alignment: .topTrailing) {
-                    AppBackdrop()
-                    ScrollView(showsIndicators: false) {
-                        AccountAccessView(
-                            startAtRegistration: startAtRegistration,
-                            startAtLogin: !startAtRegistration
-                        )
-                            .padding(16)
-                            .padding(.top, 44)
-                            .padding(.bottom, 28)
+            .fullScreenCover(isPresented: $isPresented, onDismiss: { isShowingAccountAccess = false }) {
+                if !isShowingAccountAccess {
+                    AccountUnlockPrompt(bodyKey: "accountRequired.body", accessibilityID: "accountRequired.prompt",
+                        onSignIn: { startAtRegistration = false; isShowingAccountAccess = true },
+                        onRegister: { startAtRegistration = true; isShowingAccountAccess = true },
+                        onDismiss: { isPresented = false; onDismiss() })
+                        .presentationBackground(.ultraThinMaterial)
+                } else {
+                    ZStack(alignment: .topTrailing) {
+                        AppBackdrop()
+                        ScrollView(showsIndicators: false) {
+                            AccountAccessView(
+                                startAtRegistration: startAtRegistration,
+                                startAtLogin: !startAtRegistration
+                            )
+                                .padding(16)
+                                .padding(.top, 44)
+                                .padding(.bottom, 28)
+                        }
+                        Button {
+                            isPresented = false
+                            onDismiss()
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 34, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .padding(16)
+                        }
+                        .accessibilityLabel(localization.t("common.close"))
                     }
-                    Button {
-                        isShowingAccountAccess = false
-                        onDismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 34, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .padding(16)
-                    }
-                    .accessibilityLabel(localization.t("common.close"))
                 }
             }
             .onChange(of: accountStore.isAuthenticated) { authenticated in
@@ -956,7 +949,6 @@ private struct AccountRequiredModifier: ViewModifier {
                         await progressStore.setAuthenticatedUser(id: accountStore.profile?.userID)
                         await onAuthenticated()
                         isPresented = false
-                        isShowingAccountAccess = false
                     }
                 }
             }

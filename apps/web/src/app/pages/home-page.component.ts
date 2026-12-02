@@ -1,3 +1,4 @@
+import { AccountPromptPanelComponent } from './account-prompt-panel.component';
 import { EdgeBackDirective } from '../core/navigation/edge-back.directive';
 import { Component, computed, effect, inject, input, OnDestroy, output, signal, viewChild, ElementRef, untracked } from '@angular/core';
 import { Subscription } from 'rxjs';
@@ -20,7 +21,7 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
   return choices[Math.floor(Math.random() * choices.length)] ?? null;
 }
 @Component({
-  selector: 'app-home-page', standalone: true, imports: [EdgeBackDirective], styleUrl: './home-page.component.scss',
+  selector: 'app-home-page', standalone: true, imports: [AccountPromptPanelComponent, EdgeBackDirective], styleUrl: './home-page.component.scss',
   template: `
     <div class="home-page">
       <header class="home-heading"><h1>{{ t('Home', 'Inicio', 'Start') }}</h1>
@@ -100,14 +101,9 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
           @if (audioFailed() || detailFailed()) { <button type="button" (click)="openSleep(story)">{{ t('Try again', 'Inténtalo de nuevo', 'Spróbuj ponownie') }}</button> }
           @if (isAuthenticated() && story.transcript) { <details><summary>{{ t('Read transcript', 'Leer el texto', 'Przeczytaj tekst') }}</summary><div class="sleep-transcript">{{ story.transcript }}</div></details> }
           @if (showSleepUnlock()) {
-            <dialog #unlockDialog appEdgeBack (edgeBack)="dismissSleepUnlock()" class="unlock-overlay" [attr.aria-label]="t('Unlock with a free account', 'Desbloquea con una cuenta gratuita', 'Odblokuj z bezpłatnym kontem')" (cancel)="$event.preventDefault(); $event.stopPropagation(); dismissSleepUnlock()" (close)="showSleepUnlock.set(false)">
-              <div [attr.aria-label]="t('Unlock with a free account', 'Desbloquea con una cuenta gratuita', 'Odblokuj z bezpłatnym kontem')" class="sleep-unlock">
-                <h3>{{ t('Unlock with a free account', 'Desbloquea con una cuenta gratuita', 'Odblokuj z bezpłatnym kontem') }}</h3>
-                <p>{{ t('Register or sign in to listen and read the full transcript.', 'Regístrate o inicia sesión para escuchar y leer el texto completo.', 'Zarejestruj się lub zaloguj, aby słuchać i czytać pełny tekst.') }}</p>
-                <button type="button" (click)="unlockSleep('login')">{{ t('Sign in', 'Iniciar sesión', 'Zaloguj się') }}</button>
-                <button type="button" (click)="unlockSleep('register')">{{ t('Register', 'Registrarse', 'Zarejestruj się') }}</button>
-                <button type="button" (click)="dismissSleepUnlock()">{{ t('Dismiss', 'Ahora no', 'Nie teraz') }}</button>
-              </div>
+            <dialog #unlockDialog appEdgeBack (edgeBack)="dismissSleepUnlock()" class="unlock-overlay" [attr.aria-label]="t('Unlock with a free account', 'Desbloquea con una cuenta gratuita', 'Odblokuj z bezpłatnym kontem')" (cancel)="$event.preventDefault(); $event.stopPropagation(); dismissSleepUnlock()" (close)="showSleepUnlock.set(false)" (click)="$event.target === unlockDialog && dismissSleepUnlock()">
+              <app-account-prompt-panel [language]="currentLanguage()" [sleep]="true"
+                (signIn)="unlockSleep('login')" (register)="unlockSleep('register')" (dismiss)="dismissSleepUnlock()" />
             </dialog>
           }
 
