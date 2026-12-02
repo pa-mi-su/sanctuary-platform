@@ -14,7 +14,9 @@ public class AdminReleaseController {
     private final AdminContentReleases releases;
     private final AdminAuthService auth;
     private final JdbcTemplate db;
-    public AdminReleaseController(AdminContentReleases releases,AdminAuthService auth,JdbcTemplate db) {this.releases=releases;this.auth=auth;this.db=db;}
+    private final app.sanctuary.api.content.shared.SharedSleepLibrary shared;
+    public AdminReleaseController(AdminContentReleases releases,AdminAuthService auth,JdbcTemplate db,app.sanctuary.api.content.shared.SharedSleepLibrary shared) {this.releases=releases;this.auth=auth;this.db=db;this.shared=shared;}
+    @ModelAttribute void requireLegacyMode() {if(shared.active())throw new app.sanctuary.api.auth.service.AuthFlowException(HttpStatus.CONFLICT,"This library is shared. Use the content library to save drafts and publish; transfers are no longer needed.");}
     @GetMapping public Object list() {return releases.list();}
     @GetMapping("/library") public Object library() {return Map.of("items",db.queryForList("SELECT id,title_en AS title,kind,status,audio_media_id IS NOT NULL AS has_audio FROM sleep_stories ORDER BY kind,sort_order,title_en LIMIT 101"));}
     public record Export(List<String> ids,String name) {}

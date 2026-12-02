@@ -1,3 +1,7 @@
+> Superseded by the [shared S3 library](../../infra/shared-content/README.md).
+> This document describes the legacy transfer API retained for pre-cutover compatibility.
+> The transfer UI has been removed; transfers are rejected when shared mode is active.
+
 # Sleep library content releases
 
 Content releases move selected **Sleep Stories and Scripture** records between separate

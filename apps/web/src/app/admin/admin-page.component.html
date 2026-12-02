@@ -190,7 +190,7 @@
             (click)="navigate('releases')"
             [disabled]="busy()"
           >
-            <span aria-hidden="true">⇄</span>Content releases
+            <span aria-hidden="true">⇄</span>Shared library
           </button>
           <button
             [class.selected]="section === 'users'"
@@ -220,7 +220,7 @@
         </nav>
         <section class="workspace" [attr.aria-busy]="busy()">
           @if (section === 'releases') {
-            <app-admin-releases
+            <app-admin-shared-library
               (sessionExpired)="logout('Your session expired. Please sign in again.')"
             />
           } @else if (section === 'messages') {
@@ -364,9 +364,18 @@
                   <section class="panel sleep-admin-media">
                     <h2>Cover & recording</h2>
                     <p>
-                      Only registered users can open this library. Covers, transcripts, and
-                      recordings are delivered through protected endpoints.
+                      Artwork appears in discovery. Full narration and transcripts require a member
+                      account.
                     </p>
+                    @if (sharedSleep) {
+                      <p class="notice">
+                        One shared library for DEV and production.
+                        @if (hasPublishedSleepVersion) {
+                          The approved version stays available while you edit this draft.
+                        }
+                        Choose Published only when your changes are ready for everyone.
+                      </p>
+                    }
                     @if (sleepPreview()?.imageUrl) {
                       <img
                         class="sleep-admin-cover"
@@ -383,8 +392,10 @@
                         (ngModelChange)="refreshSleepPreview()"
                       >
                         <option value="">Choose a cover</option>
-                        @for (cover of sleepCovers; track cover[0]) {
-                          <option [value]="cover[0]">{{ cover[1] }}</option>
+                        @if (!sharedSleep) {
+                          @for (cover of sleepCovers; track cover[0]) {
+                            <option [value]="cover[0]">{{ cover[1] }}</option>
+                          }
                         }
                         @if (values['cover_key']?.startsWith('asset:')) {
                           <option [value]="values['cover_key']">Uploaded cover</option>

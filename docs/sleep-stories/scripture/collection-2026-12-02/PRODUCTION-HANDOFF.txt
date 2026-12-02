@@ -7,29 +7,17 @@ The three original stories remain Coming soon. Existing Scripture playback stays
 See DEV-IMPORT-RECEIPT.json for the verified insert-only transaction and cover hashes.
 
 HOW THIS REACHES PRODUCTION
-DEV and PROD databases are independent. Merging source code does not copy admin edits,
-private cover uploads, or recordings. A full database restore would include unrelated
-account and user-state tables, so the production handoff must be content-only.
+The shared-library change on codex/shared-sleep-library supersedes ZIP transfers.
+One private, versioned S3 bucket holds catalog revisions, covers, and narration for both
+DEV and production. Existing database records are preserved during the one-time copy.
 
-LIBRARY-PROMOTION-INVENTORY.json names all 13 entries as one reviewable release scope.
-It is an inventory, not an export of the full live records or media.
-After recordings are uploaded and reviewed in DEV:
-1. Confirm the compatible API/schema/admin release is deployed in PROD.
-2. Export the authoritative content fields for these 13 IDs and their referenced covers
-   and private audio; retain per-file hashes and the exact release snapshot.
-3. Preview the differences against PROD. Review existing edits and recordings before
-   replacing anything. Save the prior state for rollback.
-4. Apply only approved content/media changes with an audit reason. Create missing
-   entries as drafts; preserve already-live PROD entries unless explicitly approved.
-5. Verify text, references, image/audio hashes and playback, then publish ready entries.
-No mobile rebuild is needed for catalog changes once compatible client support is live.
+The bucket has been provisioned, but current content has not been copied or switched.
+After deploying the compatible API/Admin with shared storage disabled, initialize from
+DEV Admin > Shared library. This copies and verifies every linked recording and cover,
+preserving the IDs and current availability of all existing entries. Then activate DEV.
+The later compatible production release points to the same approved library.
 
-CURRENT TOOLING
-seed-sleep-scripture-dev.py is a DEV-only, insert-only tool for the seven new drafts.
-It cannot target production and cannot promote edited rows or recordings.
-The Admin Content releases workflow is now implemented on codex/admin-content-releases,
-but has not yet been deployed. After both environments deploy the matching API and web
-release, use Admin > Content releases to export selected entries, upload the ZIP in the
-destination, review differences, and apply with a reason. New entries arrive as drafts.
-Rollback and discard controls are included. See docs/admin/content-releases.md.
-No production data was changed by this operation.
+See infra/shared-content/README.md for cutover safeguards and current prerequisites.
+New drafts stay private to Admin until explicitly published. Saving draft edits does
+not change the approved live revision. User accounts and state remain environment-local.
+No production content or user data has been changed by this preparation.

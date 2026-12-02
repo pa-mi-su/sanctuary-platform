@@ -33,6 +33,11 @@ class AdminSecurityIntegrationTest {
             .content("{\"email\":\"fixture@example.org\",\"password\":\"password\"}"))
             .andExpect(status().isServiceUnavailable());
     }
+    @Test void sharedLibraryInitializationRemainsOwnerOnly() throws Exception {
+        mvc.perform(get("/admin-api/shared-library").header("X-Sanctuary-Admin", "1")).andExpect(status().isServiceUnavailable());
+        mvc.perform(post("/admin-api/shared-library/initialize").contentType("application/json").content("{}")).andExpect(status().isForbidden());
+        mvc.perform(get("/content/sleep-covers/00000000-0000-0000-0000-000000000001")).andExpect(status().isNotFound());
+    }
     @Test void contentReleaseRoutesRemainOwnerOnly() throws Exception {
         mvc.perform(get("/admin-api/releases").header("X-Sanctuary-Admin", "1")).andExpect(status().isServiceUnavailable());
         mvc.perform(post("/admin-api/releases/export").header("X-Sanctuary-Admin", "1").contentType("application/json").content("{\"ids\":[\"one\"],\"name\":\"Test\"}")).andExpect(status().isServiceUnavailable());

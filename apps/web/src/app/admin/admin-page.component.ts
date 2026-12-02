@@ -8,7 +8,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { AdminReleasesComponent } from './admin-releases.component';
+import { AdminSharedLibraryComponent } from './admin-shared-library.component';
 import { AdminMessagesComponent } from './admin-messages.component';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
@@ -32,7 +32,7 @@ export const ADMIN_IDLE_MS = 8 * 60 * 60_000;
     DatePipe,
     AdminInputComponent,
     AdminMessagesComponent,
-    AdminReleasesComponent,
+    AdminSharedLibraryComponent,
   ],
   templateUrl: './admin-page.component.html',
   styleUrl: './admin-page.component.scss',
@@ -52,6 +52,8 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   readonly uploading = signal(false);
   readonly sleepPreview = signal<{ imageUrl: string; audioUrl: string } | null>(null);
   private sleepPreviewRequest = 0;
+  sharedSleep = false;
+  hasPublishedSleepVersion = false;
   readonly sleepCovers = [
     ['garden-v1', 'Monastery garden'],
     ['galilee-v1', 'Galilee lantern'],
@@ -611,6 +613,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       ]);
       if (generation !== this.generation) return;
       this.rows = result.items;
+      this.sharedSleep = this.entity === 'sleep-stories' && result.shared === true;
       this.hasMore = result.hasMore;
       this.fields = fields;
       this.dayFields = dayFields.filter((f) => !['id', 'novena_id', 'day_number'].includes(f.name));
@@ -657,6 +660,8 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     for (const row of rows) this.terms[kind][String(row['id'])] = row;
   }
   private acceptContent(result: Row) {
+    this.sharedSleep = this.entity === 'sleep-stories' && result['shared'] === true;
+    this.hasPublishedSleepVersion = result['hasPublishedVersion'] === true;
     this.links = result['links'] || {};
     this.tags = (this.links['tags'] || []).join(', ');
     for (const [kind, rows] of Object.entries(result['related'] || {}))
@@ -899,9 +904,10 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       this.acceptContent(result);
       this.closeDialog();
       this.message.set(
-        this.entity === 'sleep-stories'
-          ? this.sleepSaveMessage()
-          : 'Published. The updated content will appear when the app refreshes.',
+        result.message ||
+          (this.entity === 'sleep-stories'
+            ? this.sleepSaveMessage()
+            : 'Published. The updated content will appear when the app refreshes.'),
       );
     });
   }

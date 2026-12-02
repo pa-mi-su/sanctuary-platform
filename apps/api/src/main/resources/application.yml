@@ -52,3 +52,8 @@ sanctuary:
         - example.net
         - test.com
         - invalid.com
+
+# Optional until the verified shared library is initialized; both environments use the same bucket.
+sanctuary.shared-content.bucket: ${SANCTUARY_SHARED_CONTENT_BUCKET:}
+sanctuary.shared-content.enabled: ${SANCTUARY_SHARED_CONTENT_ENABLED:false}
+sanctuary.shared-content.region: ${AWS_REGION:us-east-1}

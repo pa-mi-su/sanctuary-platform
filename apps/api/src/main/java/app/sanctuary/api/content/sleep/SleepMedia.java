@@ -19,13 +19,21 @@ public class SleepMedia {
     public static final Set<String> COVERS = Set.of("garden-v1","galilee-v1","bethlehem-v1","shepherd-v1","evening-trust-v1","rest-christ-v1");
     private final JdbcTemplate db;
     private final String base;
-    public SleepMedia(JdbcTemplate db, @Value("${sanctuary.media.public-base-url:https://api.mydailysanctuary.com}") String base) { this.db=db; this.base=base.replaceAll("/$", ""); }
+    private final app.sanctuary.api.content.shared.SharedContentObjects shared;
+    public SleepMedia(JdbcTemplate db,String base) {this(db,base,null);}
+    @org.springframework.beans.factory.annotation.Autowired
+    public SleepMedia(JdbcTemplate db, @Value("${sanctuary.media.public-base-url:https://api.mydailysanctuary.com}") String base, app.sanctuary.api.content.shared.SharedContentObjects shared) { this.db=db; this.base=base.replaceAll("/$", "");this.shared=shared; }
     private String hash(String token) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8))); }
         catch(NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
     public String url(String key, String subject) {
         if(key==null || key.isBlank()) return "";
+        if(shared!=null && shared.active()) {
+            if(key.startsWith("cover:asset:"))return base+"/content/sleep-covers/"+UUID.fromString(key.substring(12));
+            if(key.startsWith("audio:"))return shared.audioUrl(UUID.fromString(key.substring(6)));
+            throw bad("Shared content must reference uploaded media.");
+        }
         byte[] random=new byte[32]; new SecureRandom().nextBytes(random);
         String token=Base64.getUrlEncoder().withoutPadding().encodeToString(random);
         db.update("DELETE FROM sleep_media_tickets WHERE expires_at<now()");
@@ -57,6 +65,10 @@ public class SleepMedia {
                 type=mp3?"audio/mpeg":"audio/mp4";
             }
             UUID id=UUID.randomUUID();
+            if(shared!=null && shared.active()) {
+                shared.put(app.sanctuary.api.content.shared.SharedContentObjects.mediaKey(id,kind),bytes,type,null);
+                return Map.of("id",id.toString(),"coverKey",kind.equals("cover")?"asset:"+id:"");
+            }
             db.update("INSERT INTO sleep_media_assets(id,kind,content_type,data,created_by) VALUES(?,?,?,?,?)",id,kind,type,bytes,actor);
             db.update("INSERT INTO admin_content_audit(actor_sub,entity,record_id,reason,after_value) VALUES(?,'sleep-media',?,'Upload private sleep media',jsonb_build_object('kind',?::text,'bytes',?::int))",actor,id.toString(),kind,bytes.length);
             return Map.of("id",id.toString(),"coverKey",kind.equals("cover")?"asset:"+id:"");
