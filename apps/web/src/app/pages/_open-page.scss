@@ -1,0 +1,84 @@
+@mixin surface {
+  .screen-card.glass-card {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    padding: 0;
+  }
+
+  .screen-header { margin-bottom: 22px; }
+  .screen-title h2, .screen-header h2 { font-size: clamp(1.65rem, 4vw, 2.4rem); }
+}
+
+@mixin catalog {
+  .search-bar.glass-subtle {
+    min-height: 46px;
+    margin-block-end: 18px;
+    border-radius: 8px;
+    background: #081e2b4d;
+    box-shadow: none;
+  }
+
+  .search-bar:focus-within, .content-button:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 3px;
+  }
+
+  .list-stack { row-gap: 0; column-gap: clamp(16px, 4vw, 40px); }
+
+  .content-card.glass-subtle {
+    min-height: 0;
+    padding: 12px 4px;
+    grid-template-columns: clamp(58px, 8vw, 76px) minmax(0, 1fr);
+    align-items: center;
+    border: 0;
+    border-bottom: 1px solid var(--glass-stroke);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .content-card.content-button:hover { background: #ffffff0b; }
+  .content-card.content-button:hover h3 { color: var(--gold); }
+
+  .content-card__media {
+    width: 100%;
+    min-height: 0;
+    aspect-ratio: 4 / 5;
+    align-self: center;
+    border-radius: 7px;
+    background-position: center 35%;
+  }
+
+  .content-card__body { min-width: 0; justify-content: center; }
+  .content-card__body h3 { overflow-wrap: anywhere; }
+
+  .preview-panel.glass-subtle, .mode-panel.glass-subtle {
+    background: transparent;
+    box-shadow: none;
+    border: 0;
+    border-top: 1px solid var(--glass-stroke);
+    border-radius: 0;
+    padding-inline: 0;
+  }
+}
+
+@mixin calendar {
+  .calendar-day {
+    border: 1px solid transparent;
+    border-bottom-color: var(--glass-stroke);
+    border-radius: 5px;
+    background: transparent;
+  }
+  .calendar-button:hover { background: #ffffff0d; }
+  .calendar-button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .calendar-day.today { color: var(--gold); box-shadow: inset 0 -2px var(--gold); }
+  .calendar-day.selected {
+    border-color: #8ee0f287;
+    background: #8ee0f225;
+    box-shadow: none;
+  }
+  .calendar-day.selected.today { box-shadow: inset 0 -2px var(--gold); }
+}

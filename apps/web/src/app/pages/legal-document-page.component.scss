@@ -1,3 +1,5 @@
+@use 'open-page';
+
 :host {
   display: block;
   width: 100%;
@@ -107,3 +109,5 @@
     width: 100%;
   }
 }
+
+@include open-page.surface;

@@ -1,6 +1,6 @@
 :host { display: block; min-width: 0; }
 .home-page { width: min(100%, 1000px); margin: auto; color: #fff; min-width: 0; }
-.home-heading { display: flex; align-items: center; justify-content: space-between; padding: 12px 24px; }
+.home-heading { display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding: 0 0 12px; }
 h1 { margin: 0; font-size: clamp(1.8rem, 4vw, 2.4rem); }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible, .shelf-track:focus-visible { outline: 2px solid #e5c66a; outline-offset: 4px; }
@@ -8,16 +8,56 @@ button:focus-visible, .shelf-track:focus-visible { outline: 2px solid #e5c66a; o
 .bell svg { width: 24px; height: 24px; }
 .bell span { position: absolute; right: 4px; top: 0; color: #e5c66a; }
 .carousel { touch-action: pan-y; }
-.hero { position: relative; isolation: isolate; min-height: 470px; display: grid; grid-template-rows: 1fr auto; }
-.hero-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; mask-image: linear-gradient(transparent, #000 22%, #0003 73%, transparent); }
-.hero-link { position: absolute; inset: 0; height: 100%; padding-bottom: 150px; width: 100%; background: transparent; border: 0; min-height: 220px; display: grid; place-items: center; }
-.arrow { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: white; color: #081724; font-size: 28px; }
-.hero-caption { grid-row: 2; padding: 16px 24px; pointer-events: none; }
-.label { display: inline-block; padding: 5px 9px; font-size: .8rem; background: #ffffff2e; border-radius: 5px; }
-.label.gold { color: #e5c66a; border: 1px solid #e5c66a99; background: #e5c66a14; }
-.hero h2 { font-size: clamp(1.75rem, 4vw, 2.3rem); line-height: 1.2; margin: 12px 0; overflow-wrap: anywhere; }
-.hero p { margin: 0; color: #ffffffd9; line-height: 1.5; }
-.saint-slide .hero-art { width: min(calc(100% - 24px), 338px); height: 338px; left: 50%; transform: translateX(-50%); object-fit: contain; border: 1px solid #e5c66a99; border-radius: 14px; box-shadow: 0 0 18px #e5c66a55; mask-image: linear-gradient(transparent, #000 8%, #000 80%, transparent); }
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: end;
+  min-height: clamp(320px, 49vw, 505px);
+  border-radius: clamp(12px, 2vw, 22px);
+  overflow: hidden;
+  background: #0e2d3c;
+}
+.hero-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; z-index: -2; }
+.hero:not(.saint-slide)::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 30%, #081a2488 60%, #081a24f5 100%);
+}
+.hero-caption { padding: clamp(18px, 4vw, 44px); min-width: 0; }
+.label { font-size: .76rem; text-transform: uppercase; letter-spacing: .13em; font-weight: 700; color: #dbe9ed; }
+.label.gold { color: var(--gold, #e5c66a); }
+.hero h2 { font-size: clamp(1.75rem, 4vw, 2.65rem); line-height: 1.12; margin: 10px 0; overflow-wrap: anywhere; }
+.hero p { margin: 0; color: #fff; line-height: 1.5; }
+.hero-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--gold, #e5c66a);
+  font-weight: 700;
+  text-align: start;
+}
+.hero-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.saint-slide {
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(16px, 4vw, 52px);
+  padding: clamp(20px, 4vw, 44px);
+  background: radial-gradient(ellipse at 28% 45%, #b8934933, transparent 62%), #102e3c;
+}
+.saint-artwork { display: grid; place-items: center; min-width: 0; }
+.saint-artwork img { display: block; width: auto; height: auto; max-width: 100%; max-height: 395px; border-radius: 10px; box-shadow: 0 12px 30px #07151d88; }
+.saint-slide .hero-caption { padding: 0; }
+@media (max-width: 640px) {
+  .saint-slide { grid-template-columns: 1fr; align-content: center; text-align: center; }
+  .saint-artwork img { max-height: 230px; }
+}
 .controls { position: relative; min-height: 56px; display: grid; place-items: center; }
 .dots { display: flex; width: min(calc(100% - 128px), 308px); }
 .dots button { flex: 1; min-width: 0; height: 48px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; }
@@ -25,10 +65,10 @@ button:focus-visible, .shelf-track:focus-visible { outline: 2px solid #e5c66a; o
 .dots .active { width: 20px; background: #fff; }
 .playback { position: absolute; right: 12px; width: 44px; height: 44px; background: transparent; border: 0; }
 .shelf { margin: 24px 0; min-width: 0; }
-.shelf h2 { padding: 0 24px; font-size: 1.4rem; }
-.shelf-track { display: flex; gap: 16px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding: 4px 24px 16px; }
+.shelf h2 { width: min(100%, 752px); margin: 0 auto 14px; font-size: 1.4rem; }
+.shelf-track { display: flex; gap: 16px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding: 6px 4px 16px; justify-content: safe center; scroll-padding-inline: 4px; }
 .shelf-card { flex: 0 0 clamp(156px, 60vw, 240px); min-width: 0; border: 0; background: transparent; text-align: left; padding: 0; scroll-snap-align: start; }
-.shelf-card img { width: 100%; aspect-ratio: 1.54; object-fit: cover; border-radius: 14px; display: block; margin-bottom: 10px; }
+.shelf-card img { width: 100%; aspect-ratio: 1.54; object-fit: cover; object-position: center; border-radius: 10px; display: block; margin-bottom: 10px; }
 .shelf-card strong { font-size: 1rem; line-height: 1.4; overflow-wrap: anywhere; }
 .shelf-card small { display: block; color: #a5c4d0; margin-top: 6px; }
 .placeholder { opacity: .7; }
@@ -44,8 +84,6 @@ button:focus-visible, .shelf-track:focus-visible { outline: 2px solid #e5c66a; o
 .sleep-detail audio { width: 100%; margin: 16px 0; }
 .sleep-detail summary { cursor: pointer; padding: 16px 0; }
 .sleep-transcript { white-space: pre-wrap; line-height: 1.85; padding-bottom: 24px; }
-@media (min-width: 700px) { .hero { min-height: 540px; } .saint-slide .hero-art { height: 390px; width: 390px; } }
-@media (max-width: 380px) { .home-heading, .hero-caption { padding-left: 16px; padding-right: 16px; } }
 
 .sleep-unlock { display: grid; gap: 12px; padding: 20px; margin-top: 24px; border-radius: 20px; background: #ffffff0d; }
 .sleep-unlock button { width: 100%; min-height: 48px; border-radius: 24px; font-weight: 600; }

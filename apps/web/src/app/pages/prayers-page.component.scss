@@ -1,3 +1,5 @@
+@use 'open-page';
+
 :host {
   display: block;
   width: 100%;
@@ -188,3 +190,6 @@
     min-height: 100%;
   }
 }
+
+@include open-page.surface;
+@include open-page.catalog;

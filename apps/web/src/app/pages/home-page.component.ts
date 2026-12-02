@@ -24,7 +24,9 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
   template: `
     <div class="home-page">
       <header class="home-heading"><h1>{{ t('Home', 'Inicio', 'Start') }}</h1>
+        @if (isAuthenticated()) {
         <button class="bell" type="button" (click)="openInbox.emit()" [attr.aria-label]="t('Announcements', 'Anuncios', 'Ogłoszenia')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg><span aria-hidden="true">{{ unread() ? '●' : '' }}</span></button>
+        }
       </header>
       <section class="carousel" aria-roledescription="carousel" [attr.aria-label]="t('Featured', 'Destacados', 'Polecane')"
         (mouseenter)="hovered = true" (mouseleave)="hovered = false" (focusin)="focused = true" (focusout)="focused = false"
@@ -32,14 +34,21 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
         (pointerdown)="startSwipe($event)" (pointerup)="endSwipe($event)" (pointercancel)="cancelSwipe()">
         @let slide = slides()[page()];
         <div class="hero" [class.saint-slide]="!!slide.saint">
-          <img class="hero-art" [src]="slide.image" alt="" fetchpriority="high" />
-          @if (slide.action || slide.saint) {
-            <button class="hero-link" type="button" (click)="openSlide(slide)" [attr.aria-label]="slide.title + ': ' + t('Open details', 'Ver detalles', 'Otwórz szczegóły')"><span class="arrow" aria-hidden="true">➜</span></button>
+          @if (slide.saint) {
+            <div class="saint-artwork"><img [src]="slide.image" alt="" fetchpriority="high" /></div>
+          } @else {
+            <img class="hero-art" [src]="slide.image" alt="" fetchpriority="high" />
           }
           <div class="hero-caption">
             <span class="label" [class.gold]="!!slide.saint">{{ slide.label }}</span>
             <h2>{{ slide.title }}</h2>
-            <p>{{ slide.action || slide.saint ? t('Open details', 'Ver detalles', 'Otwórz szczegóły') : t('Your daily prayer companion', 'Tu compañero de oración diaria', 'Twój codzienny towarzysz modlitwy') }}</p>
+            @if (slide.action || slide.saint) {
+              <button class="hero-link" type="button" (click)="openSlide(slide)" [attr.aria-label]="slide.title + ': ' + t('Open details', 'Ver detalles', 'Otwórz szczegóły')">
+                {{ slide.saint ? t('Meet this saint', 'Conoce a este santo', 'Poznaj świętego') : t('Open details', 'Ver detalles', 'Otwórz szczegóły') }} <span aria-hidden="true">→</span>
+              </button>
+            } @else {
+              <p>{{ t('Your daily prayer companion', 'Tu compañero de oración diaria', 'Twój codzienny towarzysz modlitwy') }}</p>
+            }
           </div>
         </div>
         <div class="controls">
