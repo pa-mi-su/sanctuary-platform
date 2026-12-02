@@ -6,7 +6,7 @@ import UIKit
 struct HomeView: View {
     let environment: AppEnvironment
     var isActive = true
-    var onRequireAccount: () -> Void = {}
+    var onOpenSleepAccount: (AccountAccessRequest.Destination) -> Void = { _ in }
     @EnvironmentObject private var accountStore: AccountSessionStore
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var inbox = AnnouncementInboxStore()
@@ -18,6 +18,7 @@ struct HomeView: View {
     @State private var sleepStories: [SleepStory] = []
     @State private var sleepScripture: [SleepStory] = []
     @State private var selectedSleepStory: SleepStory?
+    @State private var pendingSleepAccountAccess: AccountAccessRequest.Destination?
     @State private var featuredSaintCatalog: [Saint] = []
     @State private var featuredClockRevision = 0
     @State private var featuredSaint: Saint?
@@ -29,6 +30,12 @@ struct HomeView: View {
     @State private var showPatronageSearch = false
     @State private var showDailyReadings = false
     @State private var dailyReadingsURLOverride: URL?
+
+    private func completeSleepAccountHandoff() {
+        guard let destination = pendingSleepAccountAccess else { return }
+        pendingSleepAccountAccess = nil
+        onOpenSleepAccount(destination)
+    }
 
     private var dailyReadingsURL: URL {
         dailyReadingsURLOverride ?? localization.language.dailyReadingsLandingURL
@@ -190,8 +197,11 @@ struct HomeView: View {
                 if let loadedStories { sleepStories = loadedStories.filter { $0.kind != "scripture" } }
                 if let loadedScripture { sleepScripture = loadedScripture.filter { $0.kind == "scripture" } }
             }
-            .fullScreenCover(item: $selectedSleepStory) { story in
-                SleepStoryPlayer(story: story, environment: environment)
+            .fullScreenCover(item: $selectedSleepStory, onDismiss: completeSleepAccountHandoff) { story in
+                SleepStoryPlayer(story: story, environment: environment) { destination in
+                    pendingSleepAccountAccess = destination
+                    selectedSleepStory = nil
+                }
             }
             .task(id: accountStore.profile?.userID) { await refreshInbox() }
             .onChange(of: scenePhase) { phase in
@@ -701,15 +711,92 @@ private struct HomeCarouselVisibilityKey: PreferenceKey {
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = nextValue() }
 }
 
+private struct SleepUnlockPrompt: View {
+    let onSignIn: () -> Void
+    let onRegister: () -> Void
+    let onDismiss: () -> Void
+
+    @EnvironmentObject private var localization: LocalizationManager
+    @AccessibilityFocusState private var headingFocused: Bool
+
+    private let surface = Color(hex: "#0D3345")
+    private let secondary = Color(hex: "#245B70")
+    private let ink = Color(hex: "#081724")
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.82)
+                .ignoresSafeArea()
+                .onTapGesture(perform: onDismiss)
+                .accessibilityHidden(true)
+
+            ViewThatFits(in: .vertical) {
+                panel.fixedSize(horizontal: false, vertical: true)
+                ScrollView { panel }
+            }
+            .frame(maxWidth: 420)
+            .padding(20)
+            .accessibilityAction(.escape, onDismiss)
+            .onAppear { headingFocused = true }
+        }
+    }
+
+    private var panel: some View {
+        let shape = RoundedRectangle(cornerRadius: 20)
+        return VStack(alignment: .leading, spacing: 20) {
+            Text(localization.t("sleep.unlock"))
+                .font(.title3.bold())
+                .foregroundStyle(AppTheme.glowGold)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($headingFocused)
+
+            Text(localization.t("sleep.unlockBody"))
+                .font(.body)
+                .foregroundStyle(AppTheme.tabInactive)
+                .fixedSize(horizontal: false, vertical: true)
+
+            VStack(spacing: 12) {
+                action("sleep.login", primary: true, perform: onSignIn)
+                action("sleep.register", perform: onRegister)
+                action("sleep.dismiss", perform: onDismiss)
+            }
+        }
+        .padding(20)
+        .background(surface, in: shape)
+        .overlay { shape.strokeBorder(AppTheme.glowGold.opacity(0.65), lineWidth: 1) }
+        .shadow(color: .black.opacity(0.3), radius: 20, y: 10)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sleep.unlockPrompt")
+    }
+
+    private func action(_ key: String, primary: Bool = false, perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            Text(localization.t(key))
+                .font(.headline)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(primary ? ink : .white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(primary ? AppTheme.glowGold : secondary, in: Capsule())
+                .overlay { Capsule().strokeBorder(primary ? .clear : AppTheme.tabInactive, lineWidth: 1) }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(key)
+    }
+}
+
 private struct SleepStoryPlayer: View {
     let story: SleepStory
     let environment: AppEnvironment
+    let onUnlock: (AccountAccessRequest.Destination) -> Void
     @EnvironmentObject private var accountStore: AccountSessionStore
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @State private var showUnlock = false
-    @State private var accessMode: String?
+    @AccessibilityFocusState private var playButtonFocused: Bool
     @State private var detail: SleepStory?
     @State private var player: AVPlayer?
     @State private var audioSession = MediaPlaybackSession()
@@ -724,67 +811,22 @@ private struct SleepStoryPlayer: View {
     private func clock(_ seconds: Double) -> String { let value = Int(max(0, seconds)); return String(format: "%d:%02d", value / 60, value % 60) }
     var body: some View {
         ZStack {
-            AppBackdrop()
-            GeometryReader { viewport in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    HStack {
-                        FloatingBackButton { dismiss() }.accessibilityLabel(localization.t("common.back"))
-                        Spacer(minLength: 16)
-                        Label(localization.t("sleep.membersTitle"), systemImage: "lock.fill").font(.caption).foregroundStyle(AppTheme.glowGold)
-                    }
-                    SleepCoverImage(url: URL(string: story.imageUrl), contentMode: .fit)
-                        .frame(width: max(0, min(viewport.size.width, 760) - 40), height: min(360, max(0, min(viewport.size.width, 760) - 40) / 1.5))
-                        .background(AppTheme.cardBackgroundSoft).clipShape(RoundedRectangle(cornerRadius: 20))
-                        .overlay(RoundedRectangle(cornerRadius: 20).stroke(AppTheme.glowGold.opacity(0.5), lineWidth: 1))
-                    Text(localization.t(current.kind == "scripture" ? "sleep.scriptureReading" : "sleep.originalStory"))
-                        .font(.caption.bold()).foregroundStyle(AppTheme.glowGold)
-                    Text(current.title).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
-                    if let description = current.description, !description.isEmpty { Text(description).foregroundStyle(AppTheme.tabInactive) }
-                    if current.kind == "scripture" {
-                        Text([current.scriptureReference ?? "", current.bibleTranslation ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).foregroundStyle(AppTheme.tabInactive)
-                    }
-                    if !accountStore.isAuthenticated {
-                        Button { showUnlock = true } label: {
-                            Label(localization.t("sleep.playSession"), systemImage: "play.fill").font(.headline)
-                                .frame(maxWidth: .infinity, minHeight: 52)
-                        }.buttonStyle(.borderedProminent).tint(.white).foregroundStyle(AppTheme.gradientTop)
-                        Text(localization.t("sleep.unlockBody")).font(.subheadline).foregroundStyle(AppTheme.tabInactive)
-                    } else if current.isPlayable {
-                        VStack(spacing: 16) {
-                            HStack(spacing: 28) {
-                                Button { player?.seek(to: CMTime(seconds: max(0, progress - 15), preferredTimescale: 600)) } label: { Image(systemName: "gobackward.15").font(.title) }.accessibilityLabel(localization.t("sleep.back15"))
-                                Button { if playing { pausePlayback() } else { startPlayback() } } label: {
-                                    Image(systemName: playing ? "pause.fill" : "play.fill").font(.title).foregroundStyle(AppTheme.gradientTop).frame(width: 68, height: 68).background(.white, in: Circle())
-                                }.accessibilityLabel(localization.t(playing ? "home.pauseAudio" : "home.playAudio"))
-                                Button { player?.seek(to: CMTime(seconds: min(duration, progress + 15), preferredTimescale: 600)) } label: { Image(systemName: "goforward.15").font(.title) }.accessibilityLabel(localization.t("sleep.forward15"))
-                            }.frame(maxWidth: .infinity)
-                            Slider(value: $progress, in: 0...max(1, duration), onEditingChanged: { editing in
-                                seeking = editing; if !editing { player?.seek(to: CMTime(seconds: progress, preferredTimescale: 600)) }
-                            }).accessibilityLabel(localization.t("sleep.progress"))
-                            HStack { Text(clock(progress)); Spacer(); Text(clock(duration)) }.font(.caption.monospacedDigit()).foregroundStyle(AppTheme.tabInactive)
-                        }.padding(20).background(AppTheme.cardBackgroundSoft, in: RoundedRectangle(cornerRadius: 20))
-                    } else {
-                        Label(localization.t("home.comingSoon"), systemImage: "headphones").font(.headline).foregroundStyle(AppTheme.glowGold)
-                        Text(localization.t("sleep.audioPending")).foregroundStyle(AppTheme.tabInactive)
-                    }
-                    if failed { Button(localization.t("sleep.retry")) { retry += 1 }.buttonStyle(.bordered) }
-                    if accountStore.isAuthenticated, let transcript = detail?.transcript, !transcript.isEmpty {
-                        DisclosureGroup(localization.t("sleep.readTranscript"), isExpanded: $expanded) { Text(transcript).font(.body).lineSpacing(7).textSelection(.enabled).padding(.top, 16) }
-                    } else if accountStore.isAuthenticated && detail == nil && !failed { ProgressView().tint(.white) }
-                }.padding(20).frame(width: min(viewport.size.width, 760), alignment: .leading)
-                    .frame(maxWidth: .infinity)
+            storyContent
+                .blur(radius: showUnlock ? 6 : 0)
+                .allowsHitTesting(!showUnlock)
+                .accessibilityHidden(showUnlock)
+
+            if showUnlock {
+                SleepUnlockPrompt(
+                    onSignIn: { openAccount(.login) },
+                    onRegister: { openAccount(.register) },
+                    onDismiss: dismissUnlock
+                )
             }
-            }
-        }.foregroundStyle(.white).tint(AppTheme.glowBlue)
-        .leftEdgeSwipeBack(enabled: !showUnlock && accessMode == nil) { dismiss() }
-        .confirmationDialog(localization.t("sleep.unlock"), isPresented: $showUnlock, titleVisibility: .visible) {
-            Button(localization.t("sleep.login")) { accessMode = "login" }
-            Button(localization.t("sleep.register")) { accessMode = "register" }
-            Button(localization.t("sleep.dismiss")) { showUnlock = false }
-        } message: { Text(localization.t("sleep.unlockBody")) }
-        .sheet(isPresented: Binding(get: { accessMode != nil }, set: { if !$0 { accessMode = nil } })) {
-            AccountAccessView(startAtRegistration: accessMode == "register", startAtLogin: accessMode == "login")
+        }
+        .leftEdgeSwipeBack {
+            if showUnlock { dismissUnlock() }
+            else { dismiss() }
         }
         .task(id: "\(retry)-\(accountStore.isAuthenticated)") {
             failed = false
@@ -805,7 +847,7 @@ private struct SleepStoryPlayer: View {
             if player.currentItem?.status == .failed { failed = true; pausePlayback() }
             if duration > 0 && progress >= duration { pausePlayback() }
         }
-        .onChange(of: accountStore.isAuthenticated) { if !$0 { pausePlayback(); player = nil; detail = nil } else { accessMode = nil } }
+        .onChange(of: accountStore.isAuthenticated) { if !$0 { pausePlayback(); player = nil; detail = nil } else { showUnlock = false } }
         .onChange(of: scenePhase) { if $0 != .active { pausePlayback() } }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: RunLoop.main)) { notification in
             if let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
@@ -814,6 +856,78 @@ private struct SleepStoryPlayer: View {
             }
         }
         .onDisappear { pausePlayback(); player = nil }
+    }
+
+    private var storyContent: some View {
+        ZStack {
+            AppBackdrop()
+            GeometryReader { viewport in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        HStack {
+                            FloatingBackButton { dismiss() }.accessibilityLabel(localization.t("common.back"))
+                            Spacer(minLength: 16)
+                            Label(localization.t("sleep.membersTitle"), systemImage: "lock.fill").font(.caption).foregroundStyle(AppTheme.glowGold)
+                        }
+                        SleepCoverImage(url: URL(string: story.imageUrl), contentMode: .fit)
+                            .frame(width: max(0, min(viewport.size.width, 760) - 40), height: min(360, max(0, min(viewport.size.width, 760) - 40) / 1.5))
+                            .background(AppTheme.cardBackgroundSoft).clipShape(RoundedRectangle(cornerRadius: 20))
+                            .overlay(RoundedRectangle(cornerRadius: 20).stroke(AppTheme.glowGold.opacity(0.5), lineWidth: 1))
+                        Text(localization.t(current.kind == "scripture" ? "sleep.scriptureReading" : "sleep.originalStory"))
+                            .font(.caption.bold()).foregroundStyle(AppTheme.glowGold)
+                        Text(current.title).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
+                        if let description = current.description, !description.isEmpty { Text(description).foregroundStyle(AppTheme.tabInactive) }
+                        if current.kind == "scripture" {
+                            Text([current.scriptureReference ?? "", current.bibleTranslation ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).foregroundStyle(AppTheme.tabInactive)
+                        }
+                        if !accountStore.isAuthenticated {
+                            Button { showUnlock = true } label: {
+                                Label(localization.t("sleep.playSession"), systemImage: "play.fill").font(.headline)
+                                    .frame(maxWidth: .infinity, minHeight: 52)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.white)
+                            .foregroundStyle(AppTheme.gradientTop)
+                            .accessibilityFocused($playButtonFocused)
+                            .accessibilityIdentifier("sleep.playSession")
+                            Text(localization.t("sleep.unlockBody")).font(.subheadline).foregroundStyle(AppTheme.tabInactive)
+                        } else if current.isPlayable {
+                            VStack(spacing: 16) {
+                                HStack(spacing: 28) {
+                                    Button { player?.seek(to: CMTime(seconds: max(0, progress - 15), preferredTimescale: 600)) } label: { Image(systemName: "gobackward.15").font(.title) }.accessibilityLabel(localization.t("sleep.back15"))
+                                    Button { if playing { pausePlayback() } else { startPlayback() } } label: {
+                                        Image(systemName: playing ? "pause.fill" : "play.fill").font(.title).foregroundStyle(AppTheme.gradientTop).frame(width: 68, height: 68).background(.white, in: Circle())
+                                    }.accessibilityLabel(localization.t(playing ? "home.pauseAudio" : "home.playAudio"))
+                                    Button { player?.seek(to: CMTime(seconds: min(duration, progress + 15), preferredTimescale: 600)) } label: { Image(systemName: "goforward.15").font(.title) }.accessibilityLabel(localization.t("sleep.forward15"))
+                                }.frame(maxWidth: .infinity)
+                                Slider(value: $progress, in: 0...max(1, duration), onEditingChanged: { editing in
+                                    seeking = editing; if !editing { player?.seek(to: CMTime(seconds: progress, preferredTimescale: 600)) }
+                                }).accessibilityLabel(localization.t("sleep.progress"))
+                                HStack { Text(clock(progress)); Spacer(); Text(clock(duration)) }.font(.caption.monospacedDigit()).foregroundStyle(AppTheme.tabInactive)
+                            }.padding(20).background(AppTheme.cardBackgroundSoft, in: RoundedRectangle(cornerRadius: 20))
+                        } else {
+                            Label(localization.t("home.comingSoon"), systemImage: "headphones").font(.headline).foregroundStyle(AppTheme.glowGold)
+                            Text(localization.t("sleep.audioPending")).foregroundStyle(AppTheme.tabInactive)
+                        }
+                        if failed { Button(localization.t("sleep.retry")) { retry += 1 }.buttonStyle(.bordered) }
+                        if accountStore.isAuthenticated, let transcript = detail?.transcript, !transcript.isEmpty {
+                            DisclosureGroup(localization.t("sleep.readTranscript"), isExpanded: $expanded) { Text(transcript).font(.body).lineSpacing(7).textSelection(.enabled).padding(.top, 16) }
+                        } else if accountStore.isAuthenticated && detail == nil && !failed { ProgressView().tint(.white) }
+                    }.padding(20).frame(width: min(viewport.size.width, 760), alignment: .leading)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+        }.foregroundStyle(.white).tint(AppTheme.glowBlue)
+    }
+
+    private func dismissUnlock() {
+        showUnlock = false
+        playButtonFocused = true
+    }
+
+    private func openAccount(_ destination: AccountAccessRequest.Destination) {
+        showUnlock = false
+        onUnlock(destination)
     }
 
     private func startPlayback() {

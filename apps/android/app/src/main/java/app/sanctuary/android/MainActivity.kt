@@ -34,6 +34,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -156,6 +157,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -6174,36 +6176,71 @@ internal fun HomeSleepShelf(stories: List<SleepStory>, scripture: Boolean = fals
     }
 }
 
+private val SleepUnlockSurface = Color(0xFF0D3345)
+private val SleepUnlockGold = Color(0xFFE5C66A)
+private val SleepUnlockSecondary = Color(0xFF245B70)
+private val SleepUnlockMuted = Color(0xFFA5C4D0)
+
 @Composable
-internal fun SleepUnlockActions(onSignIn: () -> Unit, onRegister: () -> Unit, onDismiss: () -> Unit) {
+private fun SleepUnlockDialog(onUnlock: (AuthStep) -> Unit, onDismiss: () -> Unit) {
     val strings = sanctuaryStrings()
-    Column(Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.07f), RoundedCornerShape(20.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(strings.t("sleep.unlock"), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text(strings.t("sleep.unlockBody"), color = SanctuaryTabInactive)
-        Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) { Text(strings.t("sleep.login")) }
-        OutlinedButton(onClick = onRegister, modifier = Modifier.fillMaxWidth()) { Text(strings.t("auth.register")) }
-        TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(strings.t("sleep.dismiss"), color = Color.White) }
+    Dialog(onDismissRequest = onDismiss) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            window?.setDimAmount(0.82f)
+        }
+        androidx.compose.material3.Surface(
+            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
+                .leftEdgeSwipeBack(onBack = onDismiss).testTag("sleep-unlock-prompt"),
+            shape = RoundedCornerShape(20.dp),
+            color = SleepUnlockSurface,
+            border = BorderStroke(1.dp, SleepUnlockGold.copy(alpha = 0.65f))
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
+                Text(
+                    strings.t("sleep.unlock"), modifier = Modifier.semantics { heading() },
+                    color = SleepUnlockGold, fontSize = 20.sp, fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(20.dp))
+                Text(strings.t("sleep.unlockBody"), color = SleepUnlockMuted, fontSize = 16.sp, lineHeight = 24.sp)
+                Spacer(Modifier.height(20.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SleepUnlockButton(strings.t("sleep.login"), primary = true) { onUnlock(AuthStep.Login) }
+                    SleepUnlockButton(strings.t("auth.register")) { onUnlock(AuthStep.Register) }
+                    SleepUnlockButton(strings.t("sleep.dismiss"), onClick = onDismiss)
+                }
+            }
+        }
     }
 }
 
 @Composable
-internal fun SleepGuestSession(onSignIn: () -> Unit, onRegister: () -> Unit) {
+private fun SleepUnlockButton(label: String, primary: Boolean = false, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (primary) SleepUnlockGold else SleepUnlockSecondary,
+            contentColor = if (primary) Color(0xFF081724) else Color.White
+        ),
+        border = if (primary) null else BorderStroke(1.dp, SleepUnlockMuted)
+    ) {
+        Text(label, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun SleepGuestSession(onPlay: () -> Unit) {
     val strings = sanctuaryStrings()
-    var showUnlock by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(onClick = { showUnlock = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = SanctuaryGradientTop)) {
+        Button(onClick = onPlay, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = SanctuaryGradientTop)) {
             Icon(Icons.Filled.PlayArrow, contentDescription = null)
             Spacer(Modifier.width(12.dp))
             Text(strings.t("sleep.playSession"), fontWeight = FontWeight.Bold)
         }
         Text(strings.t("sleep.unlockBody"), color = SanctuaryTabInactive)
-    }
-    if (showUnlock) {
-        Dialog(onDismissRequest = { showUnlock = false }) {
-            androidx.compose.material3.Surface(shape = RoundedCornerShape(24.dp), color = SanctuaryGradientTop, modifier = Modifier.widthIn(max = 420.dp).leftEdgeSwipeBack { showUnlock = false }) {
-                SleepUnlockActions(onSignIn = { showUnlock = false; onSignIn() }, onRegister = { showUnlock = false; onRegister() }, onDismiss = { showUnlock = false })
-            }
-        }
     }
 }
 
@@ -6229,6 +6266,8 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
     var failed by remember { mutableStateOf(false) }
     var retry by remember { mutableStateOf(0) }
     var expanded by remember { mutableStateOf(false) }
+    var showUnlock by remember(story.id) { mutableStateOf(false) }
+    val unlockVisible = showUnlock && !member
     LaunchedEffect(story.id, retry, member) {
         if (!member) { detail = null; return@LaunchedEffect }
         failed = false
@@ -6254,7 +6293,11 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
     LaunchedEffect(player, ready) { while (ready) { position = runCatching { player.currentPosition / 1000f }.getOrDefault(0f); delay(500) } }
     fun clock(value: Float): String { val seconds = value.toInt().coerceAtLeast(0); return "%d:%02d".format(seconds / 60, seconds % 60) }
     SanctuaryFullScreenDialog(onDismissRequest = onDismiss) {
-        Box(Modifier.fillMaxSize().testTag("sleep-detail-page").leftEdgeSwipeBack(onBack = onDismiss), contentAlignment = Alignment.TopCenter) {
+        val storyModifier = Modifier.fillMaxSize().testTag("sleep-detail-page")
+        Box(
+            modifier = if (unlockVisible) storyModifier.blur(6.dp) else storyModifier.leftEdgeSwipeBack(onBack = onDismiss),
+            contentAlignment = Alignment.TopCenter
+        ) {
             SanctuaryBackdrop()
             Column(Modifier.widthIn(max = 760.dp).fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 SleepDetailHeader(onDismiss)
@@ -6265,7 +6308,7 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
                 if (!current.description.isNullOrBlank()) Text(current.description.orEmpty(), color = SanctuaryTabInactive)
                 if (current.kind == "scripture") Text(listOf(current.scriptureReference, current.bibleTranslation).filterNot { it.isNullOrBlank() }.joinToString(" · "), color = SanctuaryTabInactive)
                 if (!member) {
-                    SleepGuestSession(onSignIn = { onUnlock(AuthStep.Login) }, onRegister = { onUnlock(AuthStep.Register) })
+                    SleepGuestSession(onPlay = { showUnlock = true })
                 } else if (current.isPlayable) {
                     Column(Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.07f), RoundedCornerShape(20.dp)).padding(20.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -6289,6 +6332,12 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
                     if (expanded) Text(detail?.transcript.orEmpty(), color = Color.White, lineHeight = 28.sp)
                 }
             }
+        }
+        if (unlockVisible) {
+            SleepUnlockDialog(
+                onUnlock = { step -> showUnlock = false; onUnlock(step) },
+                onDismiss = { showUnlock = false }
+            )
         }
     }
 }

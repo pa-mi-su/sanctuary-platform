@@ -99,19 +99,31 @@ class HomeLayoutTest {
         compose.runOnIdle { assertEquals(true, opened) }
     }
     @Test fun playSessionShowsUnlockAndDismissKeepsDetailOpen() {
-        var action = ""
-        compose.setContent { MaterialTheme { SleepGuestSession({ action = "login" }, { action = "register" }) } }
-        compose.onNodeWithText("Unlock with a free account").assertDoesNotExist()
+        var selectedStep: AuthStep? = null
+        val item = app.sanctuary.android.data.SleepStory("preview", "preview", "Story preview", "", "")
+        compose.setContent {
+            app.sanctuary.android.ui.theme.SanctuaryTheme {
+                SleepStoryAudioPlayer(
+                    story = item, member = false,
+                    onUnlock = { selectedStep = it }, load = { error("Guest must not fetch protected detail") },
+                    onDismiss = { error("Dismissing the prompt must not dismiss the player") }
+                )
+            }
+        }
+        compose.onNodeWithTag("sleep-unlock-prompt").assertDoesNotExist()
         compose.onNodeWithText("Play Session").performClick()
-        compose.onNodeWithText("Unlock with a free account").assertIsDisplayed()
+        compose.onNodeWithTag("sleep-unlock-prompt").assertIsDisplayed()
         compose.onNodeWithText("Dismiss").performClick()
-        compose.onNodeWithText("Unlock with a free account").assertDoesNotExist()
+        compose.onNodeWithTag("sleep-unlock-prompt").assertDoesNotExist()
+        compose.onNodeWithText("Story preview").assertExists()
         compose.onNodeWithText("Play Session").assertIsDisplayed().performClick()
         compose.onNodeWithText("Sign in").performClick()
-        compose.runOnIdle { assertEquals("login", action) }
+        compose.runOnIdle { assertEquals(AuthStep.Login, selectedStep) }
+        compose.onNodeWithTag("sleep-unlock-prompt").assertDoesNotExist()
         compose.onNodeWithText("Play Session").performClick()
         compose.onNodeWithText("Register").performClick()
-        compose.runOnIdle { assertEquals("register", action) }
+        compose.runOnIdle { assertEquals(AuthStep.Register, selectedStep) }
+        compose.onNodeWithTag("sleep-unlock-prompt").assertDoesNotExist()
     }
 
     @Test fun verticalSwipeOnCarouselScrollsHomeParent() {

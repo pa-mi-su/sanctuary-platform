@@ -4,8 +4,9 @@ import UserNotifications
 struct MeView: View {
     let environment: AppEnvironment
     @Environment(\.dismiss) private var dismiss
-    var settingsMode = false
-    @State private var accountLanding = true
+    let settingsMode: Bool
+    let accountAccessRequest: AccountAccessRequest?
+    @State private var accountLanding: Bool
     @State private var showSettings = false
     @State private var settingsSection: String?
     @State private var showLanguagePicker = false
@@ -22,6 +23,17 @@ struct MeView: View {
     @State private var libraryFilter: FavoriteItemType?
     @State private var showAllFavorites = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    init(
+        environment: AppEnvironment,
+        settingsMode: Bool = false,
+        accountAccessRequest: AccountAccessRequest? = nil
+    ) {
+        self.environment = environment
+        self.settingsMode = settingsMode
+        self.accountAccessRequest = accountAccessRequest
+        _accountLanding = State(initialValue: accountAccessRequest == nil)
+    }
 
     var body: some View {
         if settingsMode { page }
@@ -146,7 +158,11 @@ struct MeView: View {
                         favoritesLibrary
                         ScheduledRemindersCard(environment: environment)
                     } else {
-                        AccountAccessView(onLandingChange: { accountLanding = $0 })
+                        AccountAccessView(
+                            startAtRegistration: accountAccessRequest?.destination == .register,
+                            startAtLogin: accountAccessRequest?.destination == .login,
+                            onLandingChange: { accountLanding = $0 }
+                        )
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
