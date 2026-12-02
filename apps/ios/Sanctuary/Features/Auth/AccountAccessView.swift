@@ -60,18 +60,24 @@ struct AccountAccessView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text(copy("Sanctuary account", "Cuenta de Sanctuary", "Konto Sanctuary"))
-                .font(AppTheme.rounded(16, weight: .bold))
-                .foregroundStyle(AppTheme.tabActive)
+        VStack(alignment: step == .landing ? .center : .leading, spacing: 18) {
+            if step != .landing {
+                Text(copy("Sanctuary account", "Cuenta de Sanctuary", "Konto Sanctuary"))
+                    .font(AppTheme.rounded(16, weight: .bold))
+                    .foregroundStyle(AppTheme.tabActive)
+            }
 
             Text(heading)
                 .font(AppTheme.rounded(36, weight: .bold))
                 .foregroundStyle(.white)
+                .multilineTextAlignment(step == .landing ? .center : .leading)
+                .frame(maxWidth: .infinity, alignment: step == .landing ? .center : .leading)
 
             Text(supportingCopy)
                 .font(AppTheme.rounded(18, weight: .medium))
                 .foregroundStyle(AppTheme.subtitleText)
+                .multilineTextAlignment(step == .landing ? .center : .leading)
+                .frame(maxWidth: .infinity, alignment: step == .landing ? .center : .leading)
 
             if let message = accountStore.message, !message.isEmpty {
                 Text(message)
@@ -79,7 +85,8 @@ struct AccountAccessView: View {
                     .foregroundStyle(accountStore.isErrorMessage ? Color(red: 1, green: 0.86, blue: 0.86) : AppTheme.tabActive)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: step == .landing ? .center : .leading)
+                    .multilineTextAlignment(step == .landing ? .center : .leading)
                     .background(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
                             .fill(accountStore.isErrorMessage ? Color.red.opacity(0.16) : AppTheme.cardBackgroundSoft)
@@ -87,31 +94,33 @@ struct AccountAccessView: View {
             }
 
             if step == .landing {
-                VStack(spacing: 12) {
-                    authChoiceButton(
-                        eyebrow: copy("Returning to Sanctuary", "Volver a Sanctuary", "Powrót do Sanctuary"),
-                        title: copy("Login", "Iniciar sesión", "Logowanie"),
-                        body: copy(
-                            "Sign in to your saved saints, novenas, prayers, and progress.",
-                            "Inicia sesión para volver a tus santos, novenas, oraciones y progreso.",
-                            "Zaloguj sie do zapisanych swietych, nowenn, modlitw i postepow."
-                        )
-                    ) {
-                        step = .login
+                VStack(spacing: 16) {
+                    Button { step = .login } label: {
+                        Text(copy("Log in", "Iniciar sesión", "Zaloguj się"))
+                            .font(AppTheme.rounded(18, weight: .bold))
+                            .foregroundStyle(Color(red: 0.03, green: 0.09, blue: 0.14))
+                            .frame(maxWidth: .infinity, minHeight: 54)
+                            .background(AppTheme.tabActive, in: Capsule())
                     }
-
-                    authChoiceButton(
-                        eyebrow: copy("New to Sanctuary", "Nuevo en Sanctuary", "Nowe konto Sanctuary"),
-                        title: copy("Register", "Registrarse", "Rejestracja"),
-                        body: copy(
-                            "Create a free account to sync your prayer life across devices.",
-                            "Crea una cuenta gratuita para sincronizar tu vida de oración entre dispositivos.",
-                            "Utwórz darmowe konto, aby synchronizować życie modlitwy między urządzeniami."
-                        )
-                    ) {
-                        step = .register
+                    .buttonStyle(.plain)
+                    .disabled(isBusy)
+                    .accessibilityIdentifier("guest-login")
+                    VStack(spacing: 4) {
+                        Text(copy("New to Sanctuary?", "¿Nuevo en Sanctuary?", "Nie masz konta Sanctuary?"))
+                            .foregroundStyle(AppTheme.subtitleText)
+                        Button { step = .register } label: {
+                            Text(copy("Create an account", "Crear una cuenta", "Utwórz konto"))
+                                .font(AppTheme.rounded(16, weight: .bold))
+                                .foregroundStyle(AppTheme.tabActive)
+                                .frame(minHeight: 44)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isBusy)
+                        .accessibilityIdentifier("guest-register")
                     }
                 }
+                .multilineTextAlignment(.center)
+                .padding(.top, 12)
             } else {
                 Button {
                     goBack()
@@ -127,9 +136,9 @@ struct AccountAccessView: View {
             }
 
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .appGlassCard(cornerRadius: 28)
+        .frame(maxWidth: .infinity, alignment: step == .landing ? .center : .leading)
+        .padding(step == .landing ? 0 : 18)
+        .modifier(AccountAccessContainer(isLanding: step == .landing))
         .leftEdgeSwipeBack(enabled: step != .landing && !isBusy, goBack)
         .onReceive(accountStore.$pendingConfirmationEmail) { newValue in
             if newValue != nil {
@@ -403,7 +412,7 @@ struct AccountAccessView: View {
         case .resetPassword:
             return copy("Choose a secure new password", "Elige una nueva contraseña segura", "Wybierz bezpieczne nowe hasło")
         case .landing:
-            return copy("Choose your way in", "Elige cómo entrar", "Wybierz drogę wejścia")
+            return copy("Your prayer life, together", "Tu vida de oración, conectada", "Twoje życie modlitwy, razem")
         }
     }
 
@@ -441,9 +450,9 @@ struct AccountAccessView: View {
             )
         case .landing:
             return copy(
-                "Choose login if you already belong here, or register if this is the beginning of your Sanctuary.",
-                "Elige iniciar sesión si ya perteneces aquí, o regístrate si este es el comienzo de tu Sanctuary.",
-                "Wybierz logowanie, jeśli już tu należysz, albo rejestrację, jeśli to początek twojego Sanctuary."
+                "Keep your favorites, novena progress, and reminders in sync across devices.",
+                "Sincroniza tus favoritos, el progreso de tus novenas y tus recordatorios entre dispositivos.",
+                "Synchronizuj ulubione, postępy nowenn i przypomnienia między urządzeniami."
             )
         }
     }
@@ -998,5 +1007,12 @@ extension View {
 private extension String {
     var trimmed: String {
         trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+private struct AccountAccessContainer: ViewModifier {
+    let isLanding: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if isLanding { content } else { content.appGlassCard(cornerRadius: 28) }
     }
 }
