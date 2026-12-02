@@ -6341,7 +6341,7 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
         runCatching { load(story) }.onSuccess { detail = it }.onFailure { failed = true }
     }
     val current = detail ?: story
-    val player = remember(current.audioUrl) { android.media.MediaPlayer() }
+    val player = remember(current.audioUrl) { createSpokenMediaPlayer() }
     var ready by remember(player) { mutableStateOf(false) }
     var playing by remember(player) { mutableStateOf(false) }
     var position by remember(player) { mutableStateOf(0f) }
