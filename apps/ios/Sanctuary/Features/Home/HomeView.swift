@@ -705,6 +705,7 @@ private struct SleepStoryPlayer: View {
     @State private var accessMode: String?
     @State private var detail: SleepStory?
     @State private var player: AVPlayer?
+    @State private var audioSession = MediaPlaybackSession()
     @State private var playing = false
     @State private var progress = 0.0
     @State private var duration = 0.0
@@ -747,7 +748,7 @@ private struct SleepStoryPlayer: View {
                         VStack(spacing: 16) {
                             HStack(spacing: 28) {
                                 Button { player?.seek(to: CMTime(seconds: max(0, progress - 15), preferredTimescale: 600)) } label: { Image(systemName: "gobackward.15").font(.title) }.accessibilityLabel(localization.t("sleep.back15"))
-                                Button { if playing { player?.pause() } else { player?.play() }; playing.toggle() } label: {
+                                Button { if playing { pausePlayback() } else { startPlayback() } } label: {
                                     Image(systemName: playing ? "pause.fill" : "play.fill").font(.title).foregroundStyle(AppTheme.gradientTop).frame(width: 68, height: 68).background(.white, in: Circle())
                                 }.accessibilityLabel(localization.t(playing ? "home.pauseAudio" : "home.playAudio"))
                                 Button { player?.seek(to: CMTime(seconds: min(duration, progress + 15), preferredTimescale: 600)) } label: { Image(systemName: "goforward.15").font(.title) }.accessibilityLabel(localization.t("sleep.forward15"))
@@ -786,7 +787,7 @@ private struct SleepStoryPlayer: View {
                 let loaded = try await environment.apiClient.sleepStoryDetail(slug: story.slug, locale: localization.language.contentLocale, token: token)
                 guard !Task.isCancelled, accountStore.isAuthenticated else { return }
                 detail = loaded
-                if loaded.isPlayable, let url = URL(string: loaded.audioUrl) { player?.pause(); player = AVPlayer(url: url); playing = false }
+                if loaded.isPlayable, let url = URL(string: loaded.audioUrl) { pausePlayback(); player = AVPlayer(url: url); progress = 0; duration = 0 }
             } catch { if !Task.isCancelled { failed = true } }
         }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
@@ -795,12 +796,37 @@ private struct SleepStoryPlayer: View {
             if length.isFinite { duration = max(0, length) }
             let position = player.currentTime().seconds
             if !seeking && position.isFinite { progress = max(0, position) }
-            if player.currentItem?.status == .failed { failed = true; playing = false }
-            if duration > 0 && progress >= duration { playing = false }
+            if player.currentItem?.status == .failed { failed = true; pausePlayback() }
+            if duration > 0 && progress >= duration { pausePlayback() }
         }
-        .onChange(of: accountStore.isAuthenticated) { if !$0 { player?.pause(); detail = nil } else { accessMode = nil } }
-        .onChange(of: scenePhase) { if $0 != .active { player?.pause(); playing = false } }
-        .onDisappear { player?.pause(); player = nil }
+        .onChange(of: accountStore.isAuthenticated) { if !$0 { pausePlayback(); player = nil; detail = nil } else { accessMode = nil } }
+        .onChange(of: scenePhase) { if $0 != .active { pausePlayback() } }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: RunLoop.main)) { notification in
+            if let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+               AVAudioSession.InterruptionType(rawValue: raw) == .began {
+                pausePlayback()
+            }
+        }
+        .onDisappear { pausePlayback(); player = nil }
+    }
+
+    private func startPlayback() {
+        guard let player, player.currentItem?.status != .failed else { failed = true; return }
+        do {
+            try audioSession.activate()
+            player.play()
+            playing = true
+        } catch {
+            failed = true
+            playing = false
+            audioSession.deactivate()
+        }
+    }
+
+    private func pausePlayback() {
+        player?.pause()
+        playing = false
+        audioSession.deactivate()
     }
 }
 
