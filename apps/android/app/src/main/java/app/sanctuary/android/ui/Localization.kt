@@ -112,6 +112,7 @@ class SanctuaryStrings(
             "sleep.membersTitle" to "Members only",
             "sleep.membersBody" to "Sign in or register to explore Sleep Stories and Sleep Scripture.",
             "sleep.login" to "Sign in",
+            "sleep.register" to "Register",
             "sleep.playSession" to "Play Session",
             "sleep.unlock" to "Unlock with a free account",
             "sleep.unlockBody" to "Register or sign in to listen and read the full transcript.",
@@ -245,11 +246,11 @@ class SanctuaryStrings(
             "auth.rule.number" to "One number",
             "auth.confirmationSentPrefix" to "We sent a confirmation code to",
             "auth.resetSentPrefix" to "We sent a reset code to",
-            "accountRequired.title" to "Continue with Sanctuary",
-            "accountRequired.body" to "Create a free account to save favorites, novena progress, and prayer reminders, or sign in if you already have an account.",
-            "accountRequired.createAccount" to "Create Account",
-            "accountRequired.signIn" to "Sign In",
-            "accountRequired.dismiss" to "Maybe Later",
+
+            "accountRequired.body" to "Sign in or register to save favorites, track novena progress, and set prayer reminders.",
+
+
+
             "status.registerTimeout" to "Sanctuary took too long to register. Please try again.",
             "status.confirmTimeout" to "Sanctuary took too long to confirm your account. Please try again.",
             "status.resendTimeout" to "Sanctuary took too long to resend the confirmation code. Please try again.",
@@ -493,6 +494,7 @@ class SanctuaryStrings(
             "sleep.membersTitle" to "Solo para miembros",
             "sleep.membersBody" to "Inicia sesión o regístrate para explorar las historias y las Escrituras para dormir.",
             "sleep.login" to "Iniciar sesión",
+            "sleep.register" to "Registrarse",
             "sleep.playSession" to "Reproducir sesión",
             "sleep.unlock" to "Desbloquea con una cuenta gratuita",
             "sleep.unlockBody" to "Regístrate o inicia sesión para escuchar y leer el texto completo.",
@@ -626,11 +628,11 @@ class SanctuaryStrings(
             "auth.rule.number" to "Un número",
             "auth.confirmationSentPrefix" to "Enviamos un código de confirmación a",
             "auth.resetSentPrefix" to "Enviamos un código de restablecimiento a",
-            "accountRequired.title" to "Continúa con Sanctuary",
-            "accountRequired.body" to "Crea una cuenta gratuita para guardar favoritos, el progreso de tus novenas y recordatorios, o inicia sesión si ya tienes una cuenta.",
-            "accountRequired.createAccount" to "Crear cuenta",
-            "accountRequired.signIn" to "Iniciar sesión",
-            "accountRequired.dismiss" to "Quizás más tarde",
+
+            "accountRequired.body" to "Inicia sesión o regístrate para guardar favoritos, seguir tus novenas y programar recordatorios.",
+
+
+
             "status.registerTimeout" to "Sanctuary tardó demasiado en registrarte. Inténtalo de nuevo.",
             "status.confirmTimeout" to "Sanctuary tardó demasiado en confirmar tu cuenta. Inténtalo de nuevo.",
             "status.resendTimeout" to "Sanctuary tardó demasiado en reenviar el código de confirmación. Inténtalo de nuevo.",
@@ -874,6 +876,7 @@ class SanctuaryStrings(
             "sleep.membersTitle" to "Tylko dla zarejestrowanych",
             "sleep.membersBody" to "Zaloguj się lub zarejestruj, aby poznać opowieści i Pismo Święte na dobranoc.",
             "sleep.login" to "Zaloguj się",
+            "sleep.register" to "Zarejestruj się",
             "sleep.playSession" to "Odtwórz sesję",
             "sleep.unlock" to "Odblokuj z bezpłatnym kontem",
             "sleep.unlockBody" to "Zarejestruj się lub zaloguj, aby słuchać i czytać pełny tekst.",
@@ -1007,11 +1010,11 @@ class SanctuaryStrings(
             "auth.rule.number" to "Jedna cyfra",
             "auth.confirmationSentPrefix" to "Wysłaliśmy kod potwierdzenia na",
             "auth.resetSentPrefix" to "Wysłaliśmy kod resetu na",
-            "accountRequired.title" to "Kontynuuj z Sanctuary",
-            "accountRequired.body" to "Utwórz bezpłatne konto, aby zapisywać ulubione, postęp nowenn i przypomnienia, lub zaloguj się, jeśli masz już konto.",
-            "accountRequired.createAccount" to "Utwórz konto",
-            "accountRequired.signIn" to "Zaloguj się",
-            "accountRequired.dismiss" to "Może później",
+
+            "accountRequired.body" to "Zaloguj się lub zarejestruj, aby zapisywać ulubione, śledzić postępy nowenn i ustawiać przypomnienia.",
+
+
+
             "status.registerTimeout" to "Sanctuary zbyt długo rejestrowało konto. Spróbuj ponownie.",
             "status.confirmTimeout" to "Sanctuary zbyt długo potwierdzało konto. Spróbuj ponownie.",
             "status.resendTimeout" to "Sanctuary zbyt długo ponownie wysyłało kod potwierdzenia. Spróbuj ponownie.",

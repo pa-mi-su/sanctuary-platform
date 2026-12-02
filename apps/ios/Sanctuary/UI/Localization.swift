@@ -269,11 +269,11 @@ final class LocalizationManager: ObservableObject {
         "home.chooseLanguage": "Choose language",
         "common.back": "Back",
         "common.close": "Close",
-        "accountRequired.title": "Continue with Sanctuary",
-        "accountRequired.body": "Create a free account to save favorites, novena progress, and prayer reminders, or sign in if you already have an account.",
-        "accountRequired.createAccount": "Create Account",
-        "accountRequired.signIn": "Sign In",
-        "accountRequired.dismiss": "Maybe Later",
+
+        "accountRequired.body": "Sign in or register to save favorites, track novena progress, and set prayer reminders.",
+
+
+
         "about.title": "Sanctuary",
         "about.heroTitle": "About Sanctuary",
         "about.subtitle": "Sanctuary is a Catholic companion for prayer, daily readings, saints, liturgical living, and novenas.",
@@ -580,11 +580,11 @@ final class LocalizationManager: ObservableObject {
         "home.chooseLanguage": "Elegir idioma",
         "common.back": "Volver",
         "common.close": "Cerrar",
-        "accountRequired.title": "Continúa con Sanctuary",
-        "accountRequired.body": "Crea una cuenta gratuita para guardar favoritos, el progreso de tus novenas y recordatorios, o inicia sesión si ya tienes una cuenta.",
-        "accountRequired.createAccount": "Crear cuenta",
-        "accountRequired.signIn": "Iniciar sesión",
-        "accountRequired.dismiss": "Quizás más tarde",
+
+        "accountRequired.body": "Inicia sesión o regístrate para guardar favoritos, seguir tus novenas y programar recordatorios.",
+
+
+
         "about.title": "Sanctuary",
         "about.heroTitle": "Acerca de Sanctuary",
         "about.subtitle": "Sanctuary es un acompañante católico para la oración, las lecturas diarias, los santos, la vida litúrgica y las novenas.",
@@ -891,11 +891,11 @@ final class LocalizationManager: ObservableObject {
         "home.chooseLanguage": "Wybierz język",
         "common.back": "Wstecz",
         "common.close": "Zamknij",
-        "accountRequired.title": "Kontynuuj z Sanctuary",
-        "accountRequired.body": "Utwórz bezpłatne konto, aby zapisywać ulubione, postęp nowenn i przypomnienia, lub zaloguj się, jeśli masz już konto.",
-        "accountRequired.createAccount": "Utwórz konto",
-        "accountRequired.signIn": "Zaloguj się",
-        "accountRequired.dismiss": "Może później",
+
+        "accountRequired.body": "Zaloguj się lub zarejestruj, aby zapisywać ulubione, śledzić postępy nowenn i ustawiać przypomnienia.",
+
+
+
         "about.title": "Sanctuary",
         "about.heroTitle": "O Sanctuary",
         "about.subtitle": "Sanctuary to katolicki towarzysz modlitwy, czytań dnia, świętych, życia liturgicznego i nowenn.",

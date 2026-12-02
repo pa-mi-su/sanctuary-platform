@@ -271,11 +271,33 @@ describe('App', () => {
     fixture.detectChanges();
 
     const buttons = Array.from(fixture.nativeElement.querySelectorAll('.account-required-actions button')) as HTMLButtonElement[];
-    buttons.find((button) => button.textContent?.includes('Sign In'))?.click();
+    buttons.find((button) => button.textContent?.includes('Sign in'))?.click();
 
     expect(facade.currentTab()).toBe('auth');
     expect(facade.authInitialStep()).toBe('login');
     expect(facade.accountRequiredPrompt()).toBe(false);
+  });
+
+  it('uses sign-in first and dismisses without starting a protected action', () => {
+    const fixture = TestBed.createComponent(App);
+    const facade = TestBed.inject(AppShellFacade);
+    facade.requireAccount('favorite-novena');
+    fixture.detectChanges();
+    const buttons = Array.from(fixture.nativeElement.querySelectorAll('.account-required-actions button')) as HTMLButtonElement[];
+    expect(buttons.map(button => button.textContent?.trim())).toEqual(['Sign in', 'Register', 'Dismiss']);
+    buttons[2].click();
+    expect(facade.accountRequiredPrompt()).toBe(false);
+  });
+
+  it('dismisses the account prompt on Escape without navigating to authentication', () => {
+    const fixture = TestBed.createComponent(App);
+    const facade = TestBed.inject(AppShellFacade);
+    facade.requireAccount('start-novena');
+    fixture.detectChanges();
+    const before = facade.currentTab();
+    fixture.nativeElement.querySelector('.account-required-dialog').dispatchEvent(new Event('cancel', { cancelable: true }));
+    expect(facade.accountRequiredPrompt()).toBe(false);
+    expect(facade.currentTab()).toBe(before);
   });
 
   it('routes new users from the account prompt directly to registration', () => {
@@ -285,7 +307,7 @@ describe('App', () => {
     fixture.detectChanges();
 
     const buttons = Array.from(fixture.nativeElement.querySelectorAll('.account-required-actions button')) as HTMLButtonElement[];
-    buttons.find((button) => button.textContent?.includes('Create Account'))?.click();
+    buttons.find((button) => button.textContent?.includes('Register'))?.click();
 
     expect(facade.currentTab()).toBe('auth');
     expect(facade.authInitialStep()).toBe('register');

@@ -1686,33 +1686,15 @@ private fun AuthenticatedShell(
         }
 
         if (showAccountRequiredPrompt) {
-            AlertDialog(
-                onDismissRequest = {
+            AccountUnlockDialog(
+                onUnlock = ::openAccountAccess,
+                onDismiss = {
                     showAccountRequiredPrompt = false
                     deferredAccountAction = null
                     accountReturnTab = null
                 },
-                title = { Text(l10n.t("accountRequired.title")) },
-                text = { Text(l10n.t("accountRequired.body")) },
-                confirmButton = {
-                    TextButton(onClick = { openAccountAccess(AuthStep.Register) }) {
-                        Text(l10n.t("accountRequired.createAccount"))
-                    }
-                },
-                dismissButton = {
-                    Row {
-                        TextButton(onClick = { openAccountAccess(AuthStep.Login) }) {
-                            Text(l10n.t("accountRequired.signIn"))
-                        }
-                        TextButton(onClick = {
-                            showAccountRequiredPrompt = false
-                            deferredAccountAction = null
-                            accountReturnTab = null
-                        }) {
-                            Text(l10n.t("accountRequired.dismiss"))
-                        }
-                    }
-                }
+                bodyKey = "accountRequired.body",
+                promptTag = "account-required-prompt"
             )
         }
         }
@@ -6182,7 +6164,8 @@ private val SleepUnlockSecondary = Color(0xFF245B70)
 private val SleepUnlockMuted = Color(0xFFA5C4D0)
 
 @Composable
-private fun SleepUnlockDialog(onUnlock: (AuthStep) -> Unit, onDismiss: () -> Unit) {
+internal fun AccountUnlockDialog(onUnlock: (AuthStep) -> Unit, onDismiss: () -> Unit,
+    bodyKey: String = "sleep.unlockBody", promptTag: String = "sleep-unlock-prompt") {
     val strings = sanctuaryStrings()
     Dialog(onDismissRequest = onDismiss) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
@@ -6192,7 +6175,7 @@ private fun SleepUnlockDialog(onUnlock: (AuthStep) -> Unit, onDismiss: () -> Uni
         }
         androidx.compose.material3.Surface(
             modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
-                .leftEdgeSwipeBack(onBack = onDismiss).testTag("sleep-unlock-prompt"),
+                .leftEdgeSwipeBack(onBack = onDismiss).testTag(promptTag),
             shape = RoundedCornerShape(20.dp),
             color = SleepUnlockSurface,
             border = BorderStroke(1.dp, SleepUnlockGold.copy(alpha = 0.65f))
@@ -6203,11 +6186,11 @@ private fun SleepUnlockDialog(onUnlock: (AuthStep) -> Unit, onDismiss: () -> Uni
                     color = SleepUnlockGold, fontSize = 20.sp, fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(20.dp))
-                Text(strings.t("sleep.unlockBody"), color = SleepUnlockMuted, fontSize = 16.sp, lineHeight = 24.sp)
+                Text(strings.t(bodyKey), color = SleepUnlockMuted, fontSize = 16.sp, lineHeight = 24.sp)
                 Spacer(Modifier.height(20.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SleepUnlockButton(strings.t("sleep.login"), primary = true) { onUnlock(AuthStep.Login) }
-                    SleepUnlockButton(strings.t("auth.register")) { onUnlock(AuthStep.Register) }
+                    SleepUnlockButton(strings.t("sleep.register")) { onUnlock(AuthStep.Register) }
                     SleepUnlockButton(strings.t("sleep.dismiss"), onClick = onDismiss)
                 }
             }
@@ -6334,7 +6317,7 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
             }
         }
         if (unlockVisible) {
-            SleepUnlockDialog(
+            AccountUnlockDialog(
                 onUnlock = { step -> showUnlock = false; onUnlock(step) },
                 onDismiss = { showUnlock = false }
             )
