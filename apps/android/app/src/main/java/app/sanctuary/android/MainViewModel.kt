@@ -506,7 +506,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun logout() {
-        sleepLibraryJob?.cancel(); _sleepStories.value = emptyList(); _sleepScripture.value = emptyList()
+        sleepLibraryJob?.cancel(); sleepLibraryRefresh.clear(); _sleepStories.value = emptyList(); _sleepScripture.value = emptyList()
         repository.logout()
         cancelAccountReminders()
         _session.value = SessionUiState(status = SessionStatus.SignedOut, isSavingReminderPreferences = false)
@@ -1243,12 +1243,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private var sleepLibraryJob: kotlinx.coroutines.Job? = null
+    private val sleepLibraryRefresh = SleepLibraryRefreshPolicy()
     private var sleepLibraryScope: Pair<String?, String>? = null
     fun loadSleepLibrary() {
-        sleepLibraryJob?.cancel()
         val owner = _session.value.session?.email
         val language = repository.currentLanguage()
         val scope = owner to language
+        if (sleepLibraryScope == scope && (sleepLibraryJob?.isActive == true ||
+                !sleepLibraryRefresh.needsRefresh(owner, language, android.os.SystemClock.elapsedRealtime()))) return
+        sleepLibraryJob?.cancel()
         if (sleepLibraryScope != scope) {
             _sleepStories.value = emptyList(); _sleepScripture.value = emptyList()
             sleepLibraryScope = scope
@@ -1258,6 +1261,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (stories != null && kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == true && owner == _session.value.session?.email && language == repository.currentLanguage()) _sleepStories.value = stories.filter { it.kind != "scripture" }
             val scripture = runCatching { if (owner == null) repository.listSleepPreviews("scripture") else repository.listSleepStories("scripture") }.getOrNull()
             if (scripture != null && kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == true && owner == _session.value.session?.email && language == repository.currentLanguage()) _sleepScripture.value = scripture.filter { it.kind == "scripture" }
+            if (stories != null && scripture != null && kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == true &&
+                owner == _session.value.session?.email && language == repository.currentLanguage()) {
+                sleepLibraryRefresh.loaded(owner, language, android.os.SystemClock.elapsedRealtime())
+            }
         }
     }
     suspend fun sleepStoryDetail(slug: String): SleepStory = repository.sleepStoryDetail(slug)

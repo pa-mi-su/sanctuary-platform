@@ -25,22 +25,6 @@ struct AboutView: View {
             Text(localization.t("about.subtitle"))
               .font(AppTheme.rounded(16, weight: .medium)).foregroundStyle(AppTheme.heroEyebrow)
 
-            AboutCard(title: "Sanctuary") {
-              VStack(alignment: .leading, spacing: 10) {
-                Text("Sanctuary")
-                  .font(AppTheme.rounded(13, weight: .bold))
-                  .tracking(1.6)
-                  .foregroundStyle(AppTheme.heroEyebrow)
-
-                Text(localization.t("about.heroTitle"))
-                  .font(AppTheme.rounded(28, weight: .bold))
-                  .foregroundStyle(.white)
-
-                Text(localization.t("about.subtitle"))
-                  .foregroundStyle(AppTheme.cardText.opacity(0.9))
-              }
-            }
-
             AboutCard(title: localization.t("about.desktopVersion")) {
               Text(localization.t("about.desktopBody"))
               LinkButton(title: localization.t("about.link.desktop"), url: desktopURL)
@@ -147,9 +131,9 @@ private struct AboutCard<Content: View>: View {
       .font(AppTheme.rounded(16, weight: .medium))
       .foregroundStyle(AppTheme.cardText.opacity(0.9))
     }
-    .padding(16)
+    .padding(.vertical, 16)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .appGlassCard(cornerRadius: 24)
+
   }
 }
 
@@ -170,17 +154,9 @@ private struct AboutActionStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .font(AppTheme.rounded(14, weight: .semibold))
-      .foregroundStyle(.white)
+      .foregroundStyle(AppTheme.tabActive)
       .padding(.horizontal, 16).padding(.vertical, 10)
       .frame(maxWidth: .infinity, minHeight: 44)
-      .background {
-        if secondary { AppTheme.cardBackgroundSoft } else { AppTheme.primaryButtonGradient }
-      }
-      .clipShape(RoundedRectangle(cornerRadius: 20))
-      .overlay(
-        RoundedRectangle(cornerRadius: 20).stroke(
-          secondary ? AppTheme.purpleOutline.opacity(0.6) : Color.white.opacity(0.16), lineWidth: 1)
-      )
       .opacity(configuration.isPressed ? 0.82 : 1)
   }
 }

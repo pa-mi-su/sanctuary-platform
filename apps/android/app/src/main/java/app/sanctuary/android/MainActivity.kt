@@ -677,17 +677,19 @@ private fun BrandedLaunchScreen() {
 }
 
 @Composable
-private fun AccountAccessScreen(
+internal fun AccountAccessScreen(
     session: SessionUiState,
     onAction: MainViewModel,
     embedded: Boolean = false,
-    initialStep: AuthStep = AuthStep.Landing
+    initialStep: AuthStep = AuthStep.Landing,
+    onLandingChange: (Boolean) -> Unit = {}
 ) {
     var step by remember(initialStep) {
         mutableStateOf(
             if (session.status == SessionStatus.AwaitingConfirmation) AuthStep.Confirm else initialStep
         )
     }
+    LaunchedEffect(step) { onLandingChange(step == AuthStep.Landing) }
     var loginEmail by remember { mutableStateOf(session.pendingConfirmationEmail.orEmpty()) }
     var loginPassword by remember { mutableStateOf("") }
     var firstName by remember { mutableStateOf("") }
@@ -766,7 +768,7 @@ private fun AccountAccessScreen(
         GuestAccountWelcome(isBusy, session.message, session.isErrorMessage,
             onLogin = { navigate(AuthStep.Login) }, onRegister = { navigate(AuthStep.Register) })
     } else if (embedded) {
-        MeAccountCard {
+        Column(Modifier.fillMaxWidth()) {
             AccountAccessContent(
                 step = step,
                 introTitle = introTitle,
@@ -800,8 +802,7 @@ private fun AccountAccessScreen(
                 resetPasswordConfirmation = resetPasswordConfirmation,
                 onResetPasswordConfirmationChange = { resetPasswordConfirmation = it },
                 onStepChange = { navigate(it) },
-                onAction = onAction,
-                showAccountEyebrow = true
+                onAction = onAction
             )
         }
     } else {
@@ -844,8 +845,7 @@ private fun AccountAccessScreen(
                     resetPasswordConfirmation = resetPasswordConfirmation,
                     onResetPasswordConfirmationChange = { resetPasswordConfirmation = it },
                     onStepChange = { navigate(it) },
-                    onAction = onAction,
-                    showAccountEyebrow = true
+                    onAction = onAction
                 )
             }
         }
@@ -887,8 +887,7 @@ private fun AccountAccessContent(
     resetPasswordConfirmation: String,
     onResetPasswordConfirmationChange: (String) -> Unit,
     onStepChange: (AuthStep) -> Unit,
-    onAction: MainViewModel,
-    showAccountEyebrow: Boolean
+    onAction: MainViewModel
 ) {
     val l10n = sanctuaryStrings()
     val loginReady = loginEmail.trim().isNotEmpty() && loginPassword.isNotEmpty()
@@ -908,13 +907,16 @@ private fun AccountAccessContent(
             resetRules.all { it.met } &&
             resetPasswordsMatch
 
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (showAccountEyebrow) {
-            Text(
-                text = l10n.t("auth.sanctuaryAccount"),
-                color = Color(0xFF8EDBE5),
-                style = MaterialTheme.typography.labelLarge
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        if (step != AuthStep.Landing) {
+            TextButton(onClick = { onStepChange(when (step) {
+                AuthStep.Login, AuthStep.Register -> AuthStep.Landing
+                else -> AuthStep.Login
+            }) }, enabled = !isBusy) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(l10n.t("auth.back"))
+            }
         }
 
         Text(
@@ -927,15 +929,22 @@ private fun AccountAccessContent(
                 AuthStep.ResetPassword -> l10n.t("auth.chooseNewPassword")
             },
             color = Color.White,
-            fontSize = 34.sp,
+            fontSize = 32.sp,
             lineHeight = 38.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
         )
 
         Text(
-            text = if (step == AuthStep.Landing) introBody else l10n.t("auth.accountBody"),
+            text = if (step == AuthStep.Landing) introBody else l10n.t(when (step) {
+                AuthStep.Login -> "auth.loginIntro"
+                AuthStep.Register -> "auth.registerIntro"
+                AuthStep.ForgotPassword -> "auth.forgotIntro"
+                AuthStep.ResetPassword -> "auth.resetIntro"
+                else -> "auth.confirmIntro"
+            }),
             color = Color(0xFFD0DFEA),
-            lineHeight = 22.sp
+            lineHeight = 24.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
         )
 
         if (!session.message.isNullOrBlank()) {
@@ -949,13 +958,10 @@ private fun AccountAccessContent(
                 onRegister = { onStepChange(AuthStep.Register) }
             )
 
-            AuthStep.Login -> AuthCard {
-                TextButton(onClick = { onStepChange(AuthStep.Landing) }, enabled = !isBusy) {
-                    Text(l10n.t("auth.back"))
-                }
+            AuthStep.Login -> AuthFields {
                 TextFieldBlock(l10n.t("auth.email"), loginEmail, keyboardType = KeyboardType.Email, onValueChange = onLoginEmailChange)
                 TextFieldBlock(l10n.t("auth.password"), loginPassword, secure = true, onValueChange = onLoginPasswordChange)
-                PrimaryButton(l10n.t("auth.login"), isBusy, enabled = loginReady) {
+                AccountPrimaryButton(l10n.t("auth.login"), isBusy, enabled = loginReady) {
                     onAction.login(loginEmail.trim(), loginPassword)
                 }
                 TextButton(onClick = { onStepChange(AuthStep.ForgotPassword) }, enabled = !isBusy) {
@@ -963,10 +969,7 @@ private fun AccountAccessContent(
                 }
             }
 
-            AuthStep.Register -> AuthCard {
-                TextButton(onClick = { onStepChange(AuthStep.Landing) }, enabled = !isBusy) {
-                    Text(l10n.t("auth.back"))
-                }
+            AuthStep.Register -> AuthFields {
                 TextFieldBlock(l10n.t("auth.firstName"), firstName, onValueChange = onFirstNameChange)
                 TextFieldBlock(l10n.t("auth.lastName"), lastName, onValueChange = onLastNameChange)
                 TextFieldBlock(l10n.t("auth.email"), registerEmail, keyboardType = KeyboardType.Email, onValueChange = onRegisterEmailChange)
@@ -978,7 +981,7 @@ private fun AccountAccessContent(
                     matches = registerPasswordsMatch,
                     confirmationWarning = l10n.t("auth.passwordsMustMatchCreate")
                 )
-                PrimaryButton(l10n.t("auth.createAccountCta"), isBusy, enabled = canSubmitRegistration) {
+                AccountPrimaryButton(l10n.t("auth.createAccountCta"), isBusy, enabled = canSubmitRegistration) {
                     onAction.register(
                         firstName = firstName.trim(),
                         lastName = lastName.trim(),
@@ -988,35 +991,26 @@ private fun AccountAccessContent(
                 }
             }
 
-            AuthStep.Confirm -> AuthCard {
-                TextButton(onClick = { onStepChange(AuthStep.Login) }, enabled = !isBusy) {
-                    Text(l10n.t("auth.back"))
-                }
+            AuthStep.Confirm -> AuthFields {
                 Text(
                     text = "${l10n.t("auth.confirmationSentPrefix")} ${session.pendingConfirmationEmail ?: registerEmail.trim()}.",
                     color = Color(0xFFD0DFEA)
                 )
                 TextFieldBlock(l10n.t("auth.verificationCode"), confirmationCode, keyboardType = KeyboardType.Number, onValueChange = onConfirmationCodeChange)
-                PrimaryButton(l10n.t("auth.confirmAccountCta"), isBusy, enabled = confirmationCode.trim().isNotEmpty()) {
+                AccountPrimaryButton(l10n.t("auth.confirmAccountCta"), isBusy, enabled = confirmationCode.trim().isNotEmpty()) {
                     onAction.confirmRegistration(confirmationCode.trim(), registerPassword)
                 }
                 SecondaryButton(l10n.t("auth.sendNewCode"), isBusy, enabled = true, onClick = onAction::resendConfirmation)
             }
 
-            AuthStep.ForgotPassword -> AuthCard {
-                TextButton(onClick = { onStepChange(AuthStep.Login) }, enabled = !isBusy) {
-                    Text(l10n.t("auth.back"))
-                }
+            AuthStep.ForgotPassword -> AuthFields {
                 TextFieldBlock(l10n.t("auth.email"), forgotEmail, keyboardType = KeyboardType.Email, onValueChange = onForgotEmailChange)
-                PrimaryButton(l10n.t("auth.sendResetCode"), isBusy, enabled = forgotEmail.trim().isNotEmpty()) {
+                AccountPrimaryButton(l10n.t("auth.sendResetCode"), isBusy, enabled = forgotEmail.trim().isNotEmpty()) {
                     onAction.forgotPassword(forgotEmail.trim())
                 }
             }
 
-            AuthStep.ResetPassword -> AuthCard {
-                TextButton(onClick = { onStepChange(AuthStep.Login) }, enabled = !isBusy) {
-                    Text(l10n.t("auth.back"))
-                }
+            AuthStep.ResetPassword -> AuthFields {
                 Text(
                     text = "${l10n.t("auth.resetSentPrefix")} ${session.pendingPasswordResetEmail ?: forgotEmail.trim()}.",
                     color = Color(0xFFD0DFEA)
@@ -1031,7 +1025,7 @@ private fun AccountAccessContent(
                     matches = resetPasswordsMatch,
                     confirmationWarning = l10n.t("auth.passwordsMustMatchSave")
                 )
-                PrimaryButton(l10n.t("auth.saveNewPassword"), isBusy, enabled = canSubmitReset) {
+                AccountPrimaryButton(l10n.t("auth.saveNewPassword"), isBusy, enabled = canSubmitReset) {
                     onAction.resetPassword(resetEmail.trim(), resetCode.trim(), newPassword)
                 }
                 SecondaryButton(l10n.t("auth.sendNewResetCode"), isBusy, enabled = resetEmail.trim().isNotEmpty()) {
@@ -1103,6 +1097,7 @@ private fun AuthenticatedShell(
 ) {
     val l10n = sanctuaryStrings()
     val context = LocalContext.current
+    var accountLanding by rememberSaveable { mutableStateOf(true) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var settingsSection by rememberSaveable { mutableStateOf<String?>(null) }
     var showInbox by rememberSaveable { mutableStateOf(false) }
@@ -1331,7 +1326,7 @@ private fun AuthenticatedShell(
                             MeHeaderAction(sanctuaryStrings().t("settings.title"), Icons.Filled.Settings) { settingsSection=null; showSettings=true }
                         }
                     }
-                    if (session.status != SessionStatus.Authenticated) { item { MeIdentityHero() } }
+                    if (session.status != SessionStatus.Authenticated && accountLanding) { item(key = "me-identity") { MeIdentityHero() } }
                     if (session.status == SessionStatus.Authenticated) {
                         item {
                             MeScreen(
@@ -1347,12 +1342,13 @@ private fun AuthenticatedShell(
                     } else if (session.status == SessionStatus.Loading && session.session != null) {
                         item { LoadingCard() }
                     } else {
-                        item {
+                        item(key = "me-account-access") {
                             AccountAccessScreen(
                                 session = session,
                                 onAction = onAction,
                                 embedded = true,
-                                initialStep = requestedAuthStep ?: AuthStep.Landing
+                                initialStep = requestedAuthStep ?: AuthStep.Landing,
+                                onLandingChange = { accountLanding = it }
                             )
                         }
                     }
@@ -1774,21 +1770,8 @@ private fun ChoiceCard(
 }
 
 @Composable
-private fun AuthCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        modifier = Modifier.sanctuaryCardShadow(),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCardElevated),
-        shape = RoundedCornerShape(24.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = content
-        )
-    }
+private fun AuthFields(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
 }
 
 @Composable
@@ -1954,53 +1937,46 @@ private fun PasswordPanel(
     confirmationWarning: String
 ) {
     val l10n = sanctuaryStrings()
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCardSoft),
-        shape = RoundedCornerShape(22.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = l10n.t("auth.passwordStrength"),
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                Text(
-                    text = strengthLabel,
-                    color = if (rules.all { it.met }) Color(0xFF7AC8EA) else Color(0xFFD0DFEA),
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-
-            rules.forEach { rule ->
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (rule.met) "✓" else "•",
-                        color = if (rule.met) Color(0xFF7AC8EA) else Color(0xFFD0DFEA),
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = rule.label,
-                        color = if (rule.met) Color.White else Color(0xFFD0DFEA)
-                    )
-                }
-            }
-
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = if (matches) l10n.t("auth.passwordsMatch") else confirmationWarning,
-                color = if (matches) Color(0xFF7AC8EA) else Color(0xFFD0DFEA)
+                text = l10n.t("auth.passwordStrength"),
+                color = Color.White,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = strengthLabel,
+                color = if (rules.all { it.met }) Color(0xFF7AC8EA) else Color(0xFFD0DFEA),
+                fontWeight = FontWeight.SemiBold
             )
         }
+
+        rules.forEach { rule ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (rule.met) "✓" else "•",
+                    color = if (rule.met) Color(0xFF7AC8EA) else Color(0xFFD0DFEA),
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = rule.label,
+                    color = if (rule.met) Color.White else Color(0xFFD0DFEA)
+                )
+            }
+        }
+
+        Text(
+            text = if (matches) l10n.t("auth.passwordsMatch") else confirmationWarning,
+            color = if (matches) Color(0xFF7AC8EA) else Color(0xFFD0DFEA)
+        )
     }
 }
 
@@ -2061,7 +2037,7 @@ private fun MeIdentityHero() {
 
 @Composable
 private fun SettingsProfileCard(session: SessionUiState, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(SanctuaryCard).border(1.dp,SanctuaryCardBorder,RoundedCornerShape(20.dp)).clickable(onClick=onClick).padding(18.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(onClick=onClick).padding(18.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(14.dp)) {
         SanctuaryHaloAvatar(Modifier.size(60.dp))
         Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(session.profile?.displayName ?: session.session?.displayName ?: sanctuaryStrings().t("settings.account"), color=Color.White, fontSize=22.sp, fontWeight=FontWeight.Bold)
@@ -2090,8 +2066,8 @@ private fun MeScreen(
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (settingsMode) {
         Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-            colors = CardDefaults.cardColors(containerColor = SanctuaryCard),
+
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             shape = RoundedCornerShape(24.dp)
         ) {
             Column(
@@ -2131,7 +2107,7 @@ private fun MeScreen(
                 }
                 if(settingsMode) {
                 Button(
-                    border = BorderStroke(1.dp, SanctuaryCardBorder),
+
                     onClick = onLogout,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A4153)),
                     shape = RoundedCornerShape(18.dp),
@@ -2163,7 +2139,7 @@ private fun MeScreen(
                 lineHeight = 20.sp
             )
             Button(
-                border = BorderStroke(1.dp, SanctuaryCardBorder),
+
                 onClick = { showDeleteAccountDialog = true },
                 enabled = !session.isDeletingAccount,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9C2630)),
@@ -2221,33 +2197,10 @@ private fun MeScreen(
 }
 
 @Composable
-private fun MeSectionCard(
-    title: String,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF173340)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF49616F)),
-        shape = RoundedCornerShape(24.dp)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(title, color = Color.White, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold)
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF3B5562)))
-            content()
-        }
-    }
-}
-
-@Composable
-private fun MeAccountCard(content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF173340)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF49616F)),
-        shape = RoundedCornerShape(24.dp)
-    ) {
-        Box(Modifier.fillMaxWidth().padding(20.dp)) { content() }
+private fun MeSectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(title, color = Color.White, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold)
+        content()
     }
 }
 
@@ -2296,8 +2249,8 @@ private fun ReminderToggleRow(
 @Composable
 private fun SettingsNavigationRow(title: String, onClick: () -> Unit) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, SanctuaryCardBorder),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCardSoft)) {
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(title, Modifier.weight(1f), color = Color.White, fontSize = 18.sp,
@@ -2447,64 +2400,22 @@ private fun AboutDocumentSheet(
 }
 
 @Composable
-private fun AboutInfoCard(
-    title: String,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCard),
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            content = {
-                Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                content()
-            }
-        )
+private fun AboutInfoCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        content()
     }
 }
 
 @Composable
 private fun PrimarySheetButton(title: String, onClick: () -> Unit) {
-    Button(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(12.dp, RoundedCornerShape(20.dp), clip = false)
-            .background(
-                brush = Brush.linearGradient(
-                    listOf(Color(0xFF3E9FC1), Color(0xFF195E78))
-                ),
-                shape = RoundedCornerShape(20.dp)
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
-    ) {
-        Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text(title, color = SanctuaryTabActive, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
-private fun SecondarySheetButton(title: String, onClick: () -> Unit) {
-    Button(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
-            .border(1.dp, Color(0xFF7CC7DE).copy(alpha = 0.6f), RoundedCornerShape(20.dp))
-    ) {
-        Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
-    }
-}
+private fun SecondarySheetButton(title: String, onClick: () -> Unit) = PrimarySheetButton(title, onClick)
 
 @Composable
 private fun BrandLogoMark(
@@ -2655,8 +2566,8 @@ private fun LanguageSettingsButton(language: AppLanguage, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCardSoft),
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+
         shape = RoundedCornerShape(20.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically,
@@ -4464,7 +4375,7 @@ internal fun TermSearchSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack,
+                        Icon(Icons.Filled.ArrowBack,
                             contentDescription = l10n.t("common.back"), tint = Color.White,
                             modifier = Modifier.size(34.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -4540,7 +4451,7 @@ internal fun <T> SearchListSheet(
                 modifier = Modifier.size(52.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = l10n.t("common.back"), tint = Color.White)
+                    Icon(Icons.Filled.ArrowBack, contentDescription = l10n.t("common.back"), tint = Color.White)
                 }
             }
             Text(title, modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
@@ -5729,7 +5640,6 @@ private fun PreciseReminderSettings() {
 private fun NotificationActionCard(title: String, subtitle: String, icon: ImageVector, trailingIcon: ImageVector, onClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-            .background(SanctuaryCardSoft).border(1.dp, Color(0xFF7E96A3), RoundedCornerShape(18.dp))
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top
     ) {
@@ -6302,7 +6212,7 @@ internal fun SleepDetailHeader(onBack: () -> Unit) {
     val strings = sanctuaryStrings()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack, modifier = Modifier.size(48.dp).background(Color.White.copy(alpha = 0.08f), CircleShape)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.t("common.back"), tint = Color.White)
+            Icon(Icons.Filled.ArrowBack, contentDescription = strings.t("common.back"), tint = Color.White)
         }
         Spacer(Modifier.weight(1f))
         Icon(Icons.Filled.Lock, contentDescription = null, tint = Color(0xFFE5C66A), modifier = Modifier.size(16.dp))

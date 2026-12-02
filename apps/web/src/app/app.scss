@@ -35,7 +35,12 @@
     radial-gradient(circle at 76% 12%, rgba(76, 182, 216, 0.24), transparent 25%),
     radial-gradient(circle at 24% 24%, rgba(229, 198, 106, 0.15), transparent 23%),
     radial-gradient(circle at 76% 74%, rgba(199, 139, 184, 0.12), transparent 27%),
-    linear-gradient(135deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.035) 42%, rgba(3, 16, 24, 0.05) 100%),
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.09),
+      rgba(255, 255, 255, 0.035) 42%,
+      rgba(3, 16, 24, 0.05) 100%
+    ),
     linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bottom) 100%);
 }
 
@@ -47,7 +52,7 @@
 }
 
 .phone-frame {
-  width: min(100%, 1720px);
+  width: min(100%, 1000px);
   margin: 0 auto;
 }
 
@@ -141,4 +146,58 @@
   }
 }
 
-.settings-nav { display:flex;justify-content:space-between;align-items:center;width:100%;min-height:64px;padding:18px;margin:12px 0;border:1px solid #63818e;border-radius:18px;background:#1b3545;color:#f1f7fa;font-size:18px;text-align:left; }
+.settings-screen {
+  width: min(100%, 760px);
+  margin: 32px auto;
+  padding: 0 12px;
+}
+.settings-screen h2 {
+  text-align: center;
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
+}
+.settings-screen p {
+  line-height: 1.65;
+  color: var(--text-soft);
+}
+.settings-screen a {
+  color: #8ee0f2;
+}
+.settings-screen > button:not(.settings-nav) {
+  min-height: 48px;
+  border: 0;
+  background: transparent;
+  color: #8ee0f2;
+  font: inherit;
+  cursor: pointer;
+}
+.settings-screen select {
+  padding: 10px;
+  border-radius: 10px;
+  background: #173849;
+  color: white;
+}
+.settings-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 64px;
+  padding: 16px 8px;
+  margin: 4px 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #f1f7fa;
+  font: inherit;
+  font-size: 18px;
+  text-align: left;
+  cursor: pointer;
+}
+.settings-nav:hover {
+  background: #ffffff08;
+}
+.settings-nav:focus-visible,
+.settings-screen > button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}

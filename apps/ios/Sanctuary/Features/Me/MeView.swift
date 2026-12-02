@@ -5,6 +5,7 @@ struct MeView: View {
     let environment: AppEnvironment
     @Environment(\.dismiss) private var dismiss
     var settingsMode = false
+    @State private var accountLanding = true
     @State private var showSettings = false
     @State private var settingsSection: String?
     @State private var showLanguagePicker = false
@@ -48,8 +49,7 @@ struct MeView: View {
                 .foregroundStyle(AppTheme.tabActive)
         }
         .foregroundStyle(.white).padding(16).frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-        .background(AppTheme.cardBackgroundSoft, in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(AppTheme.tabBorder, lineWidth: 1))
+
         .contentShape(RoundedRectangle(cornerRadius: 18))
     }
 
@@ -87,7 +87,7 @@ struct MeView: View {
                             headerAction(localization.t("settings.title"), icon: "gearshape.fill") { showSettings = true }
                         }
                     }
-                    if !settingsMode && !accountStore.isAuthenticated {
+                    if !settingsMode && !accountStore.isAuthenticated && accountLanding {
                         SanctuaryHaloAvatar().frame(width: 88, height: 88).frame(maxWidth: .infinity).padding(.vertical, 12)
                     }
                     if settingsMode {
@@ -128,7 +128,7 @@ struct MeView: View {
                                         }
                                         Spacer(minLength: 0)
                                         Image(systemName: "chevron.right").foregroundStyle(AppTheme.tabActive)
-                                    }.padding(18).frame(maxWidth: .infinity, alignment: .leading).appGlassCard(cornerRadius: 20)
+                                    }.padding(.vertical, 14).frame(maxWidth: .infinity, alignment: .leading)
                                 }.buttonStyle(.plain)
                             } else { settingsRow("settings.account") { settingsSection = "settings.account" } }
                             ForEach(["settings.general", "notifications.title", "settings.support"], id: \.self) { section in
@@ -146,7 +146,7 @@ struct MeView: View {
                         favoritesLibrary
                         ScheduledRemindersCard(environment: environment)
                     } else {
-                        AccountAccessView()
+                        AccountAccessView(onLandingChange: { accountLanding = $0 })
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -328,9 +328,9 @@ struct MeView: View {
                 .buttonStyle(SecondaryPillButtonStyle())
                 }
             }
-            .padding(18)
+            .padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .appGlassCard(cornerRadius: 24)
+
         }
     }
 
@@ -854,12 +854,11 @@ private struct MeCard<Content: View>: View {
                     .font(AppTheme.rounded(18, weight: .medium))
                     .foregroundStyle(AppTheme.cardText.opacity(0.84))
             }
-            Divider().background(AppTheme.cardText.opacity(0.25))
             content
         }
-        .padding(16)
+        .padding(.vertical, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .appGlassCard(cornerRadius: 24)
+
     }
 }
 

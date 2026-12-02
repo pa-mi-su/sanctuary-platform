@@ -5,24 +5,20 @@
 }
 
 .glass-card {
-  background: var(--glass-fill);
-  border: 1px solid var(--glass-stroke);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    inset 0 0 0 999px var(--glass-overlay),
-    0 18px 36px rgba(3, 10, 18, 0.22);
-  backdrop-filter: blur(18px);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 
 .glass-subtle {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 
 .screen-card {
   border-radius: 28px;
-  padding: 28px;
+  padding: 28px 12px;
 }
 
 .about-screen {
@@ -32,6 +28,8 @@
 
 .about-hero {
   max-width: 780px;
+  margin: 0 auto;
+  text-align: center;
 }
 
 .eyebrow {
@@ -45,8 +43,8 @@
 
 .about-hero h2 {
   margin: 0;
-  font-size: clamp(2.4rem, 5vw, 4.8rem);
-  line-height: 0.98;
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  line-height: 1.15;
   letter-spacing: -0.05em;
 }
 
@@ -144,8 +142,8 @@
 }
 
 .secondary-action {
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.08);
+  border: 0;
+  background: transparent;
 }
 
 .app-store-action {

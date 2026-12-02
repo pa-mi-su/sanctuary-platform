@@ -40,3 +40,16 @@ internal fun GuestAccountWelcome(
         }
     }
 }
+
+@Composable
+internal fun AccountPrimaryButton(title: String, busy: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(onClick = onClick, enabled = enabled && !busy, shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(containerColor = SanctuaryTabActive, contentColor = SanctuaryGradientTop),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
+        if (busy) {
+            CircularProgressIndicator(Modifier.size(18.dp), color = SanctuaryGradientTop, strokeWidth = 2.dp)
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    }
+}
