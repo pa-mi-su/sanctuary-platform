@@ -66,6 +66,43 @@ class SearchListSheetTest {
         compose.runOnIdle { assertEquals("Second", opened) }
     }
 
+    @Test fun mountingAndReopeningWithAnExistingQueryNeverSubmit() {
+        var visible by mutableStateOf(true)
+        var submits = 0
+        compose.setContent {
+            MaterialTheme {
+                if (visible) SearchListSheet(
+                    title = "Search", onBack = {}, placeholder = "Search", query = "peace",
+                    onQueryChanged = {}, onSubmit = { submits++ }, isLoading = false,
+                    error = null, emptyLabel = "Empty", items = listOf("Cached result")
+                ) { Text(it) }
+            }
+        }
+        compose.mainClock.advanceTimeBy(600)
+        compose.runOnIdle { assertEquals(0, submits); visible = false }
+        compose.waitForIdle()
+        compose.runOnIdle { visible = true }
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithText("Cached result").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, submits) }
+    }
+
+    @Test fun refreshingKeepsPopulatedResultsVisible() {
+        var loading by mutableStateOf(false)
+        compose.setContent {
+            MaterialTheme {
+                SearchListSheet(title = "Search", onBack = {}, placeholder = "Search", query = "",
+                    onQueryChanged = {}, onSubmit = {}, isLoading = loading, error = null,
+                    emptyLabel = "Empty", items = listOf("Cached result")) { Text(it) }
+            }
+        }
+        compose.onNodeWithText("Cached result").assertIsDisplayed()
+        compose.runOnIdle { loading = true }
+        compose.onNodeWithText("Cached result").assertIsDisplayed()
+        compose.runOnIdle { loading = false }
+        compose.onNodeWithText("Cached result").assertIsDisplayed()
+    }
+
     @Test fun compactSearchSupportsTypingKeyboardSubmitClearAndBack() {
         var query by mutableStateOf("")
         var submits = 0

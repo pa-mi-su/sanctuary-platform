@@ -1287,7 +1287,10 @@ private fun AuthenticatedShell(
                             NovenasCalendarScreen(
                                 mode = novenasCalendarMode,
                                 onModeChange = { novenasCalendarMode = it },
-                                onSearch = { showNovenaSearch = true },
+                                onSearch = {
+                                    showNovenaSearch = true
+                                    if (novenas.items.isEmpty() && !novenas.isLoading) onReloadNovenas()
+                                },
                                 onOpenNovena = onOpenNovena,
                                 onYearChanged = { novenaDetailYear = it },
                                 fetchNovenasInRange = fetchNovenasInRange
@@ -1302,7 +1305,10 @@ private fun AuthenticatedShell(
                             SaintsCalendarScreen(
                                 mode = saintsCalendarMode,
                                 onModeChange = { saintsCalendarMode = it },
-                                onSearch = { showSaintSearch = true },
+                                onSearch = {
+                                    showSaintSearch = true
+                                    if (saints.items.isEmpty() && !saints.isLoading) onReloadSaints()
+                                },
                                 onOpenSaint = onOpenSaint,
                                 fetchSaintsInRange = fetchSaintsInRange
                             )
@@ -4510,10 +4516,8 @@ internal fun <T> SearchListSheet(
     itemContent: @Composable (T) -> Unit
 ) {
     val l10n = sanctuaryStrings()
-    LaunchedEffect(query) {
-        delay(250)
-        onSubmit()
-    }
+    // Opening loads belong to the caller; term-query debounce belongs to the
+    // view model. A mounted search must not refresh an already populated list.
 
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
@@ -4562,14 +4566,26 @@ internal fun <T> SearchListSheet(
             modifier = Modifier.fillMaxWidth()
         )
         selectionHeader()
-        Text(
-            text = "${items.size} ${l10n.t("search.results")}",
-            color = Color.White.copy(alpha = 0.92f),
-            fontWeight = FontWeight.Medium,
-            fontSize = 17.sp
-        )
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "${items.size} ${l10n.t("search.results")}",
+                color = Color.White.copy(alpha = 0.92f),
+                fontWeight = FontWeight.Medium,
+                fontSize = 17.sp
+            )
+            Spacer(Modifier.weight(1f))
+            // Reserve the indicator's space so refreshing never shifts the list.
+            Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+                if (isLoading && items.isNotEmpty()) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.fillMaxSize().semantics { contentDescription = l10n.t("inline.loading") },
+                        strokeWidth = 2.dp, color = SanctuaryTabActive
+                    )
+                }
+            }
+        }
         when {
-            isLoading -> InlineLoading(l10n.t("inline.loading"))
+            isLoading && items.isEmpty() -> InlineLoading(l10n.t("inline.loading"))
             error != null -> Banner(error, isError = true)
             items.isEmpty() -> Text(emptyLabel, color = Color(0xFFD0DFEA))
             else -> LazyColumn(
