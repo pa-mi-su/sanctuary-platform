@@ -941,12 +941,17 @@ private struct ScheduledRemindersCard: View {
     @EnvironmentObject private var accountStore: AccountSessionStore
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var reminders = AccountReminders.shared
-    @State private var confirmingClear = false
     @State private var visible = false
     @State private var problem: String?
     var body: some View {
-        MeCard(title: localization.t("reminders.manage.title")) {
-            VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Text(localization.t("reminders.manage.title"))
+                    .font(AppTheme.rounded(24, weight: .bold)).foregroundStyle(.white)
+                Text("\(reminders.items.count)")
+                    .font(AppTheme.rounded(14, weight: .semibold)).foregroundStyle(AppTheme.subtitleText)
+            }.accessibilityElement(children: .combine)
+            VStack(alignment: .leading, spacing: 12) {
                 if reminders.legacyNotice {
                     Text(localization.t("reminders.manage.legacy")).foregroundStyle(AppTheme.subtitleText)
                     Button(localization.t("common.close")) { reminders.dismissLegacyNotice() }
@@ -955,27 +960,10 @@ private struct ScheduledRemindersCard: View {
                 if reminders.items.isEmpty {
                     Label(localization.t("reminders.manage.empty"), systemImage: "bell.slash").foregroundStyle(AppTheme.subtitleText).padding(.vertical, 12)
                 }
-                ForEach(reminders.items) { record in
-                    HStack(spacing: 12) {
-                        Button { open(record) } label: {
-                            AsyncImage(url: images[record.id]) { image in image.resizable().scaledToFill() } placeholder: {
-                                Image(systemName: "book.closed.fill").foregroundStyle(AppTheme.tabActive)
-                            }.frame(width: 56, height: 64).background(AppTheme.cardBackgroundSoft).clipShape(RoundedRectangle(cornerRadius: 12))
-                        }.buttonStyle(.plain).accessibilityLabel(record.title)
-                        VStack(alignment: .leading, spacing: 5) {
-                            Button { open(record) } label: { Text(record.title) }.buttonStyle(.plain).font(AppTheme.rounded(16, weight: .semibold)).foregroundStyle(.white)
-                            Text(localization.t("reminders.manage.daily") + " · " + record.formattedTime)
-                                .font(AppTheme.rounded(13, weight: .medium)).foregroundStyle(AppTheme.subtitleText)
-                        }
-                        Spacer(minLength: 0)
-                        ContentReminderButton(kind: record.kind, slug: record.slug, title: record.title, compact: true)
-                        Button(role: .destructive) { mutate { try await reminders.remove(record, account: accountStore) } } label: {
-                            Image(systemName: "trash").frame(width: 44, height: 44).foregroundStyle(Color(red: 1, green: 0.65, blue: 0.65))
-                        }.accessibilityLabel(localization.t("itemReminder.remove") + ": " + record.title)
-                    }.padding(12).background(AppTheme.cardBackgroundSoft, in: RoundedRectangle(cornerRadius: 16))
-                }
-                if !reminders.items.isEmpty {
-                    ReminderActionButton(title: localization.t("reminders.manage.clear"), symbol: "trash", destructive: true) { confirmingClear = true }
+                ForEach(reminders.items.sorted { ($0.hour, $0.minute, $0.title) < ($1.hour, $1.minute, $1.title) }) { record in
+                    ScheduledReminderRow(record: record, imageURL: images[record.id],
+                        onOpen: { open(record) },
+                        onRemove: { mutate { try await reminders.remove(record, account: accountStore) } })
                 }
             }.disabled(reminders.updating)
         }
@@ -996,9 +984,7 @@ private struct ScheduledRemindersCard: View {
                 else { images[record.id] = try? await environment.contentRepository.fetchPrayer(slug: record.slug, locale: locale)?.imageURL }
             }
         }
-        .confirmationDialog(localization.t("reminders.manage.confirm"), isPresented: $confirmingClear, titleVisibility: .visible) {
-            Button(localization.t("reminders.manage.clear"), role: .destructive) { mutate { try await reminders.clear(account: accountStore) } }
-        } message: { Text(localization.t("reminders.manage.body")) }
+
     }
     private func open(_ record: AccountContentReminder) {
         PushNotifications.shared.destination = URL(string: "https://mydailysanctuary.com/\(record.kind)/\(record.slug)")
@@ -1006,6 +992,59 @@ private struct ScheduledRemindersCard: View {
     private func mutate(_ action: @escaping () async throws -> Void) {
         Task { @MainActor in
             do { try await action(); problem = nil } catch { problem = error.localizedDescription }
+        }
+    }
+}
+
+private struct ScheduledReminderRow: View {
+    let record: AccountContentReminder
+    let imageURL: URL?
+    let onOpen: () -> Void
+    let onRemove: () -> Void
+    @EnvironmentObject private var localization: LocalizationManager
+    @State private var showingEditor = false
+    @State private var confirmingRemoval = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: onOpen) {
+                HStack(spacing: 13) {
+                    MeLibraryArtwork(url: imageURL, symbol: "book.closed.fill")
+                        .frame(width: 56, height: 68)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(record.title).font(AppTheme.rounded(16, weight: .semibold))
+                            .foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
+                        Label(record.formattedTime, systemImage: "clock")
+                            .font(AppTheme.rounded(14, weight: .semibold)).foregroundStyle(AppTheme.tabActive)
+                        Text(localization.t("reminders.manage.daily"))
+                            .font(AppTheme.rounded(13, weight: .medium)).foregroundStyle(AppTheme.subtitleText)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            Menu {
+                Button { showingEditor = true } label: {
+                    Label(localization.t("itemReminder.edit"), systemImage: "clock")
+                }
+                Button(role: .destructive) { confirmingRemoval = true } label: {
+                    Label(localization.t("itemReminder.remove"), systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: "ellipsis").font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(AppTheme.tabActive).frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(localization.t("reminders.manage.actions") + ": " + record.title)
+        }
+        .padding(13).frame(maxWidth: .infinity, alignment: .leading)
+        .appGlassCard(cornerRadius: 20)
+        .modifier(ContentReminderEditor(kind: record.kind, slug: record.slug, title: record.title,
+                                       showing: $showingEditor, allowsRemoval: false))
+        .confirmationDialog(localization.t("reminders.manage.removeConfirm"),
+                            isPresented: $confirmingRemoval, titleVisibility: .visible) {
+            Button(localization.t("itemReminder.remove"), role: .destructive, action: onRemove)
+            Button(localization.t("common.cancel"), role: .cancel) {}
+        } message: {
+            Text(record.title + "\n" + localization.t("reminders.manage.removeBody"))
         }
     }
 }

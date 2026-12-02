@@ -1275,10 +1275,10 @@ private fun AuthenticatedShell(
                             onOpenSaint = onOpenSaint
                         )
                     }
-                    item { HomeFeatureShelf("home.discover", listOf(HomeAction.Daily, HomeAction.Patronage, HomeAction.Intentions), ::openHomeFeature) }
-                    item { HomeSleepShelf(sleepStories) { selectedSleepStory = it } }
-                    item { HomeSleepShelf(sleepScripture, scripture = true) { selectedSleepStory = it } }
-                    item { HomeFeatureShelf("home.routines", listOf(HomeAction.Rosary, HomeAction.Prayers), ::openHomeFeature) }
+                    item(key = "discover") { HomeFeatureShelf("home.discover", listOf(HomeAction.Daily, HomeAction.Patronage, HomeAction.Intentions), ::openHomeFeature) }
+                    item(key = "stories") { HomeSleepShelf(sleepStories) { selectedSleepStory = it } }
+                    item(key = "scripture") { HomeSleepShelf(sleepScripture, scripture = true) { selectedSleepStory = it } }
+                    item(key = "routines") { HomeFeatureShelf("home.routines", listOf(HomeAction.Rosary, HomeAction.Prayers), ::openHomeFeature) }
                 }
 
                 AppTab.Novenas -> {
@@ -5949,8 +5949,12 @@ private fun ScheduledRemindersCard(onOpenNovena: (String) -> Unit, onOpenPrayer:
         images = images + fetched
     }
 
-    var confirmingClear by remember { mutableStateOf(false) }
-    MeSectionCard(title = l10n.t("reminders.manage.title")) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(l10n.t("reminders.manage.title"), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f, fill = false))
+            Text("${reminders.size}", color = SanctuaryTabInactive, fontSize = 14.sp)
+        }
         if (legacyNotice) {
             Text(l10n.t("reminders.manage.legacy"), color = Color(0xFFBAD9E4))
             OutlinedButton(onClick = { scheduler.dismissLegacyNotice(); legacyNotice = false }) { Text(l10n.t("common.close"), color = Color.White) }
@@ -5962,60 +5966,37 @@ private fun ScheduledRemindersCard(onOpenNovena: (String) -> Unit, onOpenPrayer:
             Icon(Icons.Filled.NotificationsOff, contentDescription = null, tint = Color(0xFFBAD9E4), modifier = Modifier.size(20.dp))
             Text(l10n.t("reminders.manage.empty"), color = Color(0xFFBAD9E4), fontSize = 14.sp, lineHeight = 20.sp)
         }
-        reminders.forEach { reminder ->
-            key(reminder.destination) {
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val compactActions = maxWidth < 300.dp || LocalDensity.current.fontScale > 1.3f
-                    val actions: @Composable () -> Unit = {
-                        IconButton(modifier = Modifier.size(48.dp).testTag("edit:${reminder.destination}").background(SanctuaryCardSoft, RoundedCornerShape(22.dp)).border(1.dp, SanctuaryCardBorder, RoundedCornerShape(22.dp)), enabled = !busy, onClick = {
-                            if (!scheduler.preciseTimingAllowed()) { problem = "itemReminder.exactRequired"; return@IconButton }
-                            android.app.TimePickerDialog(context, { _, hour, minute -> scope.launch {
-                                runCatching { AccountReminderSync.save(reminder.destination, reminder.title, hour, minute) }
-                                    .onSuccess { problem = null }.onFailure { problem = it.message }
-                            } }, reminder.hour, reminder.minute, android.text.format.DateFormat.is24HourFormat(context)).apply {
-                                setTitle(l10n.t("itemReminder.edit"))
-                            }.show()
-                        }) { Icon(Icons.Filled.Edit, contentDescription = l10n.t("itemReminder.edit"), tint = Color(0xFF9ADFEB)) }
-                        IconButton(modifier = Modifier.size(48.dp).testTag("delete:${reminder.destination}"), enabled = !busy, onClick = { scope.launch {
-                            runCatching { AccountReminderSync.remove(reminder.destination) }.onSuccess { problem = null }.onFailure { problem = it.message }
-                        } }) {
-                            Icon(Icons.Filled.Delete, contentDescription = l10n.t("itemReminder.remove") + ": " + reminder.title, tint = Color(0xFFFFA6A6))
-                        }
+        reminders.sortedWith(compareBy<AndroidReminderScheduler.ItemReminder> { it.hour }.thenBy { it.minute }.thenBy { it.title })
+            .forEach { reminder ->
+                key(reminder.destination) {
+                    val content = AccountReminderSync.contentKey(reminder.destination)
+                    val calendar = java.util.Calendar.getInstance().apply {
+                        set(java.util.Calendar.HOUR_OF_DAY, reminder.hour)
+                        set(java.util.Calendar.MINUTE, reminder.minute)
                     }
-                    Column(modifier = Modifier.fillMaxWidth().testTag("reminder:${reminder.destination}").clip(RoundedCornerShape(16.dp)).background(Color(0xFF243D4D)).border(1.dp, SanctuaryCardBorder, RoundedCornerShape(16.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            val image = images[reminder.destination]
-                            val key = AccountReminderSync.contentKey(reminder.destination)
-                            val open = { if (key.first == "novenas") onOpenNovena(key.second) else onOpenPrayer(key.second) }
-                            Box(Modifier.size(56.dp, 64.dp).testTag("thumbnail:${reminder.destination}").clip(RoundedCornerShape(12.dp)).background(SanctuaryCardSoft).border(1.dp, SanctuaryCardBorder, RoundedCornerShape(12.dp)).clickable(onClick = open), contentAlignment = Alignment.Center) {
-                                if (image != null) AsyncImage(model = resolveImageUrl(image), contentDescription = reminder.title,
-                                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().testTag("image:${reminder.destination}"))
-                                else Icon(Icons.Filled.MenuBook, contentDescription = reminder.title, tint = SanctuaryTabActive, modifier = Modifier.size(24.dp))
+                    ScheduledReminderRow(
+                        reminder = reminder,
+                        imageUrl = resolveImageUrl(images[reminder.destination]),
+                        formattedTime = android.text.format.DateFormat.getTimeFormat(context).format(calendar.time),
+                        waiting = timingRequired, busy = busy,
+                        onOpen = { if (content.first == "novenas") onOpenNovena(content.second) else onOpenPrayer(content.second) },
+                        onEdit = edit@{
+                            if (!scheduler.preciseTimingAllowed()) { problem = "itemReminder.exactRequired"; return@edit }
+                            showReminderTimePicker(context, reminder, l10n.t("itemReminder.edit")) { hour, minute ->
+                                scope.launch {
+                                    runCatching { AccountReminderSync.save(reminder.destination, reminder.title, hour, minute) }
+                                        .onSuccess { problem = null }.onFailure { problem = it.message }
+                                }
                             }
-                            Column(Modifier.weight(1f).testTag("text:${reminder.destination}").clickable(onClick = open), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text(reminder.title, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                val calendar = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, reminder.hour); set(java.util.Calendar.MINUTE, reminder.minute) }
-                                Text((if (timingRequired) l10n.t("reminders.manage.waiting") + " · " else "") + l10n.t("reminders.manage.daily") + " · " + android.text.format.DateFormat.getTimeFormat(context).format(calendar.time), color = Color(0xFFBAD9E4), fontSize = 13.sp)
-                            }
-                            if (!compactActions) Row { actions() }
-                        }
-                        if (compactActions) Row(Modifier.align(Alignment.End)) { actions() }
-                    }
+                        },
+                        onRemove = { scope.launch {
+                            runCatching { AccountReminderSync.remove(reminder.destination) }
+                                .onSuccess { problem = null }.onFailure { problem = it.message }
+                        } }
+                    )
                 }
             }
-        }
-        if (reminders.isNotEmpty()) OutlinedButton(onClick = { confirmingClear = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(l10n.t("reminders.manage.clear"), color = Color(0xFFFFA6A6))
-        }
     }
-    if (confirmingClear) AlertDialog(onDismissRequest = { confirmingClear = false },
-        title = { Text(l10n.t("reminders.manage.confirm")) }, text = { Text(l10n.t("reminders.manage.body")) },
-        confirmButton = { Button(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),onClick = { scope.launch {
-            runCatching { AccountReminderSync.clear() }.onSuccess { problem = null }.onFailure { problem = it.message }
-            confirmingClear = false
-        } }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9E3030))) { Text(l10n.t("reminders.manage.clear"), color = Color.White) } },
-        dismissButton = { TextButton(onClick = { confirmingClear = false }) { Text(l10n.t("common.cancel")) } })
 }
 
 
@@ -6176,7 +6157,7 @@ private fun HomeAction.editorialAsset(): String = when (this) {
 
 @Composable
 private fun HomeEditorialArtwork(asset: String, modifier: Modifier = Modifier) {
-    AsyncImage(model = "file:///android_asset/home_editorial/$asset.png", contentDescription = null,
+    StableCoverImage(url = "file:///android_asset/home_editorial/$asset.png",
         contentScale = ContentScale.Crop, modifier = modifier)
 }
 
@@ -6240,7 +6221,7 @@ internal fun HomeFeatureShelf(titleKey: String, actions: List<HomeAction>, onOpe
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val cardWidth = (maxWidth * 0.56f).coerceIn(156.dp, 240.dp)
             LazyRow(modifier = Modifier.testTag("home-shelf-" + titleKey), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(actions) { action ->
+                items(actions, key = { it.name }) { action ->
                     Column(Modifier.width(cardWidth).clickable(role = Role.Button) { onOpen(action) },
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         HomeEditorialArtwork(action.editorialAsset(), Modifier.fillMaxWidth().height(cardWidth * 0.65f).clip(RoundedCornerShape(16.dp)))
@@ -6262,10 +6243,10 @@ internal fun HomeSleepShelf(stories: List<SleepStory>, scripture: Boolean = fals
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val cardWidth = (maxWidth * 0.56f).coerceIn(156.dp, 240.dp)
             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(stories) { story ->
+                items(stories, key = { it.id }) { story ->
                     Column(Modifier.width(cardWidth).clickable(role = Role.Button) { onOpen(story) },
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        AsyncImage(model = story.imageUrl, contentDescription = null,
+                        StableCoverImage(url = story.imageUrl,
                             contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(cardWidth * 0.65f).clip(RoundedCornerShape(16.dp)))
                         Text(story.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text(strings.t(if (scripture) "sleep.scriptureReading" else "sleep.originalStory"), color = SanctuaryTabInactive, fontSize = 12.sp)
@@ -6364,7 +6345,7 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
             SanctuaryBackdrop()
             Column(Modifier.widthIn(max = 760.dp).fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 SleepDetailHeader(onDismiss)
-                AsyncImage(model = current.imageUrl, contentDescription = null, contentScale = ContentScale.Fit,
+                StableCoverImage(url = story.imageUrl, contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).aspectRatio(1.5f).clip(RoundedCornerShape(20.dp)).border(1.dp, Color(0xFFE5C66A).copy(alpha = 0.5f), RoundedCornerShape(20.dp)))
                 Text(strings.t(if (current.kind == "scripture") "sleep.scriptureReading" else "sleep.originalStory"), color = Color(0xFFE5C66A), fontSize = 12.sp)
                 Text(current.title, color = Color.White, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
