@@ -13,6 +13,7 @@ struct AppShellView: View {
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var push = PushNotifications.shared
     @State private var selectedTab: AppTab = .home
+    @State private var accountAccessRequest: AccountAccessRequest?
     @State private var bottomBarHidden = false
     @State private var keyboardVisible = false
     @State private var showAnnouncement = false
@@ -44,7 +45,10 @@ struct AppShellView: View {
             // A single custom navigation bar owns tab switching. No native TabView bar is created.
             ZStack {
                 LazyTabContent(activeTab: $selectedTab, tab: .home) {
-                    HomeView(environment: environment, isActive: selectedTab == .home, onRequireAccount: { selectedTab = .me })
+                    HomeView(environment: environment, isActive: selectedTab == .home) { destination in
+                        accountAccessRequest = AccountAccessRequest(destination: destination)
+                        selectedTab = .me
+                    }
                 }
                 LazyTabContent(activeTab: $selectedTab, tab: .novenas) {
                     NovenasCalendarView(environment: environment)
@@ -53,7 +57,8 @@ struct AppShellView: View {
                     SaintsCalendarView(environment: environment)
                 }
                 LazyTabContent(activeTab: $selectedTab, tab: .me) {
-                    MeView(environment: environment)
+                    MeView(environment: environment, accountAccessRequest: accountAccessRequest)
+                        .id(accountAccessRequest?.id)
                 }
             }
             // Keep content above the bar, including calendar search actions.
@@ -64,6 +69,14 @@ struct AppShellView: View {
         // Hiding the custom bar resizes the navigation content during a push.
         // Keep the newly exposed safe-area/container surface opaque throughout it.
         .background(AppTheme.gradientBottom.ignoresSafeArea())
+        .onChange(of: selectedTab) { tab in
+            if tab != .me { accountAccessRequest = nil }
+        }
+        .onChange(of: accountStore.isAuthenticated) { authenticated in
+            guard authenticated, accountAccessRequest != nil else { return }
+            accountAccessRequest = nil
+            selectedTab = .home
+        }
         .onPreferenceChange(SanctuaryBottomBarHiddenKey.self) { bottomBarHidden = $0 }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }

@@ -1,6 +1,16 @@
 import SwiftUI
 import Combine
 
+struct AccountAccessRequest: Identifiable {
+    enum Destination: Equatable {
+        case login
+        case register
+    }
+
+    let id = UUID()
+    let destination: Destination
+}
+
 private enum AccountAccessStep: Equatable {
     case landing
     case login
