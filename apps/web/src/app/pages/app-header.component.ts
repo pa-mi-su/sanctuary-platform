@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, ElementRef, inject, input, output, viewChild } from '@angular/core';
 
 type AppTab =
   | 'home'
@@ -17,43 +17,44 @@ type AppLanguage = 'en' | 'es' | 'pl';
   selector: 'app-header',
   standalone: true,
   styleUrl: './app-header.component.scss',
+  host: { '(document:click)': 'closeMenuOutside($event)' },
   template: `
-    <nav class="primary-nav glass-card" aria-label="Primary">
+    <nav class="primary-nav" aria-label="Primary">
       <div class="primary-nav__tabs">
         <button
           class="tab"
-          [class.active]="currentTab() === 'home'"
+          [attr.aria-current]="currentTab() === 'home' ? 'page' : null"
           type="button"
           (click)="navigate.emit('home')"
         >
-          <span class="tab-icon">⌂</span>
+          <span class="tab-icon" aria-hidden="true">⌂</span>
           <span>{{ t('Home', 'Inicio', 'Start') }}</span>
         </button>
         <button
           class="tab"
-          [class.active]="currentTab() === 'novenas'"
+          [attr.aria-current]="currentTab() === 'novenas' ? 'page' : null"
           type="button"
           (click)="navigate.emit('novenas')"
         >
-          <span class="tab-icon">☰</span>
+          <span class="tab-icon" aria-hidden="true">☰</span>
           <span>{{ t('Novenas', 'Novenas', 'Nowenny') }}</span>
         </button>
         <button
           class="tab"
-          [class.active]="currentTab() === 'saints'"
+          [attr.aria-current]="currentTab() === 'saints' ? 'page' : null"
           type="button"
           (click)="navigate.emit('saints')"
         >
-          <span class="tab-icon">♁</span>
-          <span>{{ t('Saints', 'Santos', 'Swieci') }}</span>
+          <span class="tab-icon" aria-hidden="true">♁</span>
+          <span>{{ t('Saints', 'Santos', 'Święci') }}</span>
         </button>
         <button
           class="tab"
-          [class.active]="isAuthenticated() ? currentTab() === 'me' : currentTab() === 'auth'"
+          [attr.aria-current]="currentTab() === (isAuthenticated() ? 'me' : 'auth') ? 'page' : null"
           type="button"
           (click)="navigate.emit(isAuthenticated() ? 'me' : 'auth')"
         >
-          <span class="tab-icon">{{ isAuthenticated() ? '●' : '◉' }}</span>
+          <span class="tab-icon" aria-hidden="true">{{ isAuthenticated() ? '●' : '◉' }}</span>
           @if (isAuthenticated()) {
             <span class="tab-label">{{ t('Me', 'Yo', 'Ja') }}</span>
           } @else {
@@ -69,27 +70,39 @@ type AppLanguage = 'en' | 'es' | 'pl';
 
       <div
         class="primary-nav__actions"
-        [class.primary-nav__actions--authenticated]="isAuthenticated()"
       >
-        <details #menu>
-          <summary class="pill-button">
-            ☰ {{ t('Menu', 'Menú', 'Menu') }} {{ unread() ? '●' : '' }}
+        <details #menu (keydown.escape)="menu.open = false; menu.querySelector('summary')?.focus()">
+          <summary>
+            <span aria-hidden="true">☰</span>
+            <span>{{ t('Menu', 'Menú', 'Menu') }}</span>
+            @if (isAuthenticated() && unread()) { <span class="unread-dot" aria-hidden="true"></span> }
           </summary>
-          <button class="pill-button" (click)="menu.open = false; openInbox.emit()">
-            {{ t('Announcements', 'Anuncios', 'Ogłoszenia') }} {{ unread() ? '●' : '' }}
-          </button>
-          <button class="pill-button" (click)="menu.open = false; openSettings.emit()">
-            {{ t('Settings', 'Ajustes', 'Ustawienia') }}
-          </button>
-          <button class="pill-button" (click)="menu.open = false; navigate.emit('about')">
-            {{ t('About & Help', 'Acerca de y ayuda', 'O aplikacji i pomoc') }}
-          </button>
+          <div class="nav-popover">
+            @if (isAuthenticated()) {
+              <button type="button" (click)="menu.open = false; openInbox.emit()">
+                {{ t('Announcements', 'Anuncios', 'Ogłoszenia') }} {{ unread() ? '●' : '' }}
+              </button>
+            }
+            <button type="button" (click)="menu.open = false; openSettings.emit()">
+              {{ t('Settings', 'Ajustes', 'Ustawienia') }}
+            </button>
+            <button type="button" (click)="menu.open = false; navigate.emit('about')">
+              {{ t('About & Help', 'Acerca de y ayuda', 'O aplikacji i pomoc') }}
+            </button>
+          </div>
         </details>
       </div>
     </nav>
   `,
 })
 export class AppHeaderComponent {
+  private readonly hostElement = inject(ElementRef<HTMLElement>);
+  private readonly menu = viewChild<ElementRef<HTMLDetailsElement>>('menu');
+  protected closeMenuOutside(event: MouseEvent): void {
+    const menu = this.menu()?.nativeElement;
+    if (menu?.open && !this.hostElement.nativeElement.contains(event.target as Node)) menu.open = false;
+  }
+
   readonly openSettings = output<void>();
   readonly openInbox = output<void>();
   readonly unread = input(false);

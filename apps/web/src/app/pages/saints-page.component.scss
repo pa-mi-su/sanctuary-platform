@@ -1,3 +1,5 @@
+@use 'open-page';
+
 :host {
   display: block;
   width: 100%;
@@ -552,3 +554,7 @@
     max-width: 280px;
   }
 }
+
+@include open-page.surface;
+@include open-page.catalog;
+@include open-page.calendar;

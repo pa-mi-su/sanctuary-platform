@@ -1,3 +1,5 @@
+@use 'open-page';
+
 :host {
   display: block;
   width: 100%;
@@ -451,4 +453,15 @@
 .me-screen {
   max-width: 900px;
   margin: 0 auto;
+}
+
+@include open-page.surface;
+
+.linked-card.glass-subtle, .stat-card.glass-subtle {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--glass-stroke);
+  box-shadow: none;
+  padding-inline: 0;
 }

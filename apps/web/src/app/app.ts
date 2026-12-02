@@ -2,7 +2,7 @@ import { EdgeBackDirective } from './core/navigation/edge-back.directive';
 import { AnnouncementsPageComponent } from './pages/announcements-page.component';
 import { AnnouncementInboxService } from './core/state/announcement-inbox.service';
 import { RouterOutlet } from '@angular/router';
-import { Component, Injector, inject, signal } from '@angular/core';
+import { Component, Injector, effect, inject, signal } from '@angular/core';
 import { HomePageComponent } from './pages/home-page.component';
 import { AppHeaderComponent } from './pages/app-header.component';
 import { AppFooterComponent } from './pages/app-footer.component';
@@ -56,12 +56,29 @@ export class App {
   }
   protected settingsSection = signal<string | null>(null);
   protected overlay = signal<'settings' | 'announcements' | null>(
-    typeof window !== 'undefined' && window.location.pathname.startsWith('/announcements')
+    typeof window !== 'undefined' && /^\/announcements(?:\/|$)/.test(window.location.pathname)
       ? 'announcements'
       : null,
   );
   protected requestedAnnouncement =
     typeof window !== 'undefined' ? window.location.pathname.split('/')[2] || '' : '';
+  private hasAuthenticated = false;
+  constructor() {
+    if (this.isAdmin) return;
+    effect(() => {
+      if (this.facade.isAuthenticated()) {
+        this.hasAuthenticated = true;
+      } else if (this.hasAuthenticated && this.overlay() === 'announcements') {
+        this.requestedAnnouncement = '';
+        this.overlay.set(null);
+      }
+    });
+  }
+  protected openAnnouncements(): void {
+    if (!this.facade.isAuthenticated()) return;
+    this.requestedAnnouncement = '';
+    this.overlay.set('announcements');
+  }
   protected get inbox() {
     return this.injector.get(AnnouncementInboxService);
   }

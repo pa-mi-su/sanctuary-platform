@@ -1,4 +1,5 @@
 import { Subject, of } from 'rxjs';
+import { signal } from '@angular/core';
 import { SanctuaryApiService, NovenaDetail, UserNovenaCommitment } from './core/api/sanctuary-api.service';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -58,6 +59,37 @@ describe('App', () => {
       expect(page.querySelector('[data-season]')).toBeNull();
       expect(page.querySelectorAll('.calendar-day').length).toBeGreaterThan(0);
     }
+  });
+
+  it('keeps announcement controls and a direct inbox link hidden when signed out', () => {
+    window.history.replaceState({}, '', '/announcements/11111111-1111-4111-8111-111111111111');
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-announcements-page')).toBeNull();
+    expect(root.querySelector('.home-heading .bell')).toBeNull();
+    const menu = root.querySelector('app-header details') as HTMLDetailsElement;
+    menu.open = true;
+    expect(menu.textContent).not.toContain('Announcements');
+    expect(menu.textContent).toContain('Settings');
+  });
+
+  it('opens the inbox for a signed-in member and closes it on sign-out', () => {
+    const facade = TestBed.inject(AppShellFacade);
+    const member = signal(true);
+    vi.spyOn(facade, 'isAuthenticated').mockImplementation(member);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const bell = root.querySelector('.home-heading .bell') as HTMLButtonElement;
+    expect(bell).not.toBeNull();
+    bell.click();
+    fixture.detectChanges();
+    expect(root.querySelector('app-announcements-page')).not.toBeNull();
+    member.set(false);
+    fixture.detectChanges();
+    expect(root.querySelector('app-announcements-page')).toBeNull();
+    expect(root.querySelector('.home-heading .bell')).toBeNull();
   });
 
   it('opens Daily Readings when liturgical data is unavailable', () => {

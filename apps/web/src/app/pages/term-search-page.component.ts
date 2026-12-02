@@ -7,11 +7,11 @@ type AppLanguage = 'en' | 'es' | 'pl';
 @Component({
   selector: 'app-term-search-page',
   standalone: true,
-  styleUrl: './novenas-page.component.scss',
+  styleUrls: ['./novenas-page.component.scss', './term-search-page.component.scss'],
   template: `
-    <section class="screen-card glass-card">
+    <section class="screen-card glass-card term-directory">
       <div class="screen-header">
-        <button class="circle-button" type="button" (click)="goHome.emit()">‹</button>
+        <button class="circle-button" type="button" [attr.aria-label]="t('Back to Home', 'Volver a Inicio', 'Wróć na stronę startową')" (click)="goHome.emit()">‹</button>
         <div>
           <h2>{{ mode() === 'patronage' ? t('Patronage', 'Patrocinios', 'Patronaty') : t('Intentions', 'Intenciones', 'Intencje') }}</h2>
           <p class="meta-text">{{ resultsLabel() }}</p>
@@ -42,7 +42,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
                 <div class="content-card__media term-thumbnail" [class.stacked]="previewImageUrls(term).length > 1">
                   @if (previewImageUrls(term).length) {
                     @for (url of previewImageUrls(term); track url) {
-                      <img [src]="url" alt="" />
+                      <img [src]="url" alt="" loading="lazy" decoding="async" />
                     }
                   } @else {
                     <span class="content-card__fallback">{{ mode() === 'patronage' ? '♔' : '♥' }}</span>

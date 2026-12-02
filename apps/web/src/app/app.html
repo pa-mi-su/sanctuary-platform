@@ -154,13 +154,13 @@
         [isAuthenticated]="facade.isAuthenticated()"
         (navigate)="overlay.set(null); facade.handlePrimaryNavigate($event)"
         (openSettings)="settingsSection.set(null); overlay.set('settings')"
-        (openInbox)="requestedAnnouncement = ''; overlay.set('announcements')"
-        [unread]="inbox.unread()"
+        (openInbox)="openAnnouncements()"
+        [unread]="facade.isAuthenticated() && inbox.unread()"
         (selectLanguage)="facade.setLanguage($event)"
         (logout)="facade.logout()"
       />
 
-      @if (overlay() === 'announcements') {
+      @if (overlay() === 'announcements' && facade.isAuthenticated()) {
         <app-announcements-page
           [requestedId]="requestedAnnouncement"
           [language]="facade.language()"
@@ -249,11 +249,11 @@
           <app-home-page
             [isAuthenticated]="facade.isAuthenticated()"
             (requireAccount)="facade.openAuthenticationFromPrompt($event)"
-            [unread]="inbox.unread()"
+            [unread]="facade.isAuthenticated() && inbox.unread()"
             [obscured]="
               !!facade.saintDetail() || !!facade.prayerDetail() || !!facade.novenaDetail()
             "
-            (openInbox)="requestedAnnouncement = ''; overlay.set('announcements')"
+            (openInbox)="openAnnouncements()"
             (openSaint)="facade.openSaintDetail($event)"
             [isEnglish]="facade.isEnglish()"
             [currentLanguage]="facade.language()"

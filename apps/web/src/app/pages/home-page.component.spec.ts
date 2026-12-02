@@ -50,6 +50,9 @@ describe('Web Home carousel', () => {
     let openedSaint = ''; c.openSaint.subscribe(s => openedSaint = s.slug);
     (root.querySelector('.hero-link') as HTMLButtonElement).click(); expect(openedSaint).toBe(c.saint()!.slug);
     expect(root.querySelector('.label.gold')?.textContent).toContain('Featured Saint');
+    expect(root.querySelector('.saint-artwork img')).not.toBeNull();
+    expect(root.querySelector('.saint-artwork button')).toBeNull();
+    expect(root.querySelector('.saint-slide .hero-caption button')?.textContent).toContain('Meet this saint');
     fixture.destroy();
   });
   it('does not open a destination from the click synthesized after a swipe', () => {
