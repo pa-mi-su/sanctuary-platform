@@ -8,9 +8,15 @@
   "versioning": "Enabled",
   "encryption": "AES256",
   "publicAccessBlocked": true,
-  "contentTaskRoles": ["sanctuary-api-dev-task", "sanctuary-api-prod-task"],
-  "activationEnabled": false,
-  "contentCopied": false,
+  "contentTaskRoles": [
+    "sanctuary-api-dev-task",
+    "sanctuary-api-prod-task"
+  ],
+  "contentCopied": true,
   "sourceAndProductionDatabasesChanged": false,
-  "nextStep": "Deploy with shared storage disabled, copy and verify the DEV library once, then activate DEV. The compatible production release will use the same bucket."
+  "nextStep": "Production remains unchanged. Review the DEV verification receipts and complete device smoke testing before approving a separate production activation.",
+  "activation": {
+    "dev": true,
+    "production": false
+  }
 }

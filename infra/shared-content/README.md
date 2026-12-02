@@ -24,7 +24,14 @@ roles granting only content-object read/write and bucket listing. It grants no p
 access, delete permission, database access, or access to other buckets. CloudFormation
 retains the bucket if the stack is deleted. Existing API task roles retain their other policies.
 
-## One-time cutover
+## DEV cutover completed
+
+DEV now serves the shared S3 library. The repository default remains disabled and only
+the DEV environment override is enabled. Production has not switched. See
+[copy](dev-copy-receipt.json), [readback](dev-readback-receipt.json),
+[API verification](dev-api-verification.json), and [activation](dev-activation-receipt.json).
+
+## One-time cutover procedure (audit reference)
 
 1. Set repository variable `SHARED_SLEEP_CONTENT_BUCKET` to the bucket output. Leave
    `SHARED_SLEEP_CONTENT_ENABLED` false. Deploy this API/Admin branch to DEV.
@@ -41,12 +48,13 @@ retains the bucket if the stack is deleted. Existing API task roles retain their
    and refuses activation if those source records changed, so no edits are silently lost.
    If source edits are necessary, complete them before initialization instead. A changed
    source after copying requires a reviewed reconciliation before activation.
-4. Set `SHARED_SLEEP_CONTENT_ENABLED=true`, then deploy DEV. API catalog reads and
+4. Set `SHARED_SLEEP_CONTENT_ENABLED=true` in the **DEV environment only**, keeping the
+   repository/production default false, then deploy DEV. API catalog reads and
    Admin sleep edits now use S3. Check covers, protected narration/seek, public previews,
    drafts, and publishing. Empty/unreachable shared storage fails closed; it never
    silently substitutes different DEV/PROD content.
-5. When the compatible API is released to production, its deployment reads the same
-   repository bucket/enabled variables. No content import, ZIP transfer, or mobile build
+5. After a separate production approval, release the compatible API and enable the
+   **production environment** flag. Its deployment uses the same repository bucket. No content import, ZIP transfer, or mobile build
    is required. Production users retain their own accounts, favorites, and progress.
 
 Before step 5, compare any production-only sleep entries/recordings with the chosen DEV
