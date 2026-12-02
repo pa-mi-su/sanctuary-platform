@@ -14,6 +14,7 @@ struct HomeView: View {
     @State private var inboxDestination: URL?
     @EnvironmentObject private var localization: LocalizationManager
 
+    @State private var sleepCatalogScope: String?
     @State private var sleepStories: [SleepStory] = []
     @State private var sleepScripture: [SleepStory] = []
     @State private var selectedSleepStory: SleepStory?
@@ -174,13 +175,20 @@ struct HomeView: View {
                 SaintDetailView(contentRepository: environment.contentRepository, saint: saint)
             }
             .task(id: "\(localization.language.rawValue)-\(accountStore.isAuthenticated)-\(accountStore.profile?.userID ?? "")-\(isActive)") {
-                sleepStories = []; sleepScripture = []
+                let scope = "\(localization.language.rawValue)-\(accountStore.isAuthenticated)-\(accountStore.profile?.userID ?? "")"
+                if sleepCatalogScope != scope {
+                    sleepStories = []; sleepScripture = []; selectedSleepStory = nil
+                    sleepCatalogScope = scope
+                }
                 guard isActive else { selectedSleepStory = nil; return }
                 let token = accountStore.isAuthenticated ? await accountStore.authorizationToken() : nil
                 async let stories = try? environment.apiClient.listSleepStories(locale: localization.language.contentLocale, token: token)
                 async let scripture = try? environment.apiClient.listSleepStories(locale: localization.language.contentLocale, kind: "scripture", token: token)
-                sleepStories = (await stories ?? []).filter { $0.kind != "scripture" }
-                sleepScripture = (await scripture ?? []).filter { $0.kind == "scripture" }
+                let loadedStories = await stories
+                let loadedScripture = await scripture
+                guard !Task.isCancelled, sleepCatalogScope == scope else { return }
+                if let loadedStories { sleepStories = loadedStories.filter { $0.kind != "scripture" } }
+                if let loadedScripture { sleepScripture = loadedScripture.filter { $0.kind == "scripture" } }
             }
             .fullScreenCover(item: $selectedSleepStory) { story in
                 SleepStoryPlayer(story: story, environment: environment)
@@ -262,8 +270,7 @@ struct HomeView: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 Group {
                                     if let url = URL(string: story.imageUrl), url.scheme == "https" {
-                                        AsyncImage(url: url) { image in image.resizable().scaledToFill() }
-                                            placeholder: { AppTheme.cardBackgroundSoft }
+                                        SleepCoverImage(url: url, contentMode: .fill)
                                     } else {
                                         AppTheme.cardBackgroundSoft.overlay { Image(systemName: "moon.stars").foregroundStyle(AppTheme.glowGold) }
                                     }
@@ -726,8 +733,7 @@ private struct SleepStoryPlayer: View {
                         Spacer(minLength: 16)
                         Label(localization.t("sleep.membersTitle"), systemImage: "lock.fill").font(.caption).foregroundStyle(AppTheme.glowGold)
                     }
-                    AsyncImage(url: URL(string: current.imageUrl)) { image in image.resizable().scaledToFit() }
-                        placeholder: { AppTheme.cardBackgroundSoft }
+                    SleepCoverImage(url: URL(string: story.imageUrl), contentMode: .fit)
                         .frame(width: max(0, min(viewport.size.width, 760) - 40), height: min(360, max(0, min(viewport.size.width, 760) - 40) / 1.5))
                         .background(AppTheme.cardBackgroundSoft).clipShape(RoundedRectangle(cornerRadius: 20))
                         .overlay(RoundedRectangle(cornerRadius: 20).stroke(AppTheme.glowGold.opacity(0.5), lineWidth: 1))

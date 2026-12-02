@@ -171,10 +171,6 @@ struct ContentReminderButton: View {
     @ObservedObject private var reminders = AccountReminders.shared
     @State private var accountRequired = false
     @State private var showing = false
-    @State private var time = Date(timeIntervalSince1970: 8 * 3600)
-    @State private var saving = false
-    @State private var loadingTime = false
-    @State private var problem: String?
     private var record: AccountContentReminder? { reminders.items.first { $0.kind == kind && $0.slug == slug } }
 
     var body: some View {
@@ -191,6 +187,28 @@ struct ContentReminderButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel(localization.t(record != nil ? "itemReminder.edit" : "itemReminder.add"))
         .accountRequiredPrompt(isPresented: $accountRequired, onAuthenticated: { showing = true })
+        .modifier(ContentReminderEditor(kind: kind, slug: slug, title: title, showing: $showing))
+    }
+}
+
+/// Shared by detail-page buttons and the Scheduled reminders overflow menu.
+struct ContentReminderEditor: ViewModifier {
+    let kind: String
+    let slug: String
+    let title: String
+    @Binding var showing: Bool
+    var allowsRemoval = true
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var accountStore: AccountSessionStore
+    @ObservedObject private var reminders = AccountReminders.shared
+    @State private var time = Date(timeIntervalSince1970: 8 * 3600)
+    @State private var saving = false
+    @State private var loadingTime = false
+    @State private var problem: String?
+    private var record: AccountContentReminder? { reminders.items.first { $0.kind == kind && $0.slug == slug } }
+
+    func body(content: Content) -> some View {
+        content
         .onChange(of: accountStore.isAuthenticated) { authenticated in if !authenticated { showing = false } }
         .task { await reminders.refresh(account: accountStore) }
         .onChange(of: showing) { visible in if visible { loadingTime = true; Task {
@@ -215,7 +233,7 @@ struct ContentReminderButton: View {
                             let parts = clock.dateComponents([.hour, .minute], from: time)
                             try await reminders.save(AccountContentReminder(kind: kind, slug: slug, title: title, hour: parts.hour ?? 8, minute: parts.minute ?? 0), account: accountStore)
                         } }
-                        if let record {
+                        if allowsRemoval, let record {
                             ReminderActionButton(title: localization.t("itemReminder.remove"), symbol: "trash", destructive: true) {
                                 mutate { try await reminders.remove(record, account: accountStore) }
                             }
