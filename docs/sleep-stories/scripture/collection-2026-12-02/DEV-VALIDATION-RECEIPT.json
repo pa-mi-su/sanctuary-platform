@@ -1,0 +1,23 @@
+{
+  "stage": "dev",
+  "mode": "validate",
+  "entries": 7,
+  "inserted": 0,
+  "covers": 7,
+  "status": "draft",
+  "audio": false,
+  "publicCatalogUnchanged": true,
+  "verified": true,
+  "taskArn": "arn:aws:ecs:us-east-1:160885294528:task/sanctuary-dev/5007e5a7ab7c461eb4aee9da4611ee63",
+  "bundleSha256": "d782ad8b857e2256faa97d3f6330133e7fb7142ea36f354b16724a9f685037a3",
+  "verifiedAt": "2026-12-02T19:04:01Z",
+  "drafts": [
+    "VERIFIED_DRAFT keeper-of-the-night cover=14c76a5b-56f5-3ae3-9e96-a4c60a6cfd9d sha256=b8a9e60669b947463bb90acfd296db24a32a0a04af341225cd4b90dac64b36dd",
+    "VERIFIED_DRAFT at-night-in-the-house-of-the-lord cover=9007ada3-c41f-3e1a-8956-7330eae6c036 sha256=8d530276adcf9cc44508f161239961150b2bd313f61e03e152cf54a7314912db",
+    "VERIFIED_DRAFT known-and-held cover=9419d5bf-fb75-38cf-87bb-e216f5ce1483 sha256=0ca73efd3bffe26f00043e2f07fe7b61d76d3058dba8e8ad20b12dcd877cb7ac",
+    "VERIFIED_DRAFT my-soul-rests-in-god cover=97302da8-2395-38c0-86ed-b3209806e53e sha256=7fde20b4a630ca819f2bb6b3ba435f47b3e8e56f489b7d8a0d9db011ea4c2625",
+    "VERIFIED_DRAFT lilies-of-the-field cover=05fc55c0-21f8-39a0-9230-df7ac6ffe0ee sha256=c19c039184f7a41e6b499a2e02b2c28875f87f972f30dc80655401121889103e",
+    "VERIFIED_DRAFT peace-i-leave-with-you cover=6642a779-2dea-3137-baa6-8d1d41593477 sha256=56b0d9252f988b547ded4b87f224500ea2201b759b9f3ac40db09dbfc94ab220",
+    "VERIFIED_DRAFT remain-in-my-love cover=5eb6cd16-8295-37fc-8bd8-716d88c13a7a sha256=15e018d0f6f1ef08990e7f8c77bd3ffa852b6c41817b99f013001a1d29b80fee"
+  ]
+}

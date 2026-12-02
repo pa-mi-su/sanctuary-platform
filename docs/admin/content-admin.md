@@ -100,3 +100,11 @@ Production's pre-admin task definition used the shared `ecsTaskExecutionRole`, d
 
 
 Live verification also caught a stale cached homepage referencing an old JavaScript bundle deleted by `s3 sync --delete`. Web deployments now retain previous bundles, exclude `index.html` from the initial asset sync, and publish that entry page last with `no-cache` before invalidation. This keeps cached pages and existing sessions usable while a new release uploads. Old-bundle retention is intentional; lifecycle cleanup can be designed separately. The current production cache was refreshed once the new assets were fully uploaded.
+
+## Moving the sleep library between environments
+
+Use **Content releases** to export selected Sleep Stories/Scripture with private media,
+review the package in the destination Admin, apply it transactionally, or roll it back.
+New entries arrive as drafts and existing destination availability is retained. See
+[Content release workflow](content-releases.md) for deployment prerequisites, limits,
+conflict handling, and the DEV-to-production steps.
