@@ -88,7 +88,8 @@ data class TermSearchUiState(
     val saints: List<SaintSummary> = emptyList(),
     val isLoading: Boolean = false,
     val query: String = "",
-    val error: String? = null
+    val error: String? = null,
+    val loadedQuery: String? = null
 )
 
 data class ContentDetailUiState<T>(
@@ -201,6 +202,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val intentionTerms: StateFlow<TermSearchUiState> = _intentionTerms.asStateFlow()
 
     private val _patronageTerms = MutableStateFlow(TermSearchUiState())
+    private val intentionRequests = TermSearchRequests(viewModelScope, _intentionTerms, repository::searchIntentionTerms)
+    private val patronageRequests = TermSearchRequests(viewModelScope, _patronageTerms, repository::searchPatronageTerms)
     val patronageTerms: StateFlow<TermSearchUiState> = _patronageTerms.asStateFlow()
 
     private val _prayers = MutableStateFlow(ContentListUiState<PrayerSummary>())
@@ -667,11 +670,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateIntentionTermQuery(query: String) {
-        _intentionTerms.update { it.copy(query = query, selectedTerm = null, novenas = emptyList(), saints = emptyList()) }
+        if (_intentionTerms.value.query == query) return
+        _intentionTerms.update { it.copy(query = query, selectedTerm = null, novenas = emptyList(), saints = emptyList(), isLoading = false, error = null) }
+        intentionRequests.load(debounce = true)
     }
 
     fun updatePatronageTermQuery(query: String) {
-        _patronageTerms.update { it.copy(query = query, selectedTerm = null, novenas = emptyList(), saints = emptyList()) }
+        if (_patronageTerms.value.query == query) return
+        _patronageTerms.update { it.copy(query = query, selectedTerm = null, novenas = emptyList(), saints = emptyList(), isLoading = false, error = null) }
+        patronageRequests.load(debounce = true)
     }
 
     fun refreshDailyFeaturedSaint(items: List<SaintSummary> = featuredSaintCatalog) {
@@ -762,40 +769,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadIntentionTerms() {
-        viewModelScope.launch {
-            _intentionTerms.update { it.copy(isLoading = true, error = null) }
-            runCatching {
-                repository.searchIntentionTerms(_intentionTerms.value.query)
-            }.onSuccess { terms ->
-                _intentionTerms.update { it.copy(terms = terms, isLoading = false, error = null) }
-            }.onFailure { failure ->
-                _intentionTerms.update { it.copy(isLoading = false, error = failure.message) }
-            }
-        }
+        intentionRequests.load()
     }
 
     fun loadPatronageTerms() {
-        viewModelScope.launch {
-            _patronageTerms.update { it.copy(isLoading = true, error = null) }
-            runCatching {
-                repository.searchPatronageTerms(_patronageTerms.value.query)
-            }.onSuccess { terms ->
-                _patronageTerms.update { it.copy(terms = terms, isLoading = false, error = null) }
-            }.onFailure { failure ->
-                _patronageTerms.update { it.copy(isLoading = false, error = failure.message) }
-            }
-        }
+        patronageRequests.load()
     }
 
     fun clearSelectedIntentionTerm() {
+        val previous = _intentionTerms.value
         _intentionTerms.update { it.copy(selectedTerm = null, novenas = emptyList(), saints = emptyList()) }
+        // A term may have been opened while its query debounce was pending.
+        if (previous.selectedTerm != null && previous.loadedQuery != previous.query) intentionRequests.load()
     }
 
     fun clearSelectedPatronageTerm() {
+        val previous = _patronageTerms.value
         _patronageTerms.update { it.copy(selectedTerm = null, novenas = emptyList(), saints = emptyList()) }
+        // A term may have been opened while its query debounce was pending.
+        if (previous.selectedTerm != null && previous.loadedQuery != previous.query) patronageRequests.load()
     }
 
     fun selectIntentionTerm(term: SearchTerm, onSingleNovena: (String) -> Unit) {
+        intentionRequests.cancel()
         viewModelScope.launch {
             _intentionTerms.update { it.copy(selectedTerm = term, isLoading = true, error = null, novenas = emptyList()) }
             runCatching {
@@ -814,6 +810,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectPatronageTerm(term: SearchTerm, onSingleSaint: (String) -> Unit) {
+        patronageRequests.cancel()
         viewModelScope.launch {
             _patronageTerms.update { it.copy(selectedTerm = term, isLoading = true, error = null, saints = emptyList()) }
             runCatching {
