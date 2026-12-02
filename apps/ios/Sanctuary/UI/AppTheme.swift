@@ -252,8 +252,7 @@ struct NavigationCardButton: View {
                 Image(systemName: "chevron.right").foregroundStyle(AppTheme.tabActive)
             }
             .padding(18).frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-            .background(AppTheme.cardBackground).clipShape(RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius: 20).stroke(AppTheme.purpleOutline.opacity(0.6), lineWidth: 1))
+            .contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
 }

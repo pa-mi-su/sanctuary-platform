@@ -9,6 +9,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -22,23 +24,22 @@ class StableCoverImageTest {
         var url by mutableStateOf(asset)
         var visible by mutableStateOf(true)
         compose.setContent {
-            if (visible) StableCoverImage(url, ContentScale.Crop, Modifier.size(120.dp).testTag("cover"))
+            if (visible) StableCoverImage(url, ContentScale.Crop, Modifier.size(120.dp).background(Color.Magenta).testTag("cover"))
         }
-        // The local artwork is asynchronous on the first load.
-        compose.waitUntil(10_000) {
+        fun center(): Color {
             val pixels = compose.onNodeWithTag("cover").captureToImage().toPixelMap()
-            val color = pixels[40,40]
-            color.alpha > 0f && color.red > 0.02f && color.red < 0.98f
-                && kotlin.math.abs(color.red - color.blue) > 0.01f
+            return pixels[pixels.width / 2, pixels.height / 2]
         }
-        val before = compose.onNodeWithTag("cover").captureToImage().toPixelMap()[40,40]
+        // A bright sentinel makes an empty painter distinguishable from the real image.
+        compose.waitUntil(10_000) { center() != Color.Magenta }
+        val before = center()
         compose.runOnIdle { url = "file:///does-not-exist.png" }
         compose.waitForIdle()
-        assertEquals(before, compose.onNodeWithTag("cover").captureToImage().toPixelMap()[40,40])
+        assertEquals(before, center())
         compose.runOnIdle { visible = false; url = asset }
         compose.waitForIdle()
         compose.runOnIdle { visible = true }
         compose.waitForIdle()
-        assertTrue(compose.onNodeWithTag("cover").captureToImage().toPixelMap()[40,40].alpha > 0f)
+        assertEquals(before, center())
     }
 }

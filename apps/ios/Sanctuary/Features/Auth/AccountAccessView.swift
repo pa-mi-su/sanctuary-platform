@@ -29,6 +29,8 @@ struct AccountAccessView: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var accountStore: AccountSessionStore
 
+    var onLandingChange: (Bool) -> Void = { _ in }
+
     @State private var authTask: Task<Void, Never>?
     @State private var step: AccountAccessStep
     @State private var loginEmail = ""
@@ -50,7 +52,8 @@ struct AccountAccessView: View {
     @State private var isResetPasswordConfirmationVisible = false
     @FocusState private var focusedField: AccountAccessField?
 
-    init(startAtRegistration: Bool = false, startAtLogin: Bool = false) {
+    init(startAtRegistration: Bool = false, startAtLogin: Bool = false, onLandingChange: @escaping (Bool) -> Void = { _ in }) {
+        self.onLandingChange = onLandingChange
         let initialStep: AccountAccessStep = startAtRegistration ? .register : (startAtLogin ? .login : .landing)
         _step = State(initialValue: initialStep)
     }
@@ -60,24 +63,30 @@ struct AccountAccessView: View {
     }
 
     var body: some View {
-        VStack(alignment: step == .landing ? .center : .leading, spacing: 18) {
+        VStack(alignment: .center, spacing: 18) {
             if step != .landing {
-                Text(copy("Sanctuary account", "Cuenta de Sanctuary", "Konto Sanctuary"))
-                    .font(AppTheme.rounded(16, weight: .bold))
-                    .foregroundStyle(AppTheme.tabActive)
+                Button(action: goBack) {
+                    Label(copy("Back", "Atrás", "Powrót"), systemImage: "arrow.left")
+                        .font(AppTheme.rounded(16, weight: .semibold))
+                        .foregroundStyle(AppTheme.tabActive)
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .disabled(isBusy)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             Text(heading)
-                .font(AppTheme.rounded(36, weight: .bold))
+                .font(AppTheme.rounded(32, weight: .bold))
                 .foregroundStyle(.white)
-                .multilineTextAlignment(step == .landing ? .center : .leading)
-                .frame(maxWidth: .infinity, alignment: step == .landing ? .center : .leading)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, alignment: .center)
 
             Text(supportingCopy)
                 .font(AppTheme.rounded(18, weight: .medium))
                 .foregroundStyle(AppTheme.subtitleText)
-                .multilineTextAlignment(step == .landing ? .center : .leading)
-                .frame(maxWidth: .infinity, alignment: step == .landing ? .center : .leading)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, alignment: .center)
 
             if let message = accountStore.message, !message.isEmpty {
                 Text(message)
@@ -85,8 +94,8 @@ struct AccountAccessView: View {
                     .foregroundStyle(accountStore.isErrorMessage ? Color(red: 1, green: 0.86, blue: 0.86) : AppTheme.tabActive)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)
-                    .frame(maxWidth: .infinity, alignment: step == .landing ? .center : .leading)
-                    .multilineTextAlignment(step == .landing ? .center : .leading)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .multilineTextAlignment(.center)
                     .background(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
                             .fill(accountStore.isErrorMessage ? Color.red.opacity(0.16) : AppTheme.cardBackgroundSoft)
@@ -122,23 +131,12 @@ struct AccountAccessView: View {
                 .multilineTextAlignment(.center)
                 .padding(.top, 12)
             } else {
-                Button {
-                    goBack()
-                } label: {
-                    Text("← \(copy("Back", "Atrás", "Powrót"))")
-                        .font(AppTheme.rounded(15, weight: .semibold))
-                        .foregroundStyle(AppTheme.tabActive)
-                }
-                .buttonStyle(.plain)
-                .disabled(isBusy)
-
                 formBody
             }
 
         }
-        .frame(maxWidth: .infinity, alignment: step == .landing ? .center : .leading)
-        .padding(step == .landing ? 0 : 18)
-        .modifier(AccountAccessContainer(isLanding: step == .landing))
+        .frame(maxWidth: .infinity, alignment: .center)
+        .onAppear { onLandingChange(step == .landing) }
         .leftEdgeSwipeBack(enabled: step != .landing && !isBusy, goBack)
         .onReceive(accountStore.$pendingConfirmationEmail) { newValue in
             if newValue != nil {
@@ -154,6 +152,7 @@ struct AccountAccessView: View {
             }
         }
         .onChange(of: step) { _ in
+            onLandingChange(step == .landing)
             clearSecrets(preserveRegistration: step == .confirm)
             focusedField = nil
         }
@@ -209,7 +208,7 @@ struct AccountAccessView: View {
                         busyTitle: copy("Signing in…", "Entrando…", "Logowanie…")
                     )
                 }
-                .buttonStyle(PrimaryPillButtonStyle())
+                .buttonStyle(AccountPrimaryButtonStyle())
                 .disabled(isBusy || loginEmail.trimmed.isEmpty || loginPassword.isEmpty)
             }
 
@@ -248,7 +247,7 @@ struct AccountAccessView: View {
                         busyTitle: copy("Creating account…", "Creando cuenta…", "Tworzenie konta…")
                     )
                 }
-                .buttonStyle(PrimaryPillButtonStyle())
+                .buttonStyle(AccountPrimaryButtonStyle())
                 .disabled(isBusy || !canSubmitRegistration)
             }
 
@@ -279,7 +278,7 @@ struct AccountAccessView: View {
                         busyTitle: copy("Confirming…", "Confirmando…", "Potwierdzanie…")
                     )
                 }
-                .buttonStyle(PrimaryPillButtonStyle())
+                .buttonStyle(AccountPrimaryButtonStyle())
                 .disabled(isBusy || confirmationCode.trimmed.isEmpty)
 
                 Button {
@@ -319,7 +318,7 @@ struct AccountAccessView: View {
                         busyTitle: copy("Sending code…", "Enviando código…", "Wysyłanie kodu…")
                     )
                 }
-                .buttonStyle(PrimaryPillButtonStyle())
+                .buttonStyle(AccountPrimaryButtonStyle())
                 .disabled(isBusy || forgotPasswordEmail.trimmed.isEmpty)
             }
 
@@ -373,7 +372,7 @@ struct AccountAccessView: View {
                         busyTitle: copy("Updating password…", "Actualizando contraseña…", "Aktualizowanie hasła…")
                     )
                 }
-                .buttonStyle(PrimaryPillButtonStyle())
+                .buttonStyle(AccountPrimaryButtonStyle())
                 .disabled(isBusy || resetPasswordCode.trimmed.isEmpty || !isPasswordReady(resetPassword) || !passwordsMatch(resetPassword, resetPasswordConfirmation))
 
                 Button {
@@ -404,13 +403,13 @@ struct AccountAccessView: View {
         case .login:
             return copy("Welcome back", "Bienvenido de nuevo", "Witaj ponownie")
         case .register:
-            return copy("Create your Sanctuary account", "Crea tu cuenta de Sanctuary", "Utwórz konto Sanctuary")
+            return copy("Create an account", "Crear una cuenta", "Utwórz konto")
         case .confirm:
             return copy("Confirm your account", "Confirma tu cuenta", "Potwierdź konto")
         case .forgotPassword:
-            return copy("Reset your password calmly", "Restablece tu contraseña con calma", "Spokojnie zresetuj hasło")
+            return copy("Reset your password", "Restablece tu contraseña", "Zresetuj hasło")
         case .resetPassword:
-            return copy("Choose a secure new password", "Elige una nueva contraseña segura", "Wybierz bezpieczne nowe hasło")
+            return copy("Choose a new password", "Elige una nueva contraseña", "Wybierz nowe hasło")
         case .landing:
             return copy("Your prayer life, together", "Tu vida de oración, conectada", "Twoje życie modlitwy, razem")
         }
@@ -420,15 +419,15 @@ struct AccountAccessView: View {
         switch step {
         case .login:
             return copy(
-                "Everything you have saved in Sanctuary should feel close, calm, and ready to continue.",
-                "Todo lo que guardaste en Sanctuary debe sentirse cerca, en calma y listo para continuar.",
-                "Wszystko, co zapisano w Sanctuary, powinno być blisko, spokojne i gotowe do kontynuacji."
+                "Log in to continue your prayer journey.",
+                "Inicia sesión para continuar tu camino de oración.",
+                "Zaloguj się, aby kontynuować swoją drogę modlitwy."
             )
         case .register:
             return copy(
-                "A real account gives you a real home for your favorites, novena progress, and future reminders.",
-                "Una cuenta real te da un hogar verdadero para tus favoritos, el progreso de novenas y futuros recordatorios.",
-                "Prawdziwe konto daje prawdziwy dom dla ulubionych, postępów nowenn i przyszłych przypomnień."
+                "Save your favorites, progress, and reminders across devices.",
+                "Guarda tus favoritos, progreso y recordatorios entre dispositivos.",
+                "Zachowaj ulubione, postępy i przypomnienia na swoich urządzeniach."
             )
         case .confirm:
             return copy(
@@ -438,15 +437,15 @@ struct AccountAccessView: View {
             )
         case .forgotPassword:
             return copy(
-                "We will send a reset code so you can get back into Sanctuary without losing your place.",
-                "Te enviaremos un código para que vuelvas a Sanctuary sin perder tu lugar.",
-                "Wyślemy kod resetujący, abyś mógł wrócić do Sanctuary bez utraty swojego miejsca."
+                "Enter your email to receive a reset code.",
+                "Introduce tu correo para recibir un código de restablecimiento.",
+                "Podaj adres email, aby otrzymać kod resetujący."
             )
         case .resetPassword:
             return copy(
-                "Choose a strong password and we will bring you back into Sanctuary cleanly.",
-                "Elige una contraseña segura y te llevaremos de vuelta a Sanctuary sin fricción.",
-                "Wybierz silne hasło, a płynnie wrócisz do Sanctuary."
+                "Enter your reset code and choose a new password.",
+                "Introduce el código y elige una nueva contraseña.",
+                "Wpisz kod resetujący i wybierz nowe hasło."
             )
         case .landing:
             return copy(
@@ -568,41 +567,7 @@ struct AccountAccessView: View {
             .font(AppTheme.rounded(14, weight: .medium))
             .foregroundStyle(matches ? AppTheme.tabActive : AppTheme.subtitleText)
         }
-        .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(AppTheme.cardBackgroundSoft)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                )
-        )
-    }
 
-    private func authChoiceButton(
-        eyebrow: String,
-        title: String,
-        body: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(eyebrow.uppercased())
-                    .font(AppTheme.rounded(12, weight: .bold))
-                    .foregroundStyle(AppTheme.tabActive)
-                Text(title)
-                    .font(AppTheme.rounded(24, weight: .bold))
-                    .foregroundStyle(.white)
-                Text(body)
-                    .font(AppTheme.rounded(16, weight: .medium))
-                    .foregroundStyle(AppTheme.subtitleText)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-            .appGlassCard(cornerRadius: 22)
-        }
-        .buttonStyle(.plain)
-        .disabled(isBusy)
     }
 
     private func authActionLabel(idleTitle: String, busyTitle: String) -> some View {
@@ -610,7 +575,7 @@ struct AccountAccessView: View {
             if isBusy {
                 ProgressView()
                     .progressViewStyle(.circular)
-                    .tint(.white)
+                    .tint(Color(red: 0.03, green: 0.09, blue: 0.14))
                     .scaleEffect(0.9)
             }
             Text(isBusy ? busyTitle : idleTitle)
@@ -1010,9 +975,14 @@ private extension String {
     }
 }
 
-private struct AccountAccessContainer: ViewModifier {
-    let isLanding: Bool
-    @ViewBuilder func body(content: Content) -> some View {
-        if isLanding { content } else { content.appGlassCard(cornerRadius: 28) }
+private struct AccountPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(AppTheme.rounded(18, weight: .bold))
+            .foregroundStyle(Color(red: 0.03, green: 0.09, blue: 0.14))
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(AppTheme.tabActive, in: Capsule())
+            .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.45)
     }
 }

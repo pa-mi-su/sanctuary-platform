@@ -34,15 +34,42 @@
 
   @if (facade.completedNovenaTitle(); as completedNovenaTitle) {
     <div class="completion-backdrop"></div>
-    <section class="completion-modal glass-card" role="dialog" aria-modal="true" aria-label="Novena complete">
+    <section
+      class="completion-modal glass-card"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Novena complete"
+    >
       <p class="completion-icon">✦</p>
       <h2>{{ settingsText('Congratulations', 'Felicidades', 'Gratulacje') }}</h2>
       <p>
         {{ settingsText('You finished', 'Has terminado', 'Ukończono') }} {{ completedNovenaTitle }}.
-        {{ settingsText('Tap Done to reset it and begin again whenever you’re ready.', 'Pulsa Listo para reiniciarla.', 'Wybierz Gotowe, aby zresetować nowennę.') }}
+        {{
+          settingsText(
+            'Tap Done to reset it and begin again whenever you’re ready.',
+            'Pulsa Listo para reiniciarla.',
+            'Wybierz Gotowe, aby zresetować nowennę.'
+          )
+        }}
       </p>
-      @if (facade.novenaSaveError()) { <p role="alert">{{ settingsText('We couldn’t reset this novena. Please try again.', 'No pudimos reiniciar esta novena. Inténtalo de nuevo.', 'Nie udało się zresetować nowenny. Spróbuj ponownie.') }}</p> }
-      <button type="button" [disabled]="facade.novenaSavePending()" (click)="facade.closeCompletionModal()">{{ settingsText('Done', 'Listo', 'Gotowe') }}</button>
+      @if (facade.novenaSaveError()) {
+        <p role="alert">
+          {{
+            settingsText(
+              'We couldn’t reset this novena. Please try again.',
+              'No pudimos reiniciar esta novena. Inténtalo de nuevo.',
+              'Nie udało się zresetować nowenny. Spróbuj ponownie.'
+            )
+          }}
+        </p>
+      }
+      <button
+        type="button"
+        [disabled]="facade.novenaSavePending()"
+        (click)="facade.closeCompletionModal()"
+      >
+        {{ settingsText('Done', 'Listo', 'Gotowe') }}
+      </button>
     </section>
   }
 
@@ -139,36 +166,83 @@
           [language]="facade.language()"
         />
       } @else if (overlay() === 'settings') {
-        <section class="screen-card glass-card">
+        <section class="settings-screen">
           <h2>{{ settingsLabel(settingsSection() || 'Settings') }}</h2>
-          @if (settingsSection()) { <button type="button" (click)="settingsSection.set(null)">← {{ settingsLabel('Settings') }}</button> }
-          @else {
-            @for (section of ['Account', 'General', 'Notifications', 'Contact & Support', 'Legal']; track section) {
-              <button class="settings-nav" type="button" (click)="settingsSection.set(section)">{{ settingsLabel(section) }} →</button>
+          @if (settingsSection()) {
+            <button type="button" (click)="settingsSection.set(null)">
+              ← {{ settingsLabel('Settings') }}
+            </button>
+          } @else {
+            @for (
+              section of ['Account', 'General', 'Notifications', 'Contact & Support', 'Legal'];
+              track section
+            ) {
+              <button class="settings-nav" type="button" (click)="settingsSection.set(section)">
+                <span>{{ settingsLabel(section) }}</span
+                ><span aria-hidden="true">›</span>
+              </button>
             }
           }
           @if (settingsSection() === 'General') {
-            <label>Language / Idioma / Język <select [value]="facade.language()" (change)="facade.setLanguage($any($event.target).value)"><option value="en">English</option><option value="es">Español</option><option value="pl">Polski</option></select></label>
+            <label
+              >Language / Idioma / Język
+              <select
+                [value]="facade.language()"
+                (change)="facade.setLanguage($any($event.target).value)"
+              >
+                <option value="en">English</option>
+                <option value="es">Español</option>
+                <option value="pl">Polski</option>
+              </select></label
+            >
           }
-          @if (settingsSection() === 'Notifications') { <p>{{ settingsText('Phone notification permissions and announcement preferences are available in the mobile app’s Settings.', 'Los permisos y las preferencias de notificaciones están en los ajustes de la app móvil.', 'Uprawnienia i preferencje powiadomień znajdziesz w ustawieniach aplikacji mobilnej.') }}</p> }
-          @if (settingsSection() === 'Contact & Support') { <a href="mailto:info@mydailysanctuary.com">{{ settingsText('Contact Sanctuary', 'Contactar con Sanctuary', 'Kontakt z Sanctuary') }}</a> }
-          @if (settingsSection() === 'Legal') { <a href="/privacy">{{ settingsText('Privacy policy', 'Política de privacidad', 'Polityka prywatności') }}</a> }
+          @if (settingsSection() === 'Notifications') {
+            <p>
+              {{
+                settingsText(
+                  'Phone notification permissions and announcement preferences are available in the mobile app’s Settings.',
+                  'Los permisos y las preferencias de notificaciones están en los ajustes de la app móvil.',
+                  'Uprawnienia i preferencje powiadomień znajdziesz w ustawieniach aplikacji mobilnej.'
+                )
+              }}
+            </p>
+          }
+          @if (settingsSection() === 'Contact & Support') {
+            <a href="mailto:info@mydailysanctuary.com">{{
+              settingsText('Contact Sanctuary', 'Contactar con Sanctuary', 'Kontakt z Sanctuary')
+            }}</a>
+          }
+          @if (settingsSection() === 'Legal') {
+            <a href="/privacy">{{
+              settingsText('Privacy policy', 'Política de privacidad', 'Polityka prywatności')
+            }}</a>
+          }
         </section>
         @if (settingsSection() === 'Account') {
-        @if (!facade.isAuthenticated()) { <button type="button" (click)="overlay.set(null); facade.openAuth()">{{ settingsText('Sign up or log in', 'Regístrate o inicia sesión', 'Zarejestruj się lub zaloguj') }}</button> }
-        @if (facade.isAuthenticated()) {
-          <app-me-page
-            [settingsMode]="true"
-            [currentLanguage]="facade.language()"
-            [userName]="facade.currentUserName()"
-            [profile]="facade.userProfile()"
-            [deleteAccountPending]="facade.deleteAccountPending()"
-            [deleteAccountMessage]="facade.deleteAccountMessage()"
-            [deleteAccountError]="facade.deleteAccountError()"
-            (logout)="facade.logout()"
-            (deleteAccount)="facade.deleteAccount()"
-          />
-        }
+          @if (!facade.isAuthenticated()) {
+            <button type="button" (click)="overlay.set(null); facade.openAuth()">
+              {{
+                settingsText(
+                  'Sign up or log in',
+                  'Regístrate o inicia sesión',
+                  'Zarejestruj się lub zaloguj'
+                )
+              }}
+            </button>
+          }
+          @if (facade.isAuthenticated()) {
+            <app-me-page
+              [settingsMode]="true"
+              [currentLanguage]="facade.language()"
+              [userName]="facade.currentUserName()"
+              [profile]="facade.userProfile()"
+              [deleteAccountPending]="facade.deleteAccountPending()"
+              [deleteAccountMessage]="facade.deleteAccountMessage()"
+              [deleteAccountError]="facade.deleteAccountError()"
+              (logout)="facade.logout()"
+              (deleteAccount)="facade.deleteAccount()"
+            />
+          }
         }
       } @else {
         @if (facade.currentTab() === 'home') {
@@ -176,7 +250,9 @@
             [isAuthenticated]="facade.isAuthenticated()"
             (requireAccount)="facade.openAuthenticationFromPrompt($event)"
             [unread]="inbox.unread()"
-            [obscured]="!!facade.saintDetail() || !!facade.prayerDetail() || !!facade.novenaDetail()"
+            [obscured]="
+              !!facade.saintDetail() || !!facade.prayerDetail() || !!facade.novenaDetail()
+            "
             (openInbox)="requestedAnnouncement = ''; overlay.set('announcements')"
             (openSaint)="facade.openSaintDetail($event)"
             [isEnglish]="facade.isEnglish()"

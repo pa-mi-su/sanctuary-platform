@@ -21,11 +21,10 @@ small {
   font-weight: 800;
 }
 .panel {
-  padding: 1.5rem;
+  padding: 1.5rem 0;
   margin: 1.5rem 0;
-  background: #ffffff06;
-  border: 1px solid #ffffff26;
-  border-radius: 22px;
+  background: transparent;
+  border: 0;
 }
 form {
   display: grid;
@@ -165,11 +164,11 @@ article {
 .announcement-record {
   display: grid;
   gap: 1rem;
-  padding: 1.25rem;
+  padding: 1.25rem 0;
   margin: 1.25rem 0;
-  background: #102738;
-  border: 1px solid #7cc7de66;
-  border-radius: 20px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #ffffff18;
 }
 .record-heading h3 {
   font-size: 1.1rem;

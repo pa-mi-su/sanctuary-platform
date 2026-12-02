@@ -175,21 +175,21 @@ struct AnnouncementInboxView: View {
             .frame(maxWidth: .infinity, alignment: .center)
           HStack(spacing: 12) {
             Button(localization.t("inbox.refresh")) { Task { await refresh() } }
-              .buttonStyle(SecondaryPillButtonStyle())
+              .buttonStyle(InboxTextActionStyle())
             Button(localization.t("inbox.clearAll")) {
               clearThrough = store.items.max(by: { $0.published_at < $1.published_at })
               confirmClear = true
-            }.buttonStyle(SecondaryPillButtonStyle()).disabled(store.visible.isEmpty || store.busy)
+            }.buttonStyle(InboxTextActionStyle()).disabled(store.visible.isEmpty || store.busy)
           }
           if let error = store.error { Text(error).foregroundStyle(.red) }
           if store.busy { ProgressView().frame(maxWidth: .infinity) }
           if let id = store.undoID {
             Button(localization.t("inbox.undo")) { Task { await store.change("restore", id: id) } }
-              .buttonStyle(SecondaryPillButtonStyle())
+              .buttonStyle(InboxTextActionStyle())
           }
           if displayed.isEmpty && !store.busy {
             Text(localization.t("inbox.empty")).foregroundStyle(AppTheme.subtitleText)
-              .padding(20).frame(maxWidth: .infinity).appGlassCard(cornerRadius: 24)
+              .padding(.vertical, 20).frame(maxWidth: .infinity)
           }
           ForEach(displayed) { row in
             VStack(alignment: .leading, spacing: 14) {
@@ -199,27 +199,23 @@ struct AnnouncementInboxView: View {
                 .font(AppTheme.rounded(14, weight: .medium)).foregroundStyle(AppTheme.subtitleText)
               Text(row.body).font(AppTheme.rounded(17, weight: .medium))
                 .foregroundStyle(AppTheme.cardText).fixedSize(horizontal: false, vertical: true)
-              Divider().overlay(AppTheme.purpleOutline.opacity(0.4))
               HStack(spacing: 12) {
                 if let url = row.contentURL {
                   Button(localization.t("inbox.open")) { open(url) }.buttonStyle(
-                    PrimaryPillButtonStyle())
+                    InboxTextActionStyle())
                 }
                 Button(localization.t("inbox.clear")) {
                   forcedID = nil
                   Task { await store.change("clear", id: row.id) }
-                }.buttonStyle(SecondaryPillButtonStyle()).disabled(store.busy)
+                }.buttonStyle(InboxTextActionStyle()).disabled(store.busy)
               }
             }
-            .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-            .background(AppTheme.cardBackground).clipShape(RoundedRectangle(cornerRadius: 24))
-            .overlay(
-              RoundedRectangle(cornerRadius: 24).stroke(
-                AppTheme.purpleOutline.opacity(0.6), lineWidth: 1))
+            .padding(.vertical, 20).frame(maxWidth: .infinity, alignment: .leading)
+            Divider().overlay(Color.white.opacity(0.12))
           }
           if store.more {
             Button(localization.t("inbox.more")) { Task { await refresh(more: true) } }
-              .buttonStyle(SecondaryPillButtonStyle()).disabled(store.busy)
+              .buttonStyle(InboxTextActionStyle()).disabled(store.busy)
           }
         }.frame(maxWidth: 680).padding(.horizontal, 18).padding(.top, 76).padding(.bottom, 48)
           .frame(maxWidth: .infinity)
@@ -253,5 +249,15 @@ struct AnnouncementInboxView: View {
       }
       Button(localization.t("common.cancel"), role: .cancel) {}
     }
+  }
+}
+
+private struct InboxTextActionStyle: ButtonStyle {
+  @Environment(\.isEnabled) private var enabled
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.font(AppTheme.rounded(16, weight: .semibold))
+      .foregroundStyle(AppTheme.tabActive).padding(.horizontal, 8)
+      .frame(minHeight: 48).contentShape(Rectangle())
+      .opacity(enabled ? (configuration.isPressed ? 0.65 : 1) : 0.4)
   }
 }

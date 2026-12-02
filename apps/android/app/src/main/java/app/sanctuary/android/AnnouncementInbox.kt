@@ -137,20 +137,18 @@ suspend fun announcementUnread(context:Context,authenticated:Boolean):Boolean {
   undo?.let { id -> InboxAction(l10n.t("inbox.undo"), enabled = !busy) { change("restore",id) } }
   if(!busy && displayed.isEmpty())Text(l10n.t("inbox.empty"),color=Color.White,modifier=Modifier.fillMaxWidth().padding(20.dp),textAlign=TextAlign.Center)
   displayed.forEach { row ->
-   Card(modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=SanctuaryCard),shape=RoundedCornerShape(24.dp),border=BorderStroke(1.dp,Color(0x997CC7DE))) {
-    Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+   Column(Modifier.fillMaxWidth().padding(vertical=20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
      Text(row.title,color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
      Text(java.text.DateFormat.getDateInstance().format(java.util.Date(row.published_at.toLong())),color=Color(0xFFB8CCD6),fontSize=14.sp)
      Text(row.body,color=Color.White,fontSize=17.sp,lineHeight=24.sp)
-     HorizontalDivider(color=Color(0x667CC7DE))
      Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
       if(announcementHasContentLink(row.destination)) {
        InboxAction(l10n.t("inbox.open"),Modifier.weight(1f),!busy,primary=true) { onOpen(row.destination) }
       }
       InboxAction(l10n.t("inbox.clear"),Modifier.weight(1f),!busy) { forcedID=null;change("clear",row.id) }
      }
-    }
    }
+   HorizontalDivider(color=Color.White.copy(alpha=0.12f))
   }
   if(more)InboxAction(l10n.t("inbox.more"),enabled=!busy){load(page+1)}
  }
@@ -167,7 +165,8 @@ internal fun announcementHasContentLink(value: String): Boolean = runCatching {
 
 @Composable
 private fun InboxAction(title: String, modifier: Modifier = Modifier, enabled: Boolean = true, primary: Boolean = false, action: () -> Unit) {
- OutlinedButton(onClick=action,enabled=enabled,modifier=modifier.fillMaxWidth().heightIn(min=48.dp).background(Brush.linearGradient(if(primary)listOf(Color(0xFF3E9FC1),Color(0xFF195E78)) else listOf(Color(0xFF2A4153),Color(0xFF2A4153))),RoundedCornerShape(20.dp)),shape=RoundedCornerShape(20.dp),border=BorderStroke(1.dp,Color(0x997CC7DE)),colors=ButtonDefaults.outlinedButtonColors(containerColor=Color.Transparent,contentColor=Color.White)) {
+ TextButton(onClick=action,enabled=enabled,modifier=modifier.heightIn(min=48.dp),
+    colors=ButtonDefaults.textButtonColors(contentColor=SanctuaryTabActive)) {
   Text(title,fontSize=16.sp,fontWeight=FontWeight.SemiBold)
  }
 }
