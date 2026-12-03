@@ -138,12 +138,14 @@ class HomeLayoutTest {
         compose.runOnIdle { org.junit.Assert.assertTrue(scroll.firstVisibleItemIndex > 0 || scroll.firstVisibleItemScrollOffset > 0) }
     }
 
-    @Test fun scriptureHasItsOwnShelfAndSourceAttribution() {
+    @Test fun scriptureHasItsOwnShelfAndPassageReference() {
         val item = app.sanctuary.android.data.SleepStory("bible", "bible", "The Good Shepherd", "https://example.org/cover.jpg", "https://example.org/audio.mp3", "scripture", "Psalm 23", "Approved test translation")
         var opened = false
         compose.setContent { MaterialTheme { HomeSleepShelf(listOf(item), scripture = true) { opened = true } } }
         compose.onNodeWithText("Sleep Scripture").assertIsDisplayed()
-        compose.onNodeWithText("Psalm 23 · Approved test translation").assertIsDisplayed()
+        compose.onNodeWithText("Psalm 23").assertIsDisplayed()
+        compose.onNodeWithText("Approved test translation", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Open details").assertDoesNotExist()
         compose.onNodeWithText("The Good Shepherd").performClick()
         compose.runOnIdle { assertEquals(true, opened) }
     }

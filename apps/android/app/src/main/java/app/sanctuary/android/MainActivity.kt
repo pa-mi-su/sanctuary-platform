@@ -6144,7 +6144,7 @@ internal fun HomeSleepShelf(stories: List<SleepStory>, scripture: Boolean = fals
                     Column(Modifier.width(cardWidth).clickable(role = Role.Button) { onOpen(story) },
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         StableCoverImage(url = story.imageUrl,
-                            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(cardWidth * 0.65f).clip(RoundedCornerShape(16.dp)))
+                            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(cardWidth * 0.65f).clip(RoundedCornerShape(16.dp)).testTag("sleep-cover:${story.id}"))
                         Text(story.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text(strings.t(if (scripture) "sleep.scriptureReading" else "sleep.originalStory"), color = SanctuaryTabInactive, fontSize = 12.sp)
                         if (scripture && !story.scriptureReference.isNullOrBlank()) {
