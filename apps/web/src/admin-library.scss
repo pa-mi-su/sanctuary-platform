@@ -1,0 +1,122 @@
+app-admin-page {
+  .sleep-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 20px 0 12px;
+  }
+  .sleep-filters button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-radius: 24px;
+    font-size: 15px;
+    min-height: 44px;
+  }
+  .sleep-filters button.selected {
+    background: #efd28d;
+    border-color: #efd28d;
+    color: #143545;
+    font-weight: 750;
+  }
+  .sleep-filters button span {
+    padding: 0 7px;
+    background: #0002;
+    border-radius: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .library-help {
+    font-size: 14px;
+    max-width: 750px;
+  }
+  .sleep-library .content-card {
+    align-items: flex-start;
+    padding: 20px 12px;
+    min-height: 144px;
+    border-radius: 0;
+    border-bottom: 1px solid #ffffff20;
+  }
+  .sleep-library .thumbnail {
+    width: 76px;
+    height: 100px;
+    flex-basis: 76px;
+  }
+  .sleep-library .card-copy {
+    flex: 1;
+    gap: 10px;
+  }
+  .sleep-library .card-copy strong {
+    font-size: 18px;
+    line-height: 1.4;
+  }
+  .sleep-library .card-copy small {
+    font-size: 13px;
+    color: #c3d9e2;
+    white-space: normal;
+  }
+  .sleep-library .publication-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .sleep-library .publication-status,
+  .sleep-library .audio-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    border-radius: 7px;
+    font-size: 14px;
+    line-height: 1.35;
+    font-weight: 700;
+  }
+  .sleep-library .publication-status.published {
+    background: #225743;
+    color: #d1ffe3;
+  }
+  .sleep-library .publication-status.draft {
+    background: #604b24;
+    color: #ffe4a1;
+  }
+  .sleep-library .publication-status.coming-soon {
+    background: #294b76;
+    color: #d5e9ff;
+  }
+  .sleep-library .publication-status.archived {
+    background: #3a4650;
+    color: #e0e5eb;
+  }
+  .sleep-library .audio-status.needed {
+    background: #5d3533;
+    color: #ffd7ce;
+  }
+  .sleep-library .audio-status.ready {
+    background: #213f4a;
+    color: #ccebf0;
+  }
+  .sleep-library .card-arrow {
+    font-size: 14px;
+    white-space: nowrap;
+    margin-top: 5px;
+  }
+  .publish-readiness {
+    background: #604b243d;
+    color: #ffe4a1;
+    padding: 14px 18px;
+    border-radius: 10px;
+  }
+  @media (max-width: 1100px) {
+    .sleep-library {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 480px) {
+    .sleep-library .thumbnail {
+      width: 56px;
+      height: 76px;
+      flex-basis: 56px;
+    }
+    .sleep-library .card-arrow {
+      display: none;
+    }
+  }
+}

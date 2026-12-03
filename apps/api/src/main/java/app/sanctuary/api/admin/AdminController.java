@@ -33,8 +33,8 @@ public class AdminController {
     }
     @PostMapping("/logout") public Object logout(@RequestHeader(value="Authorization", required=false) String token, jakarta.servlet.http.HttpServletResponse response) { auth.logout(token); response.addHeader("Set-Cookie", cookies.clear()); return Map.of("message", "Signed out"); }
     @GetMapping("/session") public Object session(@RequestHeader(value="Authorization", required=false) String token) { return auth.sessionInfo(token); }
-    @GetMapping("/content/{entity}") public Object list(@RequestHeader(value="Authorization", required=false) String token, @PathVariable String entity, @RequestParam(defaultValue="") String q, @RequestParam(defaultValue="0") int page) {
-        auth.authenticate(token); bounds(q, page); return content.list(entity, q, page);
+    @GetMapping("/content/{entity}") public Object list(@RequestHeader(value="Authorization", required=false) String token, @PathVariable String entity, @RequestParam(defaultValue="") String q, @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="all") String filter) {
+        auth.authenticate(token); bounds(q, page); return content.list(entity, q, page, filter);
     }
     @GetMapping("/novenas/{id}/days") public Object novenaDays(@RequestHeader(value="Authorization", required=false) String token, @PathVariable String id) { auth.authenticate(token); return content.novenaDays(id); }
     @GetMapping("/schema/{entity}") public Object schema(@RequestHeader(value="Authorization", required=false) String token, @PathVariable String entity) { auth.authenticate(token); return content.fields(entity); }

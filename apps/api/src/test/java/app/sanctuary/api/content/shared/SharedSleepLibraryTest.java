@@ -63,6 +63,17 @@ class SharedSleepLibraryTest {
         var db=mock(JdbcTemplate.class);var media=new SleepMedia(db,"https://dev.example",objects);var controller=new SleepStoryController(db,media,dev);
         assertThrows(AuthFlowException.class,()->controller.previews("en","scripture"));verifyNoInteractions(db);
     }
+    @Test void filtersCountAllMatchingEntriesBeforePaginationAndKeepLiveStatusVisibleDuringDraftEdits() {
+        for(int i=0;i<23;i++) {var v=values("draft-"+i,"draft");v.put("audio_media_id",null);dev.save("owner","",v,"","Create draft",true);}
+        var edit=edit(dev,"existing");dev.save("owner","existing",edit,version(dev,"existing"),"Draft edits to approved recording",false);
+        @SuppressWarnings("unchecked") var first=(List<Map<String,Object>>)dev.list("",0,"audio_needed").get("items");
+        @SuppressWarnings("unchecked") var second=(List<Map<String,Object>>)dev.list("",1,"audio_needed").get("items");
+        assertEquals(20,first.size());assertEquals(3,second.size());
+        @SuppressWarnings("unchecked") var counts=(Map<String,Long>)dev.list("",0,"all").get("counts");assertEquals(23L,counts.get("audio_needed"));assertEquals(24L,counts.get("draft"));assertEquals(1L,counts.get("published"));
+        @SuppressWarnings("unchecked") var published=(List<Map<String,Object>>)dev.list("",0,"published").get("items");
+        assertEquals(1,published.size());assertEquals("published",published.getFirst().get("live_status"));assertEquals(true,published.getFirst().get("pending_changes"));assertEquals("draft",published.getFirst().get("status"));
+        assertThrows(AuthFlowException.class,()->dev.list("",0,"invalid"));
+    }
     @Test void productionCannotInitializeFromItsOwnSeparateDatabase() {
         var db=mock(JdbcTemplate.class);var auth=mock(app.sanctuary.api.admin.AdminAuthService.class);when(auth.authenticate("owner")).thenReturn("owner");
         var controller=new SharedLibraryController(dev,objects,db,auth,false);

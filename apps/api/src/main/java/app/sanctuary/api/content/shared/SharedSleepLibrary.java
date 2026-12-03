@@ -45,13 +45,30 @@ public class SharedSleepLibrary {
         return snapshot(true).catalog().entries().stream().filter(e->e.live()!=null)
             .map(e->revision(e.live())).sorted(Comparator.<Map<String,Object>>comparingInt(v->((Number)v.get("sort_order")).intValue()).thenComparing(v->v.get("id").toString())).toList();
     }
-    public Map<String,Object> list(String query,int page) {
+    public Map<String,Object> list(String query,int page) {return list(query,page,"all");}
+    public Map<String,Object> list(String query,int page,String filter) {
+        if(!Set.of("all","draft","published","coming_soon","archived","audio_needed").contains(filter))throw bad("Unknown library filter.");
         String match=query.toLowerCase(Locale.ROOT);
-        var rows=snapshot(true).catalog().entries().stream().filter(e->(e.title()+" "+e.id()).toLowerCase(Locale.ROOT).contains(match))
-            .sorted(Comparator.comparing(Entry::title).thenComparing(Entry::id)).skip(page*20L).limit(21).map(e->{
-                var row=revision(e.draft());row.put("title",row.get("title_en"));row.put("has_published_version",e.live()!=null);return row;
+        var matched=snapshot(true).catalog().entries().stream().filter(e->(e.title()+" "+e.id()).toLowerCase(Locale.ROOT).contains(match))
+            .sorted(Comparator.comparing(Entry::title).thenComparing(Entry::id)).map(e->{
+                var row=revision(e.draft());var live=revision(e.live());
+                row.put("title",row.get("title_en"));row.put("has_published_version",live!=null);
+                row.put("live_status",live==null?"":live.get("status"));
+                row.put("pending_changes",e.live()!=null&&!e.draft().equals(e.live())&&row.get("status").equals("draft"));
+                return row;
             }).toList();
-        return Map.of("items",rows.stream().limit(20).toList(),"hasMore",rows.size()>20,"shared",true);
+        var counts=new LinkedHashMap<String,Long>();
+        for(String key:List.of("all","draft","published","coming_soon","archived","audio_needed"))counts.put(key,matched.stream().filter(row->matchesFilter(row,key)).count());
+        var selected=matched.stream().filter(row->matchesFilter(row,filter)).skip(page*20L).limit(21).toList();
+        return Map.of("items",selected.stream().limit(20).toList(),"hasMore",selected.size()>20,"shared",true,"counts",counts);
+    }
+    private boolean matchesFilter(Map<String,Object> row,String filter) {
+        return switch(filter) {
+            case "all" -> true;
+            case "published","coming_soon" -> filter.equals(row.get("live_status"));
+            case "audio_needed" -> row.get("audio_media_id")==null&&!row.get("status").equals("archived");
+            default -> filter.equals(row.get("status"));
+        };
     }
     public Map<String,Object> detail(String id) {
         var entry=snapshot(true).catalog().entries().stream().filter(e->e.id().equals(id)).findFirst().orElseThrow(()->new AuthFlowException(HttpStatus.NOT_FOUND,"Content not found."));
