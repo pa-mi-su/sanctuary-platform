@@ -70,7 +70,7 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
               <section class="shelf"><h2>{{ catalog.title }}</h2><div class="shelf-track" tabindex="0" [attr.aria-label]="catalog.title">
                 @for (story of catalog.items; track story.id) {
                   <button type="button" class="shelf-card" (click)="openSleep(story)"><img [src]="story.imageUrl" alt="" loading="lazy" referrerpolicy="no-referrer" /><strong>{{ story.title }}</strong><small>{{ catalog.label }}</small>
-                    @if (catalog.kind === 'scripture') { <small>{{ story.scriptureReference }} · {{ story.bibleTranslation }}</small> }
+                    @if (catalog.kind === 'scripture') { <small>{{ story.scriptureReference }}</small> }
                     @if (story.availability === 'coming_soon') { <small>{{ t('Coming soon', 'Próximamente', 'Wkrótce') }}</small> }
                   </button>
                 } @empty {
@@ -87,7 +87,7 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
           <img class="sleep-cover" [src]="story.imageUrl" alt="" referrerpolicy="no-referrer" />
           <p class="sleep-category">{{ story.kind === 'scripture' ? t('Scripture reading', 'Lectura de la Biblia', 'Czytanie Pisma Świętego') : t('Original devotional story', 'Relato devocional original', 'Oryginalna opowieść religijna') }}</p>
           <h2>{{ story.title }}</h2><p>{{ story.description }}</p>
-          @if (story.kind === 'scripture') { <p>{{ story.scriptureReference }} · {{ story.bibleTranslation }}</p> }
+          @if (story.kind === 'scripture') { <p>{{ story.scriptureReference }}</p> }
           @if (!isAuthenticated()) {
             <button type="button" class="play-session" (click)="showSleepUnlock.set(true)">▶ {{ t('Play Session', 'Reproducir sesión', 'Odtwórz sesję') }}</button>
             <p>{{ t('Registered members only. Sign in or create a free account to unlock this session.', 'Solo para usuarios registrados. Inicia sesión o crea una cuenta gratuita.', 'Tylko dla zarejestrowanych. Zaloguj się lub utwórz bezpłatne konto.') }}</p>

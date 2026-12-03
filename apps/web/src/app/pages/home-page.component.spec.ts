@@ -68,13 +68,14 @@ describe('Web Home carousel', () => {
     c.startSwipe({clientX:200,clientY:40} as PointerEvent);c.endSwipe({clientX:180,clientY:240} as PointerEvent);expect(c.page()).toBe(0);
     c.startSwipe({clientX:200,clientY:40} as PointerEvent);c.cancelSwipe();c.endSwipe({clientX:50,clientY:40} as PointerEvent);expect(c.page()).toBe(0);fixture.destroy();
   });
-  it('keeps Scripture separate and displays its passage and translation', () => {
+  it('keeps Scripture separate and displays only its passage reference', () => {
     const scripture = { id: 'bible', slug: 'bible', title: 'The Good Shepherd', kind: 'scripture', scriptureReference: 'Psalm 23', bibleTranslation: 'Approved test translation', imageUrl: 'https://example.org/cover.jpg', audioUrl: 'https://example.org/audio.mp3' };
     TestBed.overrideProvider(SanctuaryApiService, { useValue: { listSaints: () => of([]), getSleepStories: () => of([scripture]) } });
     const fixture = TestBed.createComponent(HomePageComponent); fixture.componentRef.setInput('isAuthenticated', true); fixture.detectChanges();
     expect(fixture.componentInstance.stories()).toEqual([]);
     expect(fixture.componentInstance.scripture().length).toBe(1);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Psalm 23 · Approved test translation');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Psalm 23');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Approved test translation');
     fixture.destroy();
   });
   it('shows guest previews, opens summary with all unlock actions, and dismisses to Home without fetching protected detail', () => {

@@ -6148,9 +6148,11 @@ internal fun HomeSleepShelf(stories: List<SleepStory>, scripture: Boolean = fals
                         Text(story.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text(strings.t(if (scripture) "sleep.scriptureReading" else "sleep.originalStory"), color = SanctuaryTabInactive, fontSize = 12.sp)
                         if (scripture && !story.scriptureReference.isNullOrBlank()) {
-                            Text(listOf(story.scriptureReference, story.bibleTranslation).filterNot { it.isNullOrBlank() }.joinToString(" · "), color = SanctuaryTabInactive, fontSize = 12.sp)
+                            Text(story.scriptureReference.orEmpty(), color = SanctuaryTabInactive, fontSize = 12.sp)
                         }
-                        Text(strings.t(if (story.availability == "coming_soon") "home.comingSoon" else "common.openDetails"), color = SanctuaryTabInactive, fontSize = 12.sp)
+                        if (story.availability == "coming_soon") {
+                            Text(strings.t("home.comingSoon"), color = SanctuaryTabInactive, fontSize = 12.sp)
+                        }
                     }
                 }
             }
@@ -6289,7 +6291,7 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
                 Text(strings.t(if (current.kind == "scripture") "sleep.scriptureReading" else "sleep.originalStory"), color = Color(0xFFE5C66A), fontSize = 12.sp)
                 Text(current.title, color = Color.White, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
                 if (!current.description.isNullOrBlank()) Text(current.description.orEmpty(), color = SanctuaryTabInactive)
-                if (current.kind == "scripture") Text(listOf(current.scriptureReference, current.bibleTranslation).filterNot { it.isNullOrBlank() }.joinToString(" · "), color = SanctuaryTabInactive)
+                if (current.kind == "scripture") Text(current.scriptureReference.orEmpty(), color = SanctuaryTabInactive)
                 if (!member) {
                     SleepGuestSession(onPlay = { showUnlock = true })
                 } else if (current.isPlayable) {

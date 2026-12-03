@@ -292,11 +292,13 @@ struct HomeView: View {
                                 Text(localization.t(scripture ? "sleep.scriptureReading" : "sleep.originalStory"))
                                     .font(.caption).foregroundStyle(AppTheme.tabInactive)
                                 if scripture, let reference = story.scriptureReference, !reference.isEmpty {
-                                    Text([reference, story.bibleTranslation ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                                    Text(reference)
                                         .font(.caption).foregroundStyle(AppTheme.tabInactive)
                                 }
-                                Text(localization.t(story.availability == "coming_soon" ? "home.comingSoon" : "common.openDetails"))
-                                    .font(.caption).foregroundStyle(AppTheme.tabInactive)
+                                if story.availability == "coming_soon" {
+                                    Text(localization.t("home.comingSoon"))
+                                        .font(.caption).foregroundStyle(AppTheme.tabInactive)
+                                }
                             }.frame(width: min(240, max(156, width * 0.56)), alignment: .leading)
                         }.buttonStyle(.plain)
                     }
@@ -802,7 +804,7 @@ private struct SleepStoryPlayer: View {
                         Text(current.title).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
                         if let description = current.description, !description.isEmpty { Text(description).foregroundStyle(AppTheme.tabInactive) }
                         if current.kind == "scripture" {
-                            Text([current.scriptureReference ?? "", current.bibleTranslation ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).foregroundStyle(AppTheme.tabInactive)
+                            Text(current.scriptureReference ?? "").foregroundStyle(AppTheme.tabInactive)
                         }
                         if !accountStore.isAuthenticated {
                             Button { showUnlock = true } label: {
