@@ -292,11 +292,13 @@ struct HomeView: View {
                                 Text(localization.t(scripture ? "sleep.scriptureReading" : "sleep.originalStory"))
                                     .font(.caption).foregroundStyle(AppTheme.tabInactive)
                                 if scripture, let reference = story.scriptureReference, !reference.isEmpty {
-                                    Text([reference, story.bibleTranslation ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                                    Text(reference)
                                         .font(.caption).foregroundStyle(AppTheme.tabInactive)
                                 }
-                                Text(localization.t(story.availability == "coming_soon" ? "home.comingSoon" : "common.openDetails"))
-                                    .font(.caption).foregroundStyle(AppTheme.tabInactive)
+                                if story.availability == "coming_soon" {
+                                    Text(localization.t("home.comingSoon"))
+                                        .font(.caption).foregroundStyle(AppTheme.tabInactive)
+                                }
                             }.frame(width: min(240, max(156, width * 0.56)), alignment: .leading)
                         }.buttonStyle(.plain)
                     }
@@ -789,7 +791,8 @@ private struct SleepStoryPlayer: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         HStack {
-                            FloatingBackButton { dismiss() }.accessibilityLabel(localization.t("common.back"))
+                            // Reserve its original space; the back button floats outside the scroll content.
+                            Color.clear.frame(width: 52, height: 52).accessibilityHidden(true)
                             Spacer(minLength: 16)
                             Label(localization.t("sleep.membersTitle"), systemImage: "lock.fill").font(.caption).foregroundStyle(AppTheme.glowGold)
                         }
@@ -802,7 +805,7 @@ private struct SleepStoryPlayer: View {
                         Text(current.title).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
                         if let description = current.description, !description.isEmpty { Text(description).foregroundStyle(AppTheme.tabInactive) }
                         if current.kind == "scripture" {
-                            Text([current.scriptureReference ?? "", current.bibleTranslation ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).foregroundStyle(AppTheme.tabInactive)
+                            Text(current.scriptureReference ?? "").foregroundStyle(AppTheme.tabInactive)
                         }
                         if !accountStore.isAuthenticated {
                             Button { showUnlock = true } label: {
@@ -839,6 +842,13 @@ private struct SleepStoryPlayer: View {
                         } else if accountStore.isAuthenticated && detail == nil && !failed { ProgressView().tint(.white) }
                     }.padding(20).frame(width: min(viewport.size.width, 760), alignment: .leading)
                         .frame(maxWidth: .infinity)
+                }
+                .overlay(alignment: .topLeading) {
+                    FloatingBackButton { dismiss() }
+                        .accessibilityLabel(localization.t("common.back"))
+                        .accessibilityIdentifier("sleep.back")
+                        .padding(.leading, max(16, (viewport.size.width - 760) / 2 + 16))
+                        .padding(.top, 8)
                 }
             }
         }.foregroundStyle(.white).tint(AppTheme.glowBlue)

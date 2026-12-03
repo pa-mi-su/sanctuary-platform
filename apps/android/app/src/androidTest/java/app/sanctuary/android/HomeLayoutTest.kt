@@ -17,6 +17,35 @@ import org.junit.Test
 class HomeLayoutTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun storyBackButtonStaysPinnedWhenTranscriptScrolls() = verifyPinnedTranscriptBack("story")
+    @Test fun scriptureBackButtonStaysPinnedWhenTranscriptScrolls() = verifyPinnedTranscriptBack("scripture")
+
+    private fun verifyPinnedTranscriptBack(kind: String) {
+        val open = mutableStateOf(true)
+        val story = app.sanctuary.android.data.SleepStory(
+            "pinned-$kind", "pinned-$kind", "A quiet $kind", "", "",
+            kind = kind, scriptureReference = "Psalm 23", bibleTranslation = "Test translation",
+            transcript = (1..160).joinToString("\n\n") { "Quiet passage $it for a peaceful evening." },
+            availability = "coming_soon"
+        )
+        compose.setContent { app.sanctuary.android.ui.theme.SanctuaryTheme {
+            if (open.value) SleepStoryAudioPlayer(story, member = true, onUnlock = {},
+                load = { it }, onDismiss = { open.value = false })
+        } }
+        val back = compose.onNodeWithContentDescription("Back")
+        back.assertIsDisplayed()
+        val initialBounds = back.fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithText("Read transcript").performScrollTo().performClick()
+        compose.onNodeWithTag("sleep-transcript-scroll").performSemanticsAction(
+            androidx.compose.ui.semantics.SemanticsActions.ScrollBy
+        ) { it(0f, 10_000f) }
+        compose.onNodeWithText(story.title).assertIsNotDisplayed()
+        back.assertIsDisplayed()
+        assertEquals(initialBounds, back.fetchSemanticsNode().boundsInRoot)
+        back.performClick()
+        compose.runOnIdle { assertEquals(false, open.value) }
+    }
+
     @Test fun sleepHeaderUsesBackOnLeftAndMemberBadgeOnRight() {
         var backed=false
         compose.setContent { MaterialTheme { SleepDetailHeader { backed=true } } }
@@ -138,12 +167,14 @@ class HomeLayoutTest {
         compose.runOnIdle { org.junit.Assert.assertTrue(scroll.firstVisibleItemIndex > 0 || scroll.firstVisibleItemScrollOffset > 0) }
     }
 
-    @Test fun scriptureHasItsOwnShelfAndSourceAttribution() {
+    @Test fun scriptureHasItsOwnShelfAndPassageReference() {
         val item = app.sanctuary.android.data.SleepStory("bible", "bible", "The Good Shepherd", "https://example.org/cover.jpg", "https://example.org/audio.mp3", "scripture", "Psalm 23", "Approved test translation")
         var opened = false
         compose.setContent { MaterialTheme { HomeSleepShelf(listOf(item), scripture = true) { opened = true } } }
         compose.onNodeWithText("Sleep Scripture").assertIsDisplayed()
-        compose.onNodeWithText("Psalm 23 · Approved test translation").assertIsDisplayed()
+        compose.onNodeWithText("Psalm 23").assertIsDisplayed()
+        compose.onNodeWithText("Approved test translation", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Open details").assertDoesNotExist()
         compose.onNodeWithText("The Good Shepherd").performClick()
         compose.runOnIdle { assertEquals(true, opened) }
     }
