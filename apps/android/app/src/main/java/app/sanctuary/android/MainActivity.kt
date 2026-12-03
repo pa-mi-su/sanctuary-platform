@@ -6230,16 +6230,25 @@ private fun SleepGuestSession(onPlay: () -> Unit) {
 }
 
 @Composable
-internal fun SleepDetailHeader(onBack: () -> Unit) {
+internal fun SleepDetailHeader(showBack: Boolean = true, onBack: () -> Unit) {
     val strings = sanctuaryStrings()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack, modifier = Modifier.size(48.dp).background(Color.White.copy(alpha = 0.08f), CircleShape)) {
-            Icon(Icons.Filled.ArrowBack, contentDescription = strings.t("common.back"), tint = Color.White)
-        }
+        if (showBack) SleepBackButton(onBack) else Spacer(Modifier.size(48.dp))
         Spacer(Modifier.weight(1f))
         Icon(Icons.Filled.Lock, contentDescription = null, tint = Color(0xFFE5C66A), modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(8.dp))
         Text(strings.t("sleep.membersTitle"), color = Color(0xFFE5C66A), fontSize = 14.sp)
+    }
+}
+
+@Composable
+private fun SleepBackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val strings = sanctuaryStrings()
+    Surface(onClick = onBack, shape = CircleShape, color = Color(0xCC102232),
+        border = BorderStroke(1.dp, SanctuaryCardBorder), modifier = modifier.size(48.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.ArrowBack, contentDescription = strings.t("common.back"), tint = Color.White)
+        }
     }
 }
 
@@ -6284,8 +6293,9 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
             contentAlignment = Alignment.TopCenter
         ) {
             SanctuaryBackdrop()
-            Column(Modifier.widthIn(max = 760.dp).fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                SleepDetailHeader(onDismiss)
+            Box(Modifier.widthIn(max = 760.dp).fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("sleep-transcript-scroll").padding(horizontal = 20.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                SleepDetailHeader(showBack = false, onBack = onDismiss)
                 StableCoverImage(url = story.imageUrl, contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).aspectRatio(1.5f).clip(RoundedCornerShape(20.dp)).border(1.dp, Color(0xFFE5C66A).copy(alpha = 0.5f), RoundedCornerShape(20.dp)))
                 Text(strings.t(if (current.kind == "scripture") "sleep.scriptureReading" else "sleep.originalStory"), color = Color(0xFFE5C66A), fontSize = 12.sp)
@@ -6316,6 +6326,8 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
                     TextButton(onClick = { expanded = !expanded }) { Text(strings.t("sleep.readTranscript"), color = Color.White) }
                     if (expanded) Text(detail?.transcript.orEmpty(), color = Color.White, lineHeight = 28.sp)
                 }
+            }
+            SleepBackButton(onDismiss, Modifier.align(Alignment.TopStart).padding(top = 12.dp, start = 18.dp))
             }
         }
         if (unlockVisible) {

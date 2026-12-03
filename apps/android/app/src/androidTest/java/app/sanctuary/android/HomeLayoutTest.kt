@@ -17,6 +17,35 @@ import org.junit.Test
 class HomeLayoutTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun storyBackButtonStaysPinnedWhenTranscriptScrolls() = verifyPinnedTranscriptBack("story")
+    @Test fun scriptureBackButtonStaysPinnedWhenTranscriptScrolls() = verifyPinnedTranscriptBack("scripture")
+
+    private fun verifyPinnedTranscriptBack(kind: String) {
+        val open = mutableStateOf(true)
+        val story = app.sanctuary.android.data.SleepStory(
+            "pinned-$kind", "pinned-$kind", "A quiet $kind", "", "",
+            kind = kind, scriptureReference = "Psalm 23", bibleTranslation = "Test translation",
+            transcript = (1..160).joinToString("\n\n") { "Quiet passage $it for a peaceful evening." },
+            availability = "coming_soon"
+        )
+        compose.setContent { app.sanctuary.android.ui.theme.SanctuaryTheme {
+            if (open.value) SleepStoryAudioPlayer(story, member = true, onUnlock = {},
+                load = { it }, onDismiss = { open.value = false })
+        } }
+        val back = compose.onNodeWithContentDescription("Back")
+        back.assertIsDisplayed()
+        val initialBounds = back.fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithText("Read transcript").performScrollTo().performClick()
+        compose.onNodeWithTag("sleep-transcript-scroll").performSemanticsAction(
+            androidx.compose.ui.semantics.SemanticsActions.ScrollBy
+        ) { it(0f, 10_000f) }
+        compose.onNodeWithText(story.title).assertIsNotDisplayed()
+        back.assertIsDisplayed()
+        assertEquals(initialBounds, back.fetchSemanticsNode().boundsInRoot)
+        back.performClick()
+        compose.runOnIdle { assertEquals(false, open.value) }
+    }
+
     @Test fun sleepHeaderUsesBackOnLeftAndMemberBadgeOnRight() {
         var backed=false
         compose.setContent { MaterialTheme { SleepDetailHeader { backed=true } } }

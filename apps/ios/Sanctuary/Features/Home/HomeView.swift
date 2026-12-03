@@ -791,7 +791,8 @@ private struct SleepStoryPlayer: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         HStack {
-                            FloatingBackButton { dismiss() }.accessibilityLabel(localization.t("common.back"))
+                            // Reserve its original space; the back button floats outside the scroll content.
+                            Color.clear.frame(width: 52, height: 52).accessibilityHidden(true)
                             Spacer(minLength: 16)
                             Label(localization.t("sleep.membersTitle"), systemImage: "lock.fill").font(.caption).foregroundStyle(AppTheme.glowGold)
                         }
@@ -841,6 +842,13 @@ private struct SleepStoryPlayer: View {
                         } else if accountStore.isAuthenticated && detail == nil && !failed { ProgressView().tint(.white) }
                     }.padding(20).frame(width: min(viewport.size.width, 760), alignment: .leading)
                         .frame(maxWidth: .infinity)
+                }
+                .overlay(alignment: .topLeading) {
+                    FloatingBackButton { dismiss() }
+                        .accessibilityLabel(localization.t("common.back"))
+                        .accessibilityIdentifier("sleep.back")
+                        .padding(.leading, max(16, (viewport.size.width - 760) / 2 + 16))
+                        .padding(.top, 8)
                 }
             }
         }.foregroundStyle(.white).tint(AppTheme.glowBlue)
