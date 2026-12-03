@@ -246,6 +246,56 @@ describe('Admin workspace behavior', () => {
     expect(component.readonlyField(component.fields[3])).toBe(false);
   });
 
+  it('shows missing publication requirements and leaves drafts saveable', () => {
+    component.entity = 'sleep-stories';
+    component.values = { title_en: 'New reading', kind: 'scripture', status: 'published' };
+    expect(component.sleepMissingFields()).toEqual([
+      'cover image',
+      'English transcript',
+      'Bible reference',
+      'Bible translation',
+      'audio recording',
+    ]);
+    component.reviewPublish();
+    expect(component.dialog).toBeNull();
+    expect(component.message()).toContain('audio recording');
+    component.values['status'] = 'draft';
+    expect(component.sleepMissingFields()).toEqual([]);
+  });
+  it('filters the entire shared library through the API and resets pagination', async () => {
+    component.entity = 'sleep-stories';
+    component.page = 2;
+    const pending = component.filterSleep('audio_needed');
+    http
+      .expectOne(base + '/content/sleep-stories?q=&page=0&filter=audio_needed')
+      .flush({
+        items: [{ id: 'draft-1', status: 'draft' }],
+        hasMore: false,
+        shared: true,
+        counts: { all: 13, audio_needed: 10 },
+      });
+    http.expectOne(base + '/schema/sleep-stories').flush([]);
+    await pending;
+    expect(component.page).toBe(0);
+    expect(component.sleepCounts['audio_needed']).toBe(10);
+    expect(component.sharedSleep).toBe(true);
+  });
+  it('uses stable cover thumbnails and distinguishes live publication from pending edits', () => {
+    component.entity = 'sleep-stories';
+    component.sharedSleep = true;
+    const row = {
+      cover_key: 'asset:00000000-0000-0000-0000-000000000001',
+      status: 'draft',
+      live_status: 'published',
+      pending_changes: true,
+      audio_media_id: null,
+    };
+    expect(component.contentImage(row)).toBe(
+      'https://api.example.org/content/sleep-covers/00000000-0000-0000-0000-000000000001',
+    );
+    expect(component.sleepPublished(row)).toBe(true);
+    expect(component.sleepAudioNeeded(row)).toBe(true);
+  });
   it('uploads private narration directly from the sleep editor and previews it', async () => {
     component.entity = 'sleep-stories';
     component.values = {
@@ -266,12 +316,10 @@ describe('Admin workspace behavior', () => {
     expect(upload.request.withCredentials).toBe(true);
     upload.flush({ id: '11111111-1111-1111-1111-111111111111' });
     await vi.waitFor(() => {
-      http
-        .expectOne(base + '/sleep-media/preview')
-        .flush({
-          imageUrl: 'https://example.org/sleep-media/cover-ticket',
-          audioUrl: 'https://example.org/sleep-media/audio-ticket',
-        });
+      http.expectOne(base + '/sleep-media/preview').flush({
+        imageUrl: 'https://example.org/sleep-media/cover-ticket',
+        audioUrl: 'https://example.org/sleep-media/audio-ticket',
+      });
     });
     await pending;
     expect(component.values?.['audio_media_id']).toBe('11111111-1111-1111-1111-111111111111');

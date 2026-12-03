@@ -37,8 +37,10 @@ public class AdminContentService {
         return db.query("SELECT column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ? AND column_name NOT IN ('created_at', 'updated_at') ORDER BY ordinal_position",
             (rs, row) -> new Field(rs.getString(1), rs.getString(2), "NO".equals(rs.getString(3)), rs.getString(4) != null), table(entity));
     }
-    public Map<String, Object> list(String entity, String query, int page) {
-        if(entity.equals("sleep-stories") && shared!=null && shared.active())return shared.list(query,page);
+    public Map<String, Object> list(String entity, String query, int page) {return list(entity,query,page,"all");}
+    public Map<String, Object> list(String entity, String query, int page, String filter) {
+        if(entity.equals("sleep-stories") && shared!=null && shared.active())return shared.list(query,page,filter);
+        if(!"all".equals(filter))throw bad("Filters require the shared sleep library.");
         String table = table(entity);
         String label = switch (entity) { case "saints" -> "name_en"; case "intentions", "patronages" -> "label_en"; default -> "title_en"; };
         String match = "%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";

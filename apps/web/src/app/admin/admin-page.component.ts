@@ -8,7 +8,6 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { AdminSharedLibraryComponent } from './admin-shared-library.component';
 import { AdminMessagesComponent } from './admin-messages.component';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
@@ -27,13 +26,7 @@ export const ADMIN_IDLE_MS = 8 * 60 * 60_000;
 @Component({
   selector: 'app-admin-page',
   standalone: true,
-  imports: [
-    FormsModule,
-    DatePipe,
-    AdminInputComponent,
-    AdminMessagesComponent,
-    AdminSharedLibraryComponent,
-  ],
+  imports: [FormsModule, DatePipe, AdminInputComponent, AdminMessagesComponent],
   templateUrl: './admin-page.component.html',
   styleUrl: './admin-page.component.scss',
 })
@@ -53,6 +46,53 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   readonly sleepPreview = signal<{ imageUrl: string; audioUrl: string } | null>(null);
   private sleepPreviewRequest = 0;
   sharedSleep = false;
+  sleepFilter = 'all';
+  sleepCounts: Record<string, number> = {};
+  readonly sleepFilters = [
+    ['all', 'All'],
+    ['audio_needed', 'Audio needed'],
+    ['draft', 'Drafts'],
+    ['published', 'Published'],
+    ['coming_soon', 'Coming soon'],
+    ['archived', 'Archived'],
+  ];
+  async filterSleep(value: string) {
+    this.sleepFilter = value;
+    await this.search();
+  }
+  contentImage(row: Row): string {
+    const cover = String(row['cover_key'] || '');
+    return this.entity === 'sleep-stories' &&
+      this.sharedSleep &&
+      /^asset:[0-9a-f-]{36}$/.test(cover)
+      ? this.origin + '/content/sleep-covers/' + cover.substring(6)
+      : row['image_url'] || '';
+  }
+  sleepPublished(row: Row): boolean {
+    return row['live_status'] === 'published' || row['status'] === 'published';
+  }
+  sleepAudioNeeded(row: Row): boolean {
+    return !row['audio_media_id'] && row['status'] !== 'archived';
+  }
+  sleepMissingFields(): string[] {
+    if (
+      this.entity !== 'sleep-stories' ||
+      !this.values ||
+      !['published', 'coming_soon'].includes(this.values['status'])
+    )
+      return [];
+    const v = this.values,
+      missing: string[] = [];
+    if (!String(v['title_en'] || '').trim()) missing.push('English title');
+    if (!v['cover_key']) missing.push('cover image');
+    if (!String(v['transcript_en'] || '').trim()) missing.push('English transcript');
+    if (v['kind'] === 'scripture') {
+      if (!String(v['scripture_reference'] || '').trim()) missing.push('Bible reference');
+      if (!String(v['bible_translation'] || '').trim()) missing.push('Bible translation');
+    }
+    if (v['status'] === 'published' && !v['audio_media_id']) missing.push('audio recording');
+    return missing;
+  }
   hasPublishedSleepVersion = false;
   readonly sleepCovers = [
     ['garden-v1', 'Monastery garden'],
@@ -590,6 +630,8 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   async chooseCollection(entity: string) {
     if (!(await this.discard())) return;
     this.entity = entity;
+    this.sleepFilter = 'all';
+    this.sleepCounts = {};
     this.values = null;
     this.sleepPreview.set(null);
     this.fields = [];
@@ -599,12 +641,12 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   }
   private async load(refresh = false) {
     const generation = this.generation;
-    if (['messages', 'releases'].includes(this.section)) return;
+    if (this.section === 'messages') return;
     if (this.section === 'content') {
       const [result, fields, dayFields] = await Promise.all([
         this.api(
           'GET',
-          `/content/${this.entity}?q=${encodeURIComponent(this.query)}&page=${this.page}`,
+          `/content/${this.entity}?q=${encodeURIComponent(this.query)}&page=${this.page}${this.entity === 'sleep-stories' ? '&filter=' + this.sleepFilter : ''}`,
         ),
         this.api<Field[]>('GET', `/schema/${this.entity}`),
         this.entity === 'novenas'
@@ -614,6 +656,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       if (generation !== this.generation) return;
       this.rows = result.items;
       this.sharedSleep = this.entity === 'sleep-stories' && result.shared === true;
+      this.sleepCounts = result.counts || {};
       this.hasMore = result.hasMore;
       this.fields = fields;
       this.dayFields = dayFields.filter((f) => !['id', 'novena_id', 'day_number'].includes(f.name));
@@ -874,6 +917,16 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     return this.entity === 'sleep-stories' && this.values?.['status'] !== 'published';
   }
   reviewPublish() {
+    const missing = this.sleepMissingFields();
+    if (missing.length) {
+      this.error.set(true);
+      this.message.set(
+        'Before publishing, add: ' +
+          missing.join(', ') +
+          '. You can save a draft while these are missing.',
+      );
+      return;
+    }
     this.reason = '';
     this.confirmPublish = false;
     this.openDialog('publish');

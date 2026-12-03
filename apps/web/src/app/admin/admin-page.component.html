@@ -186,13 +186,6 @@
             <span aria-hidden="true">▤</span>Content library
           </button>
           <button
-            [class.selected]="section === 'releases'"
-            (click)="navigate('releases')"
-            [disabled]="busy()"
-          >
-            <span aria-hidden="true">⇄</span>Shared library
-          </button>
-          <button
             [class.selected]="section === 'users'"
             (click)="navigate('users')"
             [disabled]="busy()"
@@ -219,11 +212,7 @@
           </div>
         </nav>
         <section class="workspace" [attr.aria-busy]="busy()">
-          @if (section === 'releases') {
-            <app-admin-shared-library
-              (sessionExpired)="logout('Your session expired. Please sign in again.')"
-            />
-          } @else if (section === 'messages') {
+          @if (section === 'messages') {
             <admin-messages
               (sessionExpired)="logout('Your session expired. Please sign in again.')"
             />
@@ -272,21 +261,39 @@
                   /><button [disabled]="busy()">Search</button>
                 </form>
               </div>
+              @if (entity === 'sleep-stories' && sharedSleep) {
+                <nav class="sleep-filters" aria-label="Publication status filters">
+                  @for (filter of sleepFilters; track filter[0]) {
+                    <button
+                      [class.selected]="sleepFilter === filter[0]"
+                      [attr.aria-pressed]="sleepFilter === filter[0]"
+                      [disabled]="busy()"
+                      (click)="filterSleep(filter[0])"
+                    >
+                      {{ filter[1] }} <span>{{ sleepCounts[filter[0]] || 0 }}</span>
+                    </button>
+                  }
+                </nav>
+                <p class="library-help">
+                  Open an entry to upload audio, preview it, or publish. Draft edits leave the
+                  approved version available.
+                </p>
+              }
               <div class="section-title">
                 <h2>{{ collectionTitle() }}</h2>
                 <span class="muted">Page {{ page + 1 }}</span>
               </div>
-              <div class="content-grid">
+              <div class="content-grid" [class.sleep-library]="entity === 'sleep-stories'">
                 @for (row of rows; track row['id']) {
                   <button class="content-card" (click)="edit(row)" [disabled]="busy()">
-                    @if (hasImage() || entity === 'novena-days') {
+                    @if (hasImage() || entity === 'novena-days' || entity === 'sleep-stories') {
                       <span class="thumbnail">
-                        @if (imageVisible(row['image_url'])) {
+                        @if (imageVisible(contentImage(row))) {
                           <img
-                            [src]="row['image_url']"
+                            [src]="contentImage(row)"
                             alt=""
                             loading="lazy"
-                            (error)="imageFailed(row['image_url'])"
+                            (error)="imageFailed(contentImage(row))"
                           />
                         } @else {
                           <span aria-hidden="true">✦</span>
@@ -300,8 +307,40 @@
                       @if (row['parent_title']) {
                         <span>{{ row['parent_title'] }}</span>
                       }
-                      <small>{{ rowMeta(row) }}</small></span
-                    ><span class="card-arrow" aria-hidden="true">↗</span>
+                      @if (entity === 'sleep-stories') {
+                        <small>{{
+                          row['kind'] === 'scripture' ? 'Bible reading' : 'Sleep story'
+                        }}</small>
+                        <span class="publication-badges">
+                          @if (sleepPublished(row)) {
+                            <span class="publication-status published">Published</span>
+                          }
+                          @if (row['live_status'] === 'coming_soon' && row['pending_changes']) {
+                            <span class="publication-status coming-soon">Coming soon</span>
+                          }
+                          @if (row['pending_changes']) {
+                            <span class="publication-status draft">Draft edits</span>
+                          } @else if (!sleepPublished(row)) {
+                            <span
+                              class="publication-status"
+                              [class.draft]="row['status'] === 'draft'"
+                              [class.coming-soon]="row['status'] === 'coming_soon'"
+                              [class.archived]="row['status'] === 'archived'"
+                              >{{ statusLabel(row['status']) }}</span
+                            >
+                          }
+                          @if (sleepAudioNeeded(row)) {
+                            <span class="audio-status needed">Audio needed</span>
+                          } @else if (row['audio_media_id']) {
+                            <span class="audio-status ready">Audio ready</span>
+                          }
+                        </span>
+                      } @else {
+                        <small>{{ rowMeta(row) }}</small>
+                      }</span
+                    ><span class="card-arrow">{{
+                      entity === 'sleep-stories' ? 'Edit →' : '↗'
+                    }}</span>
                   </button>
                 } @empty {
                   <div class="empty panel">
@@ -326,6 +365,12 @@
                   isDirty() ? 'Unpublished changes' : 'All changes saved'
                 }}</span>
               </div>
+              @if (entity === 'sleep-stories' && sleepMissingFields().length) {
+                <p class="publish-readiness" role="status">
+                  To publish, add: {{ sleepMissingFields().join(', ') }}. Save as Draft to finish
+                  later.
+                </p>
+              }
               <div class="page-heading">
                 <div>
                   <p class="eyebrow">{{ collectionTitle() }} / {{ creating ? 'NEW' : 'EDIT' }}</p>
@@ -761,7 +806,12 @@
                       ? 'Changes are saved to the app when you publish.'
                       : 'No unpublished changes.'
                   }}</span
-                  ><button class="primary" [disabled]="busy() || !isDirty() || contentForm.invalid">
+                  ><button
+                    class="primary"
+                    [disabled]="
+                      busy() || !isDirty() || contentForm.invalid || sleepMissingFields().length > 0
+                    "
+                  >
                     {{
                       entity === 'sleep-stories' ? sleepSaveLabel() + ' →' : 'Review & publish →'
                     }}
@@ -1033,9 +1083,7 @@
               }
             }
           }
-          @if (
-            section !== 'messages' && section !== 'releases' && !values && !user && !auditSnapshot
-          ) {
+          @if (section !== 'messages' && !values && !user && !auditSnapshot) {
             <div class="pagination">
               <button [disabled]="busy() || page === 0" (click)="turnPage(-1)">← Previous</button
               ><span>Page {{ page + 1 }}</span
