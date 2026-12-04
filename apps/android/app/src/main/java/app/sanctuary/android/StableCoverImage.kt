@@ -1,6 +1,10 @@
 package app.sanctuary.android
 
 import android.util.LruCache
+import coil3.SingletonImageLoader
+import coil3.request.SuccessResult
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,7 +45,9 @@ internal fun StableCoverImage(url: String, contentScale: ContentScale, modifier:
     var previousPainter by remember { mutableStateOf<Painter?>(CoverArtworkMemory.get(url)?.asPainter(context)) }
     val request = remember(context, url, previousKey) {
         ImageRequest.Builder(context).data(url).memoryCacheKey(url)
-            .placeholderMemoryCacheKey(previousKey).crossfade(false).build()
+            .placeholderMemoryCacheKey(previousKey).crossfade(false)
+            .apply { if (url.startsWith("https://") || url.startsWith("http://")) size(1024) }
+            .build()
     }
     Box(modifier) {
         // AsyncImage starts in Empty before its request's placeholder is installed.
@@ -57,5 +63,25 @@ internal fun StableCoverImage(url: String, contentScale: ContentScale, modifier:
                 previousKey = url
                 previousPainter = it.painter
             })
+    }
+}
+
+/** Warm the same shared Coil disk/memory caches before lazy shelf cards appear. */
+@Composable
+internal fun PrefetchSleepCovers(urls: List<String>) {
+    val context = LocalContext.current.applicationContext
+    LaunchedEffect(urls) {
+        val loader = SingletonImageLoader.get(context)
+        urls.distinct().chunked(3).forEach { batch ->
+            coroutineScope {
+                batch.forEach { url ->
+                    launch {
+                        val result = loader.execute(ImageRequest.Builder(context).data(url)
+                            .memoryCacheKey(url).size(1024).build())
+                        if (result is SuccessResult) CoverArtworkMemory.put(url, result.image)
+                    }
+                }
+            }
+        }
     }
 }

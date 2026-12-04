@@ -10,10 +10,44 @@ final class SleepCoverCache {
     private var pending: [URL: Task<UIImage?, Never>] = [:]
     private let session: URLSession
 
-    init(session: URLSession = .shared) {
-        self.session = session
+    // Keep immutable public covers on disk between launches. HTTP cache headers still
+    // govern ticketed/private responses; audio never uses this session.
+    private static let coverSession: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.urlCache = URLCache(memoryCapacity: 16 * 1024 * 1024,
+            diskCapacity: 128 * 1024 * 1024, diskPath: "sleep-covers")
+        return URLSession(configuration: configuration)
+    }()
+
+    init(session: URLSession? = nil) {
+        self.session = session ?? Self.coverSession
         images.totalCostLimit = 48 * 1024 * 1024
         images.countLimit = 64
+    }
+
+    nonisolated private static func decode(_ data: Data) -> UIImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: 1024,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true
+              ] as CFDictionary) else { return nil }
+        return UIImage(cgImage: thumbnail)
+    }
+
+    func prefetch(_ urls: [URL]) async {
+        // Bound downloads/decodes instead of competing with every Home request.
+        var seen = Set<URL>()
+        let urls = urls.filter { seen.insert($0).inserted }
+        for start in stride(from: 0, to: urls.count, by: 3) {
+            guard !Task.isCancelled else { return }
+            await withTaskGroup(of: Void.self) { group in
+                for url in urls[start..<min(start + 3, urls.count)] {
+                    group.addTask { _ = await self.load(url) }
+                }
+            }
+        }
     }
 
     func image(for url: URL) -> UIImage? { images.object(forKey: url as NSURL) }
@@ -23,14 +57,11 @@ final class SleepCoverCache {
         if let task = pending[url] { return await task.value }
         let task = Task<UIImage?, Never> { [session] in
             guard let (data, response) = try? await session.data(from: url),
-                  let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
-                  let source = CGImageSourceCreateWithData(data as CFData, nil),
-                  let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
-                    kCGImageSourceThumbnailMaxPixelSize: 1600,
-                    kCGImageSourceCreateThumbnailWithTransform: true
-                  ] as CFDictionary) else { return nil }
-            return UIImage(cgImage: thumbnail)
+                  let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
+            // ImageIO decoding must not block Home scrolling on the main actor.
+            return await Task.detached(priority: .utility) {
+                Self.decode(data)
+            }.value
         }
         pending[url] = task
         let image = await task.value
@@ -60,6 +91,7 @@ struct SleepCoverImage: View {
             else { AppTheme.cardBackgroundSoft }
         }
         .task(id: url) {
+            image = url.flatMap { SleepCoverCache.shared.image(for: $0) }
             guard let url, let loaded = await SleepCoverCache.shared.load(url), !Task.isCancelled else { return }
             image = loaded
         }

@@ -521,6 +521,7 @@ private fun SanctuaryApp(viewModel: MainViewModel) {
     val featuredSaint by viewModel.featuredSaint.collectAsState()
     val sleepStories by viewModel.sleepStories.collectAsState()
     val sleepScripture by viewModel.sleepScripture.collectAsState()
+    PrefetchSleepCovers((sleepStories + sleepScripture).map { it.imageUrl })
     val novenas by viewModel.novenas.collectAsState()
     val intentionTerms by viewModel.intentionTerms.collectAsState()
     val patronageTerms by viewModel.patronageTerms.collectAsState()

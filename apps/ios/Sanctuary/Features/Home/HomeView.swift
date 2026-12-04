@@ -197,6 +197,9 @@ struct HomeView: View {
                 if let loadedStories { sleepStories = loadedStories.filter { $0.kind != "scripture" } }
                 if let loadedScripture { sleepScripture = loadedScripture.filter { $0.kind == "scripture" } }
             }
+            .task(id: (sleepStories + sleepScripture).map(\.imageUrl)) {
+                await SleepCoverCache.shared.prefetch((sleepStories + sleepScripture).compactMap { URL(string: $0.imageUrl) })
+            }
             .fullScreenCover(item: $selectedSleepStory, onDismiss: completeSleepAccountHandoff) { story in
                 SleepStoryPlayer(story: story, environment: environment) { destination in
                     pendingSleepAccountAccess = destination
