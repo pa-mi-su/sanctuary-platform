@@ -220,7 +220,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     ['prayers', 'Prayers & rosary'],
     ['saints', 'Saints'],
     ['novenas', 'Novenas'],
-    ['sleep-stories', 'Sleep Stories & Scripture'],
+    ['sleep-stories', 'Bible Stories for Sleep'],
     ['intentions', 'Intentions'],
     ['patronages', 'Patronages'],
   ];
@@ -1160,7 +1160,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       );
     if (this.entity === 'novenas') return `${row['duration_days'] || 9}-day novena`;
     if (this.entity === 'sleep-stories')
-      return `${row['kind'] === 'scripture' ? 'Scripture reading' : 'Original devotional story'} · ${this.statusLabel(row['status'])}`;
+      return `Bible story · ${this.statusLabel(row['status'])}`;
     if (this.entity === 'prayers') return this.statusLabel(row['category'] || 'Prayer');
     return 'Day ' + (row['day_number'] || '—');
   }
@@ -1185,7 +1185,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
         !['id', 'slug', 'image_url'].includes(field.name) &&
         !(
           this.entity === 'sleep-stories' &&
-          ['cover_key', 'audio_media_id', 'audio_url'].includes(field.name)
+          ['cover_key', 'audio_media_id', 'audio_url', 'kind'].includes(field.name)
         ) &&
         !(this.entity === 'novena-days' && field.name === 'novena_id'),
     );

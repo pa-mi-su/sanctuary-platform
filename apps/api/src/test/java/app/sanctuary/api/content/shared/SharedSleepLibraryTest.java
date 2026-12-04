@@ -33,6 +33,22 @@ class SharedSleepLibraryTest {
     }
     @SuppressWarnings("unchecked") Map<String,Object> edit(SharedSleepLibrary library,String id) {return new LinkedHashMap<>((Map<String,Object>)library.detail(id).get("values"));}
     String version(SharedSleepLibrary library,String id) {return library.detail(id).get("version").toString();}
+    @Test void resetCatalogWithdrawsCachedContentAndAcceptsNewStoriesWithoutReinitializing() throws Exception {
+        dev.live(); prod.detail("existing"); // Warm both revision caches before the reset.
+        var empty = new SharedSleepLibrary.Catalog(1, List.of(), List.of(), "d41d8cd98f00b204e9800998ecf8427e");
+        storage.put(SharedSleepLibrary.INDEX, new SharedContentObjects.ObjectData(new ObjectMapper().writeValueAsBytes(empty), "reset-version", "application/json"));
+        assertTrue(dev.live().isEmpty()); assertTrue(prod.live().isEmpty());
+        assertEquals(List.of(), dev.list("", 0).get("items"));
+        assertThrows(AuthFlowException.class, () -> prod.detail("existing"));
+        var next = values("new-beginning", "draft"); next.put("kind", "story");
+        next.put("scripture_reference", "Luke 15:11–32"); next.put("bible_translation", "");
+        dev.save("owner", "", next, "", "Create first new Bible story", true);
+        assertTrue(prod.live().isEmpty());
+        next.put("status", "published");
+        dev.save("owner", "new-beginning", next, version(dev, "new-beginning"), "Publish new Bible story", false);
+        assertEquals(1, prod.live().size());
+        assertEquals("new-beginning", prod.live().getFirst().get("id"));
+    }
     @Test void bothEnvironmentsReadOneLibraryAndPendingEditsNeverChangeLiveVersion() {
         assertEquals("Original title",prod.live().getFirst().get("title_en"));
         var edit=edit(dev,"existing");assertEquals("draft",edit.get("status"));edit.put("title_en","Pending title");edit.put("transcript_en","Pending transcript");edit.put("sort_order",99);

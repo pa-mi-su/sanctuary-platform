@@ -70,7 +70,7 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
               <section class="shelf"><h2>{{ catalog.title }}</h2><div class="shelf-track" tabindex="0" [attr.aria-label]="catalog.title">
                 @for (story of catalog.items; track story.id) {
                   <button type="button" class="shelf-card" (click)="openSleep(story)"><img [src]="story.imageUrl" alt="" loading="lazy" referrerpolicy="no-referrer" /><strong>{{ story.title }}</strong><small>{{ catalog.label }}</small>
-                    @if (catalog.kind === 'scripture') { <small>{{ story.scriptureReference }}</small> }
+                    @if (story.scriptureReference) { <small>{{ story.scriptureReference }}</small> }
                     @if (story.availability === 'coming_soon') { <small>{{ t('Coming soon', 'Próximamente', 'Wkrótce') }}</small> }
                   </button>
                 } @empty {
@@ -85,9 +85,9 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
         <dialog #sleepDialog appEdgeBack (edgeBack)="closeSleep()" class="sleep-detail" (cancel)="cancelSleep($event)" [attr.aria-label]="story.title">
           <header><button type="button" class="detail-back" [attr.aria-label]="t('Back', 'Volver', 'Wstecz')" (click)="closeSleep()">←</button><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="12" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg> {{ t('Members only', 'Solo para miembros', 'Tylko dla zarejestrowanych') }}</span></header>
           <img class="sleep-cover" [src]="story.imageUrl" alt="" referrerpolicy="no-referrer" />
-          <p class="sleep-category">{{ story.kind === 'scripture' ? t('Scripture reading', 'Lectura de la Biblia', 'Czytanie Pisma Świętego') : t('Original devotional story', 'Relato devocional original', 'Oryginalna opowieść religijna') }}</p>
+          <p class="sleep-category">{{ t('Peaceful stories rooted in Scripture', 'Historias tranquilas inspiradas en la Biblia', 'Spokojne opowieści zakorzenione w Piśmie Świętym') }}</p>
           <h2>{{ story.title }}</h2><p>{{ story.description }}</p>
-          @if (story.kind === 'scripture') { <p>{{ story.scriptureReference }}</p> }
+          @if (story.scriptureReference) { <p>{{ story.scriptureReference }}</p> }
           @if (!isAuthenticated()) {
             <button type="button" class="play-session" (click)="showSleepUnlock.set(true)">▶ {{ t('Play Session', 'Reproducir sesión', 'Odtwórz sesję') }}</button>
             <p>{{ t('Registered members only. Sign in or create a free account to unlock this session.', 'Solo para usuarios registrados. Inicia sesión o crea una cuenta gratuita.', 'Tylko dla zarejestrowanych. Zaloguj się lub utwórz bezpłatne konto.') }}</p>
@@ -150,8 +150,7 @@ export class HomePageComponent implements OnDestroy {
   readonly shelves = computed(() => [{ title: this.t('Discover', 'Descubrir', 'Odkrywaj'), cards: [this.actions()[0], this.actions()[2], this.actions()[3]] },
     { title: this.t('Routines', 'Rutinas', 'Rytuały'), cards: [this.actions()[4], this.actions()[1]] }]);
   readonly sleepCatalogs = computed(() => [
-    { kind: 'story', title: this.t('Sleep Stories', 'Historias para dormir', 'Opowieści na dobranoc'), label: this.t('Original devotional story', 'Relato devocional original', 'Oryginalna opowieść religijna'), items: this.stories() },
-    { kind: 'scripture', title: this.t('Sleep Scripture', 'Escrituras para dormir', 'Pismo Święte na dobranoc'), label: this.t('Scripture reading', 'Lectura de la Biblia', 'Czytanie Pisma Świętego'), items: this.scripture() }
+    { kind: 'story', title: this.t('Bible Stories for Sleep', 'Historias bíblicas para dormir', 'Opowieści biblijne na dobranoc'), label: this.t('Peaceful stories rooted in Scripture', 'Historias tranquilas inspiradas en la Biblia', 'Spokojne opowieści zakorzenione w Piśmie Świętym'), items: [...this.stories(), ...this.scripture()] }
   ]);
   private readonly resume = () => { this.refreshSaint(); this.nextRotation = Date.now() + 7000; };
   private timer = setInterval(() => {

@@ -1,0 +1,8 @@
+{
+  "stage": "dev",
+  "mode": "plan",
+  "result": "RESET_RESULT stage=dev mode=plan counts={admin_release_media=0, admin_content_releases=0, sleep_media_tickets=84, sleep_stories=13, sleep_media_assets=11}",
+  "taskArn": "arn:aws:ecs:us-east-1:160885294528:task/sanctuary-dev/b3d0aac2c13e477fb0dda94403704601",
+  "sourceTaskDefinition": "arn:aws:ecs:us-east-1:160885294528:task-definition/sanctuary-dev-sanctuary-api-dev:73",
+  "at": "2026-12-04T20:14:00Z"
+}

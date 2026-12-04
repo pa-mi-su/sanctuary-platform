@@ -309,7 +309,7 @@
                       }
                       @if (entity === 'sleep-stories') {
                         <small>{{
-                          row['kind'] === 'scripture' ? 'Bible reading' : 'Sleep story'
+                          'Bible story'
                         }}</small>
                         <span class="publication-badges">
                           @if (sleepPublished(row)) {
@@ -569,16 +569,6 @@
                               <option value="published">
                                 Published — private cover and uploaded audio required
                               </option>
-                            </select>
-                          </label>
-                        } @else if (entity === 'sleep-stories' && field.name === 'kind') {
-                          <label
-                            >Audio category
-                            <select name="sleep-kind" [(ngModel)]="values['kind']">
-                              <option value="story">
-                                Sleep Story — original devotional fiction
-                              </option>
-                              <option value="scripture">Sleep Scripture — Bible reading</option>
                             </select>
                           </label>
                         } @else if (field.type === 'text') {

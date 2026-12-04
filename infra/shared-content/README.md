@@ -60,7 +60,7 @@ the DEV environment override is enabled. Production has not switched. See
 Before step 5, compare any production-only sleep entries/recordings with the chosen DEV
 source. This copy does not merge a second database or silently discard production edits.
 
-New entries: Content library > Sleep Stories & Scripture > Add content. Upload a cover
+New entries: Content library > Bible Stories for Sleep > Add content. Upload a cover
 and MP3/M4A, save a draft, preview in Admin, then explicitly choose Published. Edits to
 approved content open as drafts. Shared changes are listed in Admin > Shared library.
 
@@ -79,3 +79,12 @@ or catalog rollback is provided by the Admin UI in this change.
 
 The old content-release endpoints reject transfers once shared mode is active. The new
 Admin screen replaces that transfer UI. Existing release audit tables remain for history.
+
+## December 4 reset
+
+The original 13-entry library has been retired at the user's request. The active
+shared catalog starts empty, with a reset audit event; active revisions/media and
+the old DEV database content are cleared by the scoped operator procedure. S3
+recovery versions are retained. See `sleep-reset-*.json` receipts and the
+[reset procedure](operations/README.md). The prior 13-entry counts above describe
+the historical cutover, not the current collection.
