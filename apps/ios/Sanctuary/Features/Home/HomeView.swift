@@ -137,7 +137,6 @@ struct HomeView: View {
 
                             featureShelf(localization.t("home.discover"), actions: [primaryActions[0], primaryActions[2], primaryActions[3]], width: contentWidth)
                             sleepShelf(width: contentWidth)
-                            sleepShelf(width: contentWidth, scripture: true)
                             featureShelf(localization.t("home.routines"), actions: [primaryActions[4], primaryActions[1]], width: contentWidth)
                         }
                         .frame(maxWidth: contentWidth)
@@ -272,10 +271,10 @@ struct HomeView: View {
         }.padding(.top, 24).padding(.bottom, 8)
     }
 
-    private func sleepShelf(width: CGFloat, scripture: Bool = false) -> some View {
-        let stories = scripture ? sleepScripture : sleepStories
+    private func sleepShelf(width: CGFloat) -> some View {
+        let stories = sleepStories + sleepScripture
         return VStack(alignment: .leading, spacing: 14) {
-            Text(localization.t(scripture ? "home.sleepScripture" : "home.sleepStories")).font(.title2.bold()).foregroundStyle(.white).padding(.horizontal, 20)
+            Text(localization.t("home.sleepStories")).font(.title2.bold()).foregroundStyle(.white).padding(.horizontal, 20)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(Array(stories.enumerated()), id: \.element.id) { index, story in
@@ -292,9 +291,9 @@ struct HomeView: View {
                                 .clipped().clipShape(RoundedRectangle(cornerRadius: 16))
                                 Text(story.title).font(.subheadline.weight(.bold)).foregroundStyle(.white)
                                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                                Text(localization.t(scripture ? "sleep.scriptureReading" : "sleep.originalStory"))
+                                Text(localization.t("sleep.originalStory"))
                                     .font(.caption).foregroundStyle(AppTheme.tabInactive)
-                                if scripture, let reference = story.scriptureReference, !reference.isEmpty {
+                                if let reference = story.scriptureReference, !reference.isEmpty {
                                     Text(reference)
                                         .font(.caption).foregroundStyle(AppTheme.tabInactive)
                                 }
@@ -803,12 +802,12 @@ private struct SleepStoryPlayer: View {
                             .frame(width: max(0, min(viewport.size.width, 760) - 40), height: min(360, max(0, min(viewport.size.width, 760) - 40) / 1.5))
                             .background(AppTheme.cardBackgroundSoft).clipShape(RoundedRectangle(cornerRadius: 20))
                             .overlay(RoundedRectangle(cornerRadius: 20).stroke(AppTheme.glowGold.opacity(0.5), lineWidth: 1))
-                        Text(localization.t(current.kind == "scripture" ? "sleep.scriptureReading" : "sleep.originalStory"))
+                        Text(localization.t("sleep.originalStory"))
                             .font(.caption.bold()).foregroundStyle(AppTheme.glowGold)
                         Text(current.title).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
                         if let description = current.description, !description.isEmpty { Text(description).foregroundStyle(AppTheme.tabInactive) }
-                        if current.kind == "scripture" {
-                            Text(current.scriptureReference ?? "").foregroundStyle(AppTheme.tabInactive)
+                        if let reference = current.scriptureReference, !reference.isEmpty {
+                            Text(reference).foregroundStyle(AppTheme.tabInactive)
                         }
                         if !accountStore.isAuthenticated {
                             Button { showUnlock = true } label: {

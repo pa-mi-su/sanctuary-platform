@@ -60,3 +60,36 @@ also inherited by Maven tests before AWS credentials were configured. The alread
 API image was activated through the normal ECS rolling deployment with its one flag
 changed. The accompanying workflow fix pins tests to isolated local storage, with a
 regression check, so future pipelines do not contact live S3 during their test stage.
+
+## User-requested fresh start — December 4, 2026
+
+The reset is a separate explicit operator action. It is never an HTTP endpoint or an
+application-startup S3 deletion. The scope is all existing sleep content only.
+
+1. `reset-shared-sleep.py plan --state /tmp/sleep-reset.json` checks AWS account,
+   dedicated bucket/prefix, versioning, and catalog format; saves catalog/version
+   identities in a private operator state file.
+2. `reset-sleep-database.py prepare --stage dev --state /tmp/sleep-db-reset.json`,
+   then `plan` with the same arguments, inspects the five sleep-only tables inside
+   the existing private VPC. A schema without sleep tables returns a no-op.
+3. `reset-shared-sleep.py apply --state /tmp/sleep-reset.json` conditionally replaces
+   the exact reviewed catalog with an empty one and records the reset event. It
+   removes only the previously enumerated active sleep revisions and media. Prior
+   S3 versions remain recoverable. Do not run while an editor is saving content.
+4. `reset-sleep-database.py apply --stage dev --state /tmp/sleep-db-reset.json`
+   deletes only sleep stories, sleep tickets/assets, and legacy sleep release packages
+   in one transaction. Foreign keys from unrelated tables cause refusal; no CASCADE.
+5. `reset-shared-sleep.py finalize --state /tmp/sleep-reset.json` requires the verified
+   empty DEV receipt and updates the cutover fingerprint. Verify public previews and
+   old cover/media links no longer expose the retired content.
+6. Run the database helper's `cleanup` action to deregister temporary tasks and remove
+   private helper artifacts. Keep only non-secret counts/version identities in Git.
+
+Use `--stage prod` only for an explicitly authorized production operation. The
+December 4 production plan found no sleep schema, so no production deletion was needed.
+V38 provides the future upgrade/fresh-install database reset; shared content requires
+this operator procedure and cannot be silently repopulated from a database copy.
+
+A successful apply is not automatically repeatable: plan again only after reviewing
+new content. If the procedure is interrupted, inspect the saved state and receipts;
+never blindly overwrite a changed catalog or re-delete newly created episodes.

@@ -23,7 +23,7 @@ class SleepMigrationUpgradeTest {
         return Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).target(target).load();
     }
     @AfterEach void cleanup() { db.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE"); }
-    @Test void freshDatabaseReachesBothDraftCatalogs() { at("latest").migrate(); verify(); }
+    @Test void freshDatabaseStartsWithEmptySleepLibrary() { at("latest").migrate(); verify(); }
     @Test void productionV27UpgradePreservesAccountsAndProgressWithoutLearningTables() {
         at("27").migrate();
         UUID user = UUID.randomUUID();
@@ -39,6 +39,18 @@ class SleepMigrationUpgradeTest {
         at("latest").migrate(); verify(); at("latest").validate();
         preserved.forEach((table,before) -> assertEquals(before, fingerprint(table), table + " must remain unchanged"));
         assertEquals(0, db.queryForObject("SELECT count(*) FROM information_schema.tables WHERE table_schema=? AND table_name LIKE 'learning%'", Integer.class, schema));
+    }
+    @Test void resetRemovesLegacyRecordingsMediaAndReleasePackagesOnce() {
+        at("37").migrate();
+        UUID media = UUID.randomUUID(), release = UUID.randomUUID();
+        db.update("INSERT INTO sleep_media_assets(id,kind,content_type,data,created_by) VALUES(?,'audio','audio/mpeg',?,'reset-test')", media, new byte[]{1,2,3});
+        db.update("INSERT INTO sleep_media_tickets(token_hash,media_key,subject,expires_at) VALUES('reset-token','audio:test','reset-test',now()+interval '1 hour')");
+        db.update("INSERT INTO admin_content_releases(id,name,state,manifest,before_snapshot,created_by) VALUES(?,'Old library','preview','{}','{}','reset-test')", release);
+        db.update("INSERT INTO admin_release_media(release_id,id,kind,content_type,sha256,data) VALUES(?,?,'audio','audio/mpeg','test',?)", release, media, new byte[]{1,2,3});
+        at("latest").migrate(); verify();
+        db.update("INSERT INTO sleep_stories(id,slug,title_en,kind) VALUES('new-story','new-story','A new beginning','story')");
+        at("latest").migrate();
+        assertEquals(1, db.queryForObject("SELECT count(*) FROM sleep_stories", Integer.class), "Subsequent startups must preserve new stories");
     }
     String fingerprint(String table) {
         return db.queryForObject("SELECT md5(coalesce(string_agg(row_to_json(r)::text,'' ORDER BY row_to_json(r)::text),'')) FROM " + schema + "." + table + " r", String.class);
@@ -57,12 +69,11 @@ class SleepMigrationUpgradeTest {
         at("latest").migrate(); verify();
     }
     void verify() {
-        assertEquals("37", at("latest").info().current().getVersion().getVersion());
+        assertEquals("38", at("latest").info().current().getVersion().getVersion());
         assertEquals(0, db.queryForObject("SELECT count(*) FROM " + schema + ".admin_content_releases", Integer.class));
         assertEquals(0, db.queryForObject("SELECT count(*) FROM " + schema + ".admin_release_media", Integer.class));
-        assertEquals(3, db.queryForObject("SELECT count(*) FROM " + schema + ".sleep_stories WHERE kind='story' AND transcript_en<>''", Integer.class));
-        assertEquals(3, db.queryForObject("SELECT count(*) FROM " + schema + ".sleep_stories WHERE kind='scripture' AND scripture_reference<>''", Integer.class));
-        assertEquals(0, db.queryForObject("SELECT count(*) FROM " + schema + ".sleep_stories WHERE status='published'", Integer.class));
-        assertEquals(6, db.queryForObject("SELECT count(*) FROM " + schema + ".sleep_stories WHERE status='coming_soon' AND cover_key<>'' AND transcript_en<>'' AND description_en<>'' AND audio_media_id IS NULL", Integer.class));
+        for (String table : java.util.List.of("sleep_stories", "sleep_media_assets", "sleep_media_tickets")) {
+            assertEquals(0, db.queryForObject("SELECT count(*) FROM " + schema + "." + table, Integer.class));
+        }
     }
 }

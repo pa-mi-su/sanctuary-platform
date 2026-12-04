@@ -1277,8 +1277,7 @@ private fun AuthenticatedShell(
                         )
                     }
                     item(key = "discover") { HomeFeatureShelf("home.discover", listOf(HomeAction.Daily, HomeAction.Patronage, HomeAction.Intentions), ::openHomeFeature) }
-                    item(key = "stories") { HomeSleepShelf(sleepStories) { selectedSleepStory = it } }
-                    item(key = "scripture") { HomeSleepShelf(sleepScripture, scripture = true) { selectedSleepStory = it } }
+                    item(key = "stories") { HomeSleepShelf(sleepStories + sleepScripture) { selectedSleepStory = it } }
                     item(key = "routines") { HomeFeatureShelf("home.routines", listOf(HomeAction.Rosary, HomeAction.Prayers), ::openHomeFeature) }
                 }
 
@@ -6133,10 +6132,10 @@ internal fun HomeFeatureShelf(titleKey: String, actions: List<HomeAction>, onOpe
 }
 
 @Composable
-internal fun HomeSleepShelf(stories: List<SleepStory>, scripture: Boolean = false, onOpen: (SleepStory) -> Unit) {
+internal fun HomeSleepShelf(stories: List<SleepStory>, onOpen: (SleepStory) -> Unit) {
     val strings = sanctuaryStrings()
     Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(strings.t(if (scripture) "home.sleepScripture" else "home.sleepStories"), modifier = Modifier.padding(horizontal = 20.dp), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(strings.t("home.sleepStories"), modifier = Modifier.padding(horizontal = 20.dp), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         if (stories.isEmpty()) Text(strings.t("sleep.empty"), color = SanctuaryTabInactive, modifier = Modifier.padding(horizontal = 20.dp))
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val cardWidth = (maxWidth * 0.56f).coerceIn(156.dp, 240.dp)
@@ -6147,8 +6146,8 @@ internal fun HomeSleepShelf(stories: List<SleepStory>, scripture: Boolean = fals
                         StableCoverImage(url = story.imageUrl,
                             contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(cardWidth * 0.65f).clip(RoundedCornerShape(16.dp)).testTag("sleep-cover:${story.id}"))
                         Text(story.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text(strings.t(if (scripture) "sleep.scriptureReading" else "sleep.originalStory"), color = SanctuaryTabInactive, fontSize = 12.sp)
-                        if (scripture && !story.scriptureReference.isNullOrBlank()) {
+                        Text(strings.t("sleep.originalStory"), color = SanctuaryTabInactive, fontSize = 12.sp)
+                        if (!story.scriptureReference.isNullOrBlank()) {
                             Text(story.scriptureReference.orEmpty(), color = SanctuaryTabInactive, fontSize = 12.sp)
                         }
                         if (story.availability == "coming_soon") {
@@ -6299,10 +6298,10 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
                 SleepDetailHeader(showBack = false, onBack = onDismiss)
                 StableCoverImage(url = story.imageUrl, contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).aspectRatio(1.5f).clip(RoundedCornerShape(20.dp)).border(1.dp, Color(0xFFE5C66A).copy(alpha = 0.5f), RoundedCornerShape(20.dp)))
-                Text(strings.t(if (current.kind == "scripture") "sleep.scriptureReading" else "sleep.originalStory"), color = Color(0xFFE5C66A), fontSize = 12.sp)
+                Text(strings.t("sleep.originalStory"), color = Color(0xFFE5C66A), fontSize = 12.sp)
                 Text(current.title, color = Color.White, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
                 if (!current.description.isNullOrBlank()) Text(current.description.orEmpty(), color = SanctuaryTabInactive)
-                if (current.kind == "scripture") Text(current.scriptureReference.orEmpty(), color = SanctuaryTabInactive)
+                if (!current.scriptureReference.isNullOrBlank()) Text(current.scriptureReference.orEmpty(), color = SanctuaryTabInactive)
                 if (!member) {
                     SleepGuestSession(onPlay = { showUnlock = true })
                 } else if (current.isPlayable) {
