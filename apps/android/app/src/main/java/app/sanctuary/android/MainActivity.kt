@@ -4598,12 +4598,15 @@ internal fun SaintsCalendarScreen(
                             DayPreviewCard(
                                 date = previewDate,
                                 title = preview.name,
-                                subtitle = preview.feastLabel,
                                 imageUrl = preview.imageUrl,
                                 buttonLabel = l10n.t("common.openDetails"),
                                 borderColor = SanctuaryCardBorder,
                                 onClick = { onOpenSaint(preview.slug) }
                             )
+                            preview.observanceNote?.takeIf { it.isNotBlank() }?.let { note ->
+                                Text(note, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                                    color = Color(0xFFD0DFEA), style = MaterialTheme.typography.bodySmall)
+                            }
                         } else {
                             SectionHint(l10n.t("search.saintsTitle"), l10n.t("calendar.noLiturgicalBody"))
                         }
@@ -4738,7 +4741,6 @@ internal fun NovenasCalendarScreen(
                             DayPreviewCard(
                                 date = previewDate,
                                 title = preview.title,
-                                subtitle = preview.description,
                                 imageUrl = preview.imageUrl,
                                 buttonLabel = l10n.t("common.openDetails"),
                                 borderColor = SanctuaryCardBorder,
@@ -4748,7 +4750,6 @@ internal fun NovenasCalendarScreen(
                             DayPreviewCard(
                                 date = previewDate,
                                 title = l10n.t("calendar.noNovenaStarting"),
-                                subtitle = "",
                                 imageUrl = null,
                                 buttonLabel = null,
                                 enabled = false,
@@ -5009,7 +5010,6 @@ private fun FilterChipButton(
 private fun DayPreviewCard(
     date: LocalDate,
     title: String,
-    subtitle: String,
     imageUrl: String?,
     buttonLabel: String?,
     enabled: Boolean = true,
@@ -5039,7 +5039,6 @@ private fun DayPreviewCard(
                 }
                 if (buttonLabel != null) Text(buttonLabel, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = .14f)).padding(horizontal = 12.dp, vertical = 5.dp))
-                else if (subtitle.isNotBlank()) Text(subtitle, color = Color(0xFFD0DFEA), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }

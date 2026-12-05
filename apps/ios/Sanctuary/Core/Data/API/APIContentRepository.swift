@@ -201,7 +201,8 @@ actor APIContentRepository: ContentRepository, SaintRangeRepository {
             summaryByLocale: localizedValueMap(value: response.summary ?? "", locale: locale),
             biographyByLocale: [:],
             prayersByLocale: [:],
-            sources: []
+            sources: [],
+            observanceNoteByLocale: response.observanceNote.map { [locale: $0] }
         )
     }
 

@@ -55,16 +55,18 @@ class CalendarDatePickerTest {
         compose.onNodeWithText("February 29, 2028").assertIsDisplayed()
         compose.onNodeWithText("Preparing Sanctuary...").assertIsDisplayed()
         response.complete(listOf(SaintDateGroup("2028-02-29", listOf(
-            SaintSummary("leap", "leap", "Leap-day saint", "", null, null)
+            SaintSummary("leap", "leap", "Leap-day saint", "The Twenty-Ninth Day of February", null, null)
         ))))
         compose.waitUntil {
             compose.onAllNodesWithText("Leap-day saint").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Leap-day saint").assertIsDisplayed()
+        compose.onNodeWithText("The Twenty-Ninth Day of February").assertDoesNotExist()
     }
 
     @Test fun saintsDayJumpInSpanishOpensTheSelectedSaintAndBackDiscardsChanges() {
         val strings = SanctuaryStrings(AppLanguage.Spanish)
+        val note = "Este año se celebra el 7 de enero de 2029"
         val picked = LocalDate.of(2029, 1, 6)
         var opened: String? = null
         compose.setContent {
@@ -73,7 +75,7 @@ class CalendarDatePickerTest {
                 MaterialTheme {
                     SaintsCalendarScreen(mode, { mode = it }, {}, { opened = it }) { start, _ ->
                         if (start == "2029-01-01") listOf(SaintDateGroup(picked.toString(), listOf(
-                            SaintSummary("fixture", "fixture-es", "Santo de prueba", "", null, null)
+                            SaintSummary("fixture", "fixture-es", "Santo de prueba", note, null, null, observanceNote = note)
                         ))) else emptyList()
                     }
                 }
@@ -90,6 +92,7 @@ class CalendarDatePickerTest {
         select(2029, 1, 7)
         pressBack()
         compose.onNodeWithText(strings.formatMonthDayYear(picked)).assertIsDisplayed()
+        compose.onNodeWithText(note).assertIsDisplayed()
         compose.onNodeWithText("Santo de prueba").performClick()
         compose.runOnIdle { assertEquals("fixture-es", opened) }
     }

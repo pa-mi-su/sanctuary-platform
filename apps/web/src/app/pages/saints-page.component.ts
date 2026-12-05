@@ -132,7 +132,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
                     </div>
                     <div class="preview-item__body">
                       <strong>{{ saint.name }}</strong>
-                      <span>{{ saint.feastLabel }}</span>
+                      @if (saint.observanceNote) { <span>{{ saint.observanceNote }}</span> }
                     </div>
                   </button>
                 }
@@ -165,7 +165,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
                     </div>
                     <div class="preview-item__body">
                       <strong>{{ saint.name }}</strong>
-                      <span>{{ saint.feastLabel }}</span>
+                      @if (saint.observanceNote) { <span>{{ saint.observanceNote }}</span> }
                     </div>
                   </button>
                 }

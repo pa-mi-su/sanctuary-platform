@@ -144,6 +144,7 @@ struct APIContentSaintSummaryResponse: Decodable, Sendable {
     let feastMonth: Int
     let feastDay: Int
     let feastLabel: String
+    let observanceNote: String?
     let summary: String?
     let imageUrl: String?
     let patronages: [String]?

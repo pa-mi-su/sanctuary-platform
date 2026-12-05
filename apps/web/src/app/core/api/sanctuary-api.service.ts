@@ -35,6 +35,7 @@ export interface SaintSummary {
   feastMonth: number;
   feastDay: number;
   feastLabel: string;
+  observanceNote?: string | null;
   summary: string;
   imageUrl: string | null;
   patronages?: string[];
