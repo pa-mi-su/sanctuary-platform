@@ -672,6 +672,25 @@
                       }
                     }
                   </div>
+                  @if (isGuidedRosary()) {
+                    <section class="panel" aria-label="Rosary narration">
+                      <h3>Narration · {{ language.toUpperCase() }}</h3>
+                      <p>The transcript above is the text readers see. Record the spoken prayers through the final Sign of the Cross;
+                        the Scripture references at the end are for readers. If the words change, check the recording before saving.</p>
+                      <label>{{ values['audio_media_id_' + language] ? 'Replace narration' : 'Upload narration' }} (MP3/M4A, up to 64 MB)
+                        <input type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,.mp3,.m4a"
+                          (change)="uploadSleepMedia($event, 'audio', language)" [disabled]="busy() || uploading()" />
+                      </label>
+                      @if (values['audio_media_id_' + language]) {
+                        <div class="button-row">
+                          <button type="button" (click)="previewRosaryAudio()" [disabled]="busy()">Preview recording</button>
+                          <button type="button" (click)="removeRosaryAudio()" [disabled]="busy()">Remove recording for {{ language.toUpperCase() }}</button>
+                        </div>
+                        @if (rosaryPreviewUrl(); as url) { <audio controls preload="metadata" [src]="url"></audio> }
+                      } @else { <p>No recording attached for this language. The transcript can be published on its own.</p> }
+                      <p>Recording changes apply only to this language when you save. Playback here is an admin preview.</p>
+                    </section>
+                  }
                   @if (creating && entity === 'novenas') {
                     <h3>Nine days of prayer</h3>
                     <p class="muted">

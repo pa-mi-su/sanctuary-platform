@@ -296,6 +296,35 @@ describe('Admin workspace behavior', () => {
     expect(component.sleepPublished(row)).toBe(true);
     expect(component.sleepAudioNeeded(row)).toBe(true);
   });
+  it('edits a Rosary transcript and attaches, previews, or removes audio in only the selected language', async () => {
+    component.entity = 'prayers';
+    component.values = {category: 'rosary', slug: 'rosary_joyful_mysteries', audio_media_id_en: 'original', body_es: 'Recemos.'};
+    component.fields = ['body_es', 'audio_media_id_es', 'note_es'].map(name => ({name, type:'text', required:false, generated:false}));
+    component.language = 'es';
+    expect(component.localizedFields().map(f => f.name)).toEqual(['body_es', 'note_es']);
+    expect(component.label('body_es')).toBe('Guided prayer transcript');
+    const event = {target: {files: [new File(['ID3test'], 'voz.mp3')], value:'selected'}} as unknown as Event;
+    const uploaded = component.uploadSleepMedia(event, 'audio', 'es');
+    component.language = 'pl'; // Do not attach a late upload to the tab now on screen.
+    await Promise.resolve();
+    const request = http.expectOne(base + '/sleep-media/audio');
+    expect(request.request.withCredentials).toBe(true);
+    request.flush({id: '22222222-2222-2222-2222-222222222222'});
+    await uploaded;
+    expect(component.values['audio_media_id_pl']).toBeUndefined();
+    component.language = 'es';
+    const preview = component.previewRosaryAudio();
+    await Promise.resolve();
+    const ticket = http.expectOne(base + '/sleep-media/preview');
+    expect(ticket.request.body.audioId).toBe(component.values['audio_media_id_es']);
+    ticket.flush({audioUrl:'https://example.org/private-preview'}); await preview;
+    expect(component.rosaryPreviewUrl()).toContain('private-preview');
+    component.language = 'en'; expect(component.rosaryPreviewUrl()).toBe('');
+    component.language = 'es'; component.removeRosaryAudio();
+    expect(component.values['audio_media_id_en']).toBe('original');
+    expect(component.values['audio_media_id_es']).toBeNull();
+    expect(component.values['body_es']).toBe('Recemos.');
+  });
   it('uploads private narration directly from the sleep editor and previews it', async () => {
     component.entity = 'sleep-stories';
     component.values = {

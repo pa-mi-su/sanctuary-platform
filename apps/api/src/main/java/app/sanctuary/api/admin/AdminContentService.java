@@ -18,6 +18,7 @@ public class AdminContentService {
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final AdminRelations relations;
+    private final app.sanctuary.api.content.sleep.SleepMedia media;
     private final app.sanctuary.api.content.shared.SharedSleepLibrary shared;
     public record Field(String name, String type, boolean required, boolean generated) {}
     public record Save(Map<String, Object> values, String version, String reason, Map<String, List<String>> links, List<Map<String, Object>> days) {
@@ -25,8 +26,14 @@ public class AdminContentService {
         public Save(Map<String, Object> values, String version, String reason, Map<String, List<String>> links) { this(values, version, reason, links, null); }
     }
     public AdminContentService(JdbcTemplate db, ObjectMapper json) { this(db,json,null); }
+    public AdminContentService(JdbcTemplate db, ObjectMapper json, app.sanctuary.api.content.shared.SharedSleepLibrary shared) {
+        this(db, json, shared, new app.sanctuary.api.content.sleep.SleepMedia(db, ""));
+    }
     @org.springframework.beans.factory.annotation.Autowired
-    public AdminContentService(JdbcTemplate db, ObjectMapper json, app.sanctuary.api.content.shared.SharedSleepLibrary shared) { this.db = db; this.json = json; this.relations = new AdminRelations(db);this.shared=shared; }
+    public AdminContentService(JdbcTemplate db, ObjectMapper json, app.sanctuary.api.content.shared.SharedSleepLibrary shared,
+                               app.sanctuary.api.content.sleep.SleepMedia media) {
+        this.db = db; this.json = json; this.relations = new AdminRelations(db); this.shared = shared; this.media = media;
+    }
     String table(String entity) {
         String table = TABLES.get(entity);
         if (table == null) throw new AuthFlowException(HttpStatus.NOT_FOUND, "Unknown content collection.");
@@ -54,6 +61,7 @@ public class AdminContentService {
         };
         String conditions = label + " ILIKE ? OR id::text ILIKE ?";
         List<Object> parameters = new ArrayList<>(List.of(match, match));
+        if (entity.equals("prayers")) { conditions += " OR slug ILIKE ? OR category ILIKE ?"; parameters.add(match); parameters.add(match); }
         if (entity.equals("novena-days")) { conditions += " OR novena_id ILIKE ?"; parameters.add(match); }
         if (entity.equals("intentions") || entity.equals("patronages")) {
             String singular = entity.equals("intentions") ? "intention" : "patronage";
@@ -106,6 +114,9 @@ public class AdminContentService {
             Object value = request.values().get(field.name());
             if (create && field.generated() && value == null) continue;
             if (!create && field.name().equals("id")) continue;
+            // An older editor must not silently detach recordings it doesn't know about.
+            if (!create && entity.equals("prayers") && field.name().startsWith("audio_media_id_")
+                && !request.values().containsKey(field.name())) continue;
             if (value == null && field.required()) throw bad("Required: " + field.name());
             if (value != null && field.type().equals("text") && !(value instanceof String)) throw bad("Enter text: " + field.name());
             if (value instanceof String text) {
@@ -122,6 +133,17 @@ public class AdminContentService {
                 try { value = Long.parseLong(value.toString()); } catch (NumberFormatException e) { throw bad("Enter a whole number: " + field.name()); }
             }
             values.put(field.name(), value);
+        }
+        if (entity.equals("prayers")) {
+            for (String lang : List.of("en", "es", "pl")) {
+                Object asset = values.get("audio_media_id_" + lang);
+                if (asset == null) continue;
+                if (!"rosary".equals(values.get("category")) || !Objects.toString(values.get("slug"), "")
+                    .matches("rosary_(joyful|sorrowful|glorious|luminous)_mysteries"))
+                    throw bad("Narration is available for the four guided Rosaries.");
+                if (Objects.toString(values.get("body_" + lang), "").isBlank()) throw bad("Add the transcript for " + lang + " first.");
+                if (!media.audioExists((UUID) asset)) throw bad("Choose an uploaded audio recording for " + lang + ".");
+            }
         }
         if (entity.equals("sleep-stories")) {
             Object audio = values.get("audio_media_id");

@@ -27,6 +27,12 @@ public class SleepMedia {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8))); }
         catch(NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
+    public boolean audioExists(UUID id) {
+        if (shared != null && shared.active()) return shared.mediaExists(id, "audio");
+        return Boolean.TRUE.equals(db.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM sleep_media_assets WHERE id=? AND kind='audio')", Boolean.class, id));
+    }
+
     public String url(String key, String subject) {
         if(key==null || key.isBlank()) return "";
         if(shared!=null && shared.active()) {

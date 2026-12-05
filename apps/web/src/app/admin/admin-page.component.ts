@@ -45,6 +45,31 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   readonly uploading = signal(false);
   readonly sleepPreview = signal<{ imageUrl: string; audioUrl: string } | null>(null);
   private sleepPreviewRequest = 0;
+  private readonly rosaryPreview = signal<{ row: Row; lang: string; id: string; url: string } | null>(null);
+
+  isGuidedRosary() {
+    return this.entity === 'prayers' && this.values?.['category'] === 'rosary' &&
+      /^rosary_(joyful|sorrowful|glorious|luminous)_mysteries$/.test(this.values['slug']);
+  }
+  rosaryPreviewUrl() {
+    const p = this.rosaryPreview();
+    return p && p.row === this.values && p.lang === this.language && p.id === this.values?.['audio_media_id_' + p.lang] ? p.url : '';
+  }
+  async previewRosaryAudio() {
+    if (!this.values || !this.isGuidedRosary()) return;
+    const row = this.values, lang = this.language, id = row['audio_media_id_' + lang];
+    if (!id) return;
+    await this.run(async () => {
+      const result = await this.api('POST', '/sleep-media/preview', { audioId: id });
+      if (row === this.values && lang === this.language && row['audio_media_id_' + lang] === id)
+        this.rosaryPreview.set({ row, lang, id, url: result.audioUrl });
+    });
+  }
+  removeRosaryAudio() {
+    if (!this.values || !this.isGuidedRosary()) return;
+    this.values['audio_media_id_' + this.language] = null;
+    this.rosaryPreview.set(null);
+  }
   sharedSleep = false;
   sleepFilter = 'all';
   sleepCounts: Record<string, number> = {};
@@ -1017,10 +1042,11 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       }
     }
   }
-  async uploadSleepMedia(event: Event, kind: 'cover' | 'audio') {
+  async uploadSleepMedia(event: Event, kind: 'cover' | 'audio', rosaryLanguage?: string) {
     const input = event.target as HTMLInputElement,
       file = input.files?.[0];
     if (!file || !this.values) return;
+    if (rosaryLanguage && (!this.isGuidedRosary() || kind !== 'audio' || !['en','es','pl'].includes(rosaryLanguage))) return;
     const max = (kind === 'cover' ? 5 : 64) * 1024 * 1024;
     if (file.size > max) {
       this.error.set(true);
@@ -1036,6 +1062,12 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       data.append('file', file);
       const result = await this.api('POST', '/sleep-media/' + kind, data);
       if (generation !== this.generation || values !== this.values) return;
+      if (rosaryLanguage) {
+        values['audio_media_id_' + rosaryLanguage] = result.id;
+        this.rosaryPreview.set(null);
+        this.message.set('Recording uploaded for ' + rosaryLanguage.toUpperCase() + '. Preview it, then save the entry to attach it.');
+        return;
+      }
       if (kind === 'cover') values['cover_key'] = result.coverKey;
       else values['audio_media_id'] = result.id;
       this.message.set(
@@ -1044,7 +1076,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     });
     this.uploading.set(false);
     input.value = '';
-    await this.refreshSleepPreview();
+    if (!rosaryLanguage) await this.refreshSleepPreview();
   }
   removeSleepAudio() {
     if (!this.values) return;
@@ -1191,7 +1223,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     );
   }
   localizedFields() {
-    return this.fields.filter((field) => field.name.endsWith('_' + this.language));
+    return this.fields.filter((field) => field.name.endsWith('_' + this.language) && !field.name.startsWith('audio_media_id_'));
   }
   dayLanguageFields() {
     return this.dayFields.filter((field) => field.name.endsWith('_' + this.language));
@@ -1204,6 +1236,9 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     );
   }
   label(name: string) {
+    if (this.isGuidedRosary() && name.startsWith('body_')) return 'Guided prayer transcript';
+    if (this.isGuidedRosary() && name.startsWith('note_')) return 'Rosary card description';
+    if (name.startsWith('audio_media_id_')) return 'Narration (' + name.slice(-2).toUpperCase() + ')';
     if (name === 'name') return 'Canonical name';
     const result = name.replace(/_(en|es|pl)$/, '').replace(/_/g, ' ');
     return result.charAt(0).toUpperCase() + result.slice(1);
