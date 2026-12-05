@@ -29,6 +29,15 @@
   padding: 22px 20px 20px;
 }
 
+.detail-section details { border-top: 1px solid var(--glass-stroke); }
+.detail-section summary { padding: 12px 0; cursor: pointer; font-weight: 600; }
+.rosary-player {
+  position: sticky; bottom: 0; z-index: 1; padding: 12px 16px; border-radius: 16px;
+  background: #142e3d; color: white; display: grid; gap: 6px;
+  audio { width: 100%; }
+  .cue { overflow: auto; max-height: 22vh; }
+  p { margin: 4px 0; }
+}
 .about-header {
   display: flex;
   align-items: center;

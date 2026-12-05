@@ -46,6 +46,10 @@ class GuidedRosaryIntegrationTest {
                         String prefix = starts[i];
                         assertEquals(counts[i], paragraphs.stream().filter(s -> s.startsWith(prefix)).count(), set+":"+lang+":"+prefix);
                     }
+                    String transcript = row.get("body_"+lang).toString();
+                    var sections = app.sanctuary.api.content.dto.RosaryNarration.sections(row.get("slug").toString(),lang,transcript);
+                    assertEquals(8,sections.size(),set+":"+lang);
+                    assertTrue(transcript.substring(sections.getLast().start()).strip().lines().count()==5);
                     assertEquals(paragraphs.getFirst(), paragraphs.get(paragraphs.size()-2));
                     assertEquals(6, paragraphs.getLast().lines().count()); // label and five references
                 }
@@ -60,6 +64,33 @@ class GuidedRosaryIntegrationTest {
             var saved = service.save("editor","prayers",id,new AdminContentService.Save(values, detail.get("version").toString(),"Attach Spanish recording"), false);
             assertEquals(es, db.queryForObject("SELECT audio_media_id_es FROM prayers WHERE id=?",UUID.class,id));
             assertNull(db.queryForObject("SELECT audio_media_id_en FROM prayers WHERE id=?",UUID.class,id));
+            var content = new app.sanctuary.api.content.repository.PrayerContentRepository(db);
+            var spanish = app.sanctuary.api.content.support.SupportedLanguage.from("es");
+            var controller = new app.sanctuary.api.content.web.RosaryAudioController(db,
+                new app.sanctuary.api.content.sleep.SleepMedia(db,"https://test.invalid"));
+            assertNull(content.findBySlug(id,spanish).orElseThrow().narration());
+            assertThrows(org.springframework.web.server.ResponseStatusException.class,()->controller.audio(id,"es",es,null));
+            String text = "Primer misterio: La anunciación.\n\nDios te salve, María, llena eres de gracia.\n\nDios te salve, María, llena eres de gracia.\n\nPasajes bíblicos para meditar:\nLc 1";
+            values.put("body_es",text);
+            values.put("playback_es", es+"|"+app.sanctuary.api.content.dto.RosaryNarration.digest(text)+"|0,1000,2000");
+            saved = service.save("editor","prayers",id,new AdminContentService.Save(values,saved.get("version").toString(),"Publish verified Spanish narration"),false);
+            var track = content.findBySlug(id,spanish).orElseThrow().narration();
+            assertEquals(3,track.cues().size());
+            assertEquals("2 / 2",track.cues().getLast().bead());
+            assertEquals("Primer misterio: La anunciación.",track.cues().getLast().heading());
+            assertTrue(track.audioUrl().endsWith(id+"/narration/es/"+es));
+            var audio = controller.audio(id,"es",es,"bytes=0-0");
+            assertEquals(206,audio.getStatusCode().value());
+            var bytes = new java.io.ByteArrayOutputStream();
+            try { audio.getBody().writeTo(bytes); } catch (java.io.IOException ex) { throw new AssertionError(ex); }
+            assertArrayEquals(new byte[]{1},bytes.toByteArray());
+            assertThrows(org.springframework.web.server.ResponseStatusException.class,()->controller.audio(id,"pl",es,null));
+            assertThrows(org.springframework.web.server.ResponseStatusException.class,()->controller.audio("rosary_luminous_mysteries","es",es,null));
+            assertThrows(org.springframework.web.server.ResponseStatusException.class,()->controller.audio(id,"es",UUID.randomUUID(),null));
+            values.put("body_es","Texto revisado.");
+            saved = service.save("editor","prayers",id,new AdminContentService.Save(values,saved.get("version").toString(),"Edit transcript after narration"),false);
+            assertTrue(content.findBySlug(id,spanish).orElseThrow().narration().cues().isEmpty());
+            values.put("playback_es",null);
             String version = saved.get("version").toString();
             values.put("audio_media_id_pl", UUID.randomUUID().toString());
             assertThrows(AuthFlowException.class, () -> service.save("editor","prayers",id,new AdminContentService.Save(values,version,"Unknown asset"),false));
@@ -67,6 +98,7 @@ class GuidedRosaryIntegrationTest {
             service.save("editor","prayers",id,new AdminContentService.Save(values,version,"Detach Spanish recording"),false);
             assertNull(db.queryForObject("SELECT audio_media_id_es FROM prayers WHERE id=?",UUID.class,id));
             assertEquals("Texto revisado.", db.queryForObject("SELECT body_es FROM prayers WHERE id=?",String.class,id));
+            assertThrows(org.springframework.web.server.ResponseStatusException.class,()->controller.audio(id,"es",es,null));
         });
     }
 }

@@ -26,6 +26,31 @@ describe('ContentDetailModalComponent', () => {
     days: [],
   } as unknown as NovenaDetail;
 
+  it('reads by section without audio and follows only a published recording in the selected language', () => {
+    const fixture = TestBed.createComponent(ContentDetailModalComponent);
+    const prayer = { slug: 'rosary_joyful_mysteries', title: 'Rosario', body: 'Uno. Dos.', category: 'rosary',
+      tags: [], readingSections: [{title:'Inicio',start:0,end:4},{title:'Final',start:5,end:9}] };
+    fixture.componentRef.setInput('currentLanguage','es');
+    fixture.componentRef.setInput('prayerDetail',prayer);
+    fixture.detectChanges();
+    const el = fixture.nativeElement;
+    expect(el.querySelectorAll('details').length).toBe(2);
+    expect(el.querySelector('audio')).toBeNull();
+    fixture.componentRef.setInput('prayerDetail',{...prayer,narration:{language:'es',audioUrl:'https://example.org/audio',
+      cues:[{startMs:0,text:'Uno.',heading:'Inicio',bead:''},{startMs:1000,text:'Dos.',heading:'Final',bead:'2 / 2'}]}});
+    fixture.detectChanges();
+    const audio = el.querySelector('audio') as HTMLAudioElement;
+    expect(audio.autoplay).toBe(false);
+    el.querySelector('.rosary-player input').click();
+    audio.currentTime = 1.25;
+    audio.dispatchEvent(new Event('timeupdate'));
+    fixture.detectChanges();
+    expect(el.querySelector('.cue').textContent).toContain('Dos.');
+    expect(el.querySelector('.cue').textContent).toContain('2 / 2');
+    fixture.componentRef.setInput('currentLanguage','pl'); fixture.detectChanges();
+    expect(el.querySelector('audio')).toBeNull();
+  });
+
   it('shows the favorite action and requests an account when signed out', () => {
     const fixture = TestBed.createComponent(ContentDetailModalComponent);
     fixture.componentRef.setInput('saintDetail', saint);

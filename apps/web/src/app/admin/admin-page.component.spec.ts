@@ -319,6 +319,21 @@ describe('Admin workspace behavior', () => {
     expect(ticket.request.body.audioId).toBe(component.values['audio_media_id_es']);
     ticket.flush({audioUrl:'https://example.org/private-preview'}); await preview;
     expect(component.rosaryPreviewUrl()).toContain('private-preview');
+    expect(component.rosaryPublished()).toBe(false);
+    component.toggleRosaryPublication(true);
+    expect(component.rosaryPublished()).toBe(true);
+    component.values['body_es'] = 'Uno.\n\nDos.\n\nPasajes bíblicos para meditar:\nLc 1';
+    const audio = { duration: 6, currentTime: 0 } as HTMLAudioElement;
+    component.markTime(audio);
+    component.markTime(audio); // no duplicate starts
+    expect(component.timingStarts()).toEqual([0]);
+    audio.currentTime = 2;
+    component.markTime(audio);
+    expect(component.timingStarts()).toEqual([0,2000]);
+    await component.applyRosaryTimings();
+    expect(component.values['playback_es']).toMatch(/\|[a-f0-9]{64}\|0,2000$/);
+    component.values['body_es'] = 'Recemos.';
+    expect(component.timingStarts()).toEqual([]);
     component.language = 'en'; expect(component.rosaryPreviewUrl()).toBe('');
     component.language = 'es'; component.removeRosaryAudio();
     expect(component.values['audio_media_id_en']).toBe('original');

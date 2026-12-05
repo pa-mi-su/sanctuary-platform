@@ -1,5 +1,67 @@
 import SwiftUI
 import Combine
+import AVFoundation
+
+private struct RosaryPlayerBar: View {
+    let track: RosaryNarration
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var player: AVPlayer?
+    @State private var session = MediaPlaybackSession()
+    @State private var playing = false
+    @State private var failed = false
+    @State private var follow = false
+    @State private var ms = 0
+    private func label(_ en: String, _ es: String, _ pl: String) -> String {
+        track.language == "pl" ? pl : track.language == "es" ? es : en
+    }
+    private func pause() { player?.pause(); playing = false; session.deactivate() }
+    private func toggle() {
+        if playing { pause(); return }
+        do {
+            try session.activate()
+            if player == nil || failed { player = AVPlayer(url: track.audioUrl); ms = 0 }
+            failed = false; player?.play(); playing = true
+        } catch { pause(); failed = true }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Button(action: toggle) {
+                    Label(playing ? label("Pause","Pausar","Wstrzymaj") : failed ? label("Retry audio","Reintentar audio","Spróbuj ponownie") :
+                          label("Play Rosary","Escuchar el rosario","Odtwórz różaniec"), systemImage: playing ? "pause.fill" : "play.fill")
+                }.buttonStyle(.borderedProminent)
+                Spacer()
+                if !track.cues.isEmpty {
+                    Toggle(label("Follow along","Seguir la oración","Śledź modlitwę"), isOn: $follow).fixedSize()
+                }
+            }
+            if follow, let cue = track.cues.last(where: { $0.startMs <= ms }) {
+                ScrollView {
+                    VStack(alignment: .leading) {
+                        if !cue.heading.isEmpty || !cue.bead.isEmpty { Text(cue.heading + " " + cue.bead).font(.caption.bold()) }
+                        Text(cue.text)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.frame(maxHeight: 140).id(cue.startMs)
+            }
+        }
+        .padding().background(.regularMaterial)
+        .onReceive(Timer.publish(every: 0.3, on: .main, in: .common).autoconnect()) { _ in
+            guard playing, let player else { return }
+            if player.currentItem?.status == .failed { pause(); failed = true; return }
+            let seconds = player.currentTime().seconds
+            if seconds.isFinite { ms = Int(seconds * 1000) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { notification in
+            guard let item = notification.object as? AVPlayerItem, item === player?.currentItem else { return }
+            pause(); player?.seek(to: .zero); ms = 0
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { note in
+            if note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue { pause() }
+        }
+        .onChange(of: scenePhase) { if $0 != .active { pause() } }
+        .onDisappear { pause(); player = nil }
+    }
+}
 
 enum PrayerSearchMode {
     case prayers
@@ -469,7 +531,18 @@ struct PrayerDetailView: View {
                     .padding(20)
                     .appGlassCard(cornerRadius: 28)
 
-                    PrayerSectionCard(title: localization.t("novena.prayer"), bodyText: prayerText)
+                    if let sections = currentPrayer.readingSections, !sections.isEmpty, let raw = currentPrayer.bodyByLocale[locale] {
+                        VStack(alignment: .leading, spacing: 14) {
+                            ForEach(sections, id: \.start) { section in
+                                DisclosureGroup(section.title) {
+                                    Text(section.text(in: raw)).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
+                                }
+                                Divider()
+                            }
+                        }.padding(16).appGlassCard(cornerRadius: 24)
+                    } else {
+                        PrayerSectionCard(title: localization.t("novena.prayer"), bodyText: prayerText)
+                    }
 
                     if !sourceTitle.isEmpty {
                         detailMetaChip(icon: "book.closed", text: sourceTitle)
@@ -486,6 +559,11 @@ struct PrayerDetailView: View {
         }
         .leftEdgeSwipeBack(handleBack)
         .toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .bottom) {
+            if let track = currentPrayer.narration, track.language == locale.rawValue {
+                RosaryPlayerBar(track: track).id(track.audioUrl)
+            }
+        }
         .accountRequiredPrompt(isPresented: $isShowingAccountRequired) {
             await progressStore.setFavorite(true, itemType: .prayer, itemID: currentPrayer.id)
 

@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import app.sanctuary.api.content.dto.PrayerDetailDto;
+import app.sanctuary.api.content.dto.RosaryNarration;
 import app.sanctuary.api.content.dto.PrayerSummaryDto;
 import app.sanctuary.api.content.support.SupportedLanguage;
 
@@ -15,6 +16,8 @@ import app.sanctuary.api.content.support.SupportedLanguage;
 public class PrayerContentRepository {
 
     private final JdbcTemplate jdbcTemplate;
+    @org.springframework.beans.factory.annotation.Value("${sanctuary.media.public-base-url:https://api.mydailysanctuary.com}")
+    private String mediaBase = "https://api.mydailysanctuary.com";
 
     public PrayerContentRepository(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
@@ -90,10 +93,10 @@ public class PrayerContentRepository {
                 category,
                 image_url,
                 source_title,
-                source_type
+                source_type, audio_media_id_%s AS asset, playback_%s AS playback
             FROM prayers
             WHERE slug = ?
-            """.formatted(locale, locale, locale, locale);
+            """.formatted(locale, locale, locale, locale, locale, locale);
 
         List<PrayerDetailDto> prayers = jdbcTemplate.query(
             sql,
@@ -108,7 +111,9 @@ public class PrayerContentRepository {
                 rs.getString("image_url"),
                 rs.getString("source_title"),
                 rs.getString("source_type"),
-                List.of()
+                List.of(),
+                RosaryNarration.resolve(mediaBase, slug, locale, rs.getString("asset"), rs.getString("playback"), rs.getString("body_text")),
+                RosaryNarration.sections(slug,locale,rs.getString("body_text"))
             ),
             slug
         );

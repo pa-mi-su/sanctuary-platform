@@ -101,7 +101,18 @@ public class SleepMedia {
         if(token==null || !token.matches("[A-Za-z0-9_-]{43}")) throw denied();
         var keys=db.queryForList("SELECT media_key FROM sleep_media_tickets WHERE token_hash=? AND expires_at>now()",String.class,hash(token));
         if(keys.isEmpty()) throw denied();
-        String key=keys.getFirst();
+        return streamKey(keys.getFirst(),range);
+    }
+
+    /** Caller must first resolve a published Rosary attachment for the requested locale. */
+    public ResponseEntity<org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody> publishedRosaryAudio(UUID asset, String range) {
+        if (shared != null && shared.active())
+            return ResponseEntity.status(HttpStatus.TEMPORARY_REDIRECT).cacheControl(CacheControl.noStore())
+                .location(java.net.URI.create(shared.audioUrl(asset))).build();
+        return streamKey("audio:"+asset,range);
+    }
+
+    private ResponseEntity<org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody> streamKey(String key,String range) {
         ClassPathResource resource=null; UUID assetId=null; String kind; String type; int size;
         if(key.startsWith("cover:") && COVERS.contains(key.substring(6))) {
             resource=new ClassPathResource("sleep-covers/"+key.substring(6)+".jpg");

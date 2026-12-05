@@ -89,8 +89,12 @@ type AppLanguage = 'en' | 'es' | 'pl';
             }
           </section>
           <section class="detail-section detail-info-card">
-            <h3>Prayer</h3>
-            <p class="detail-copy">{{ displayPrayerBody(prayerDetail()!) }}</p>
+            <h3>{{ t('Prayer','Oración','Modlitwa') }}</h3>
+            @for (section of prayerDetail()!.readingSections; track section.start) {
+              <details><summary>{{ section.title }}</summary>
+                <p class="detail-copy">{{ prayerDetail()!.body.slice(section.start,section.end).trim() }}</p>
+              </details>
+            } @empty { <p class="detail-copy">{{ displayPrayerBody(prayerDetail()!) }}</p> }
           </section>
           @if (prayerDetail()!.tags.length) {
             <section class="detail-chip-row">
@@ -100,6 +104,25 @@ type AppLanguage = 'en' | 'es' | 'pl';
             </section>
           }
         </div>
+      }
+
+      @for (track of (prayerDetail()?.narration ? [prayerDetail()!.narration!] : []); track track.audioUrl) {
+        @if (track.language === currentLanguage()) {
+          <aside class="rosary-player">
+            <strong>{{ t('Listen to the Rosary','Escuchar el rosario','Posłuchaj różańca') }}</strong>
+            <audio #audio controls preload="none" [src]="track.audioUrl" (loadedmetadata)="playhead = audio.currentTime" (timeupdate)="playhead = audio.currentTime" (error)="audioError = track.audioUrl"></audio>
+            @if (audioError === track.audioUrl) {
+              <button type="button" (click)="audioError = ''; audio.load()">{{ t('Retry audio','Reintentar audio','Spróbuj ponownie') }}</button>
+            }
+            @if (track.cues.length) {
+              <label><input type="checkbox" #follow (change)="followAlong = follow.checked" [checked]="followAlong">
+                {{ t('Follow along','Seguir la oración','Śledź modlitwę') }}</label>
+              @if (followAlong && cueAt(track.cues,playhead); as cue) {
+                <div class="cue"><strong>{{ cue.heading }} {{ cue.bead }}</strong><p>{{ cue.text }}</p></div>
+              }
+            }
+          </aside>
+        }
       }
 
       @if (novenaDetail()) {
@@ -205,6 +228,14 @@ export class ContentDetailModalComponent {
   readonly isNovenaFavorite = input<boolean>(false);
   readonly isPrayerFavorite = input<boolean>(false);
 
+  playhead = 0;
+  followAlong = false;
+  audioError = '';
+  cueAt(cues: import('../core/api/sanctuary-api.service').RosaryNarration['cues'], seconds: number) {
+    const at = seconds * 1000;
+    for (let i=cues.length-1;i>=0;i--) if (cues[i].startMs <= at) return cues[i];
+    return null;
+  }
   readonly close = output<void>();
   readonly selectNovenaDay = output<number>();
   readonly startNovena = output<void>();

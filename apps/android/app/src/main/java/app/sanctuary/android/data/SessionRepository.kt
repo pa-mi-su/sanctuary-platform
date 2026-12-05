@@ -231,6 +231,8 @@ class SessionRepository(
                     imageUrl = prayer.imageUrl,
                     sourceTitle = prayer.sourceTitle,
                     sourceType = prayer.sourceType,
+                    narration = prayer.narration,
+                    readingSections = prayer.readingSections,
                     tags = prayer.tags.orEmpty()
                 )
             }

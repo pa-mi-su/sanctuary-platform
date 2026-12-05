@@ -1689,20 +1689,26 @@ private fun AuthenticatedShell(
         }
 
         if (requestedAuthStep == null && (prayerDetail.isLoading || prayerDetail.item != null || prayerDetail.error != null)) {
-            SanctuaryModalSheet(onDismissRequest = onClosePrayerDetail, heroContent = prayerDetail.item != null) {
+            val track = prayerDetail.item?.narration?.takeIf { it.language == l10n.language.code }
+            SanctuaryModalSheet(onDismissRequest = onClosePrayerDetail, heroContent = prayerDetail.item != null, scrollContent = track == null) {
                 when {
                     prayerDetail.isLoading -> DetailLoadingSheet(l10n.t("common.loading"))
                     prayerDetail.error != null -> DetailErrorSheet(prayerDetail.error, onClosePrayerDetail)
-                    prayerDetail.item != null -> PrayerDetailSheet(
-                        detail = prayerDetail.item,
-                        session = session,
-                        progress = novenaProgress,
-                        onToggleFavorite = onToggleFavorite,
-                        onRequireAccount = { detail -> requireAccount(detail) },
-                        resumeReminder = resumeReminder,
-                        onReminderResumed = { resumeReminder = null },
-                        onDismiss = onClosePrayerDetail
-                    )
+                    prayerDetail.item != null -> {
+                        Column(if (track == null) Modifier else Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
+                            PrayerDetailSheet(
+                                detail = prayerDetail.item,
+                                session = session,
+                                progress = novenaProgress,
+                                onToggleFavorite = onToggleFavorite,
+                                onRequireAccount = { detail -> requireAccount(detail) },
+                                resumeReminder = resumeReminder,
+                                onReminderResumed = { resumeReminder = null },
+                                onDismiss = onClosePrayerDetail
+                            )
+                        }
+                        if (track != null) key(track.audioUrl) { RosaryPlayerBar(track) }
+                    }
                 }
             }
         }
@@ -4071,7 +4077,17 @@ private fun PrayerDetailSheet(
             }
         }
         DetailSectionCard(title = l10n.t("detail.prayer")) {
-            Text(bodyText, color = Color(0xFFD0DFEA), lineHeight = 24.sp)
+            val sections = detail.readingSections.orEmpty()
+            if (sections.isEmpty()) Text(bodyText, color = Color(0xFFD0DFEA), lineHeight = 24.sp)
+            else for (section in sections) key(detail.id, section.title, section.start) {
+                var expanded by rememberSaveable { mutableStateOf(false) }
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text((if (expanded) "▾ " else "▸ ") + section.title, color = Color.White)
+                }
+                if (expanded && section.start in 0..section.end && section.end <= detail.body.length) {
+                    Text(detail.body.substring(section.start,section.end).trim(),color = Color(0xFFD0DFEA),lineHeight = 24.sp)
+                }
+            }
         }
     }
 
