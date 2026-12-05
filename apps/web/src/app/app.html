@@ -199,6 +199,7 @@
             [currentLanguage]="facade.language()"
             (openPrayers)="facade.openPrayersList()"
             (openRosaries)="facade.openRosariesList()"
+            (openRosaryPrayer)="facade.openPrayerDetail({slug: $event})"
             (openDaily)="facade.showDailyTab()"
             (openIntentions)="facade.openIntentions()"
             (openPatronage)="facade.openPatronage()"

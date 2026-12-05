@@ -5,6 +5,7 @@ import { map, Observable } from 'rxjs';
 import { SANCTUARY_API_BASE_URL } from './sanctuary-api.config';
 
 export interface LiturgicalDayResponse {
+  rosaryPrayerSlug?: string;
   date: string;
   season: string;
   primaryRank: string;

@@ -30,6 +30,10 @@ struct HomeView: View {
     @State private var showPatronageSearch = false
     @State private var showDailyReadings = false
     @State private var dailyReadingsURLOverride: URL?
+    @State private var homeDay = featuredSaintDay(Date())
+    @State private var recommendedPrayer: Prayer?
+    @State private var recommendationDay: String?
+    @State private var selectedRosary: Prayer?
 
     private func completeSleepAccountHandoff() {
         guard let destination = pendingSleepAccountAccess else { return }
@@ -48,7 +52,7 @@ struct HomeView: View {
                 subtitle: localization.t("home.dailySubtitle"),
                 icon: "sun.max.fill",
                 tint: AppTheme.todayHighlight,
-                illustrationAssetName: "HomeCardDailyReadings"
+                illustrationAssetName: "HomeCardDailyReadings", openLabelKey: "home.readReadings"
             ) {
                 showDailyReadings = true
             },
@@ -91,6 +95,18 @@ struct HomeView: View {
         ]
     }
 
+    private var carouselActions: [HomeAction] {
+        var actions = primaryActions
+        guard recommendationDay == homeDay, let prayer = recommendedPrayer else { return actions }
+        let rosary = actions[4]
+        actions[4] = HomeAction(title: localization.t("home.todayRosary"), subtitle: localization.t(prayer.slug),
+            icon: rosary.icon, tint: rosary.tint, illustrationAssetName: rosary.illustrationAssetName, openLabelKey: "home.prayRosary") {
+            if recommendationDay == featuredSaintDay(Date()) { selectedRosary = prayer }
+            else { showRosarySearch = true }
+        }
+        return actions
+    }
+
     var body: some View {
         NavigationStack {
             GeometryReader { proxy in
@@ -121,11 +137,11 @@ struct HomeView: View {
                             .padding(.horizontal, 24).padding(.vertical, 12)
 
                             HomeFeaturedCarousel(
-                                actions: primaryActions,
+                                actions: carouselActions,
                                 featuredSaint: featuredSaint,
                                 onOpenSaint: { selectedFeaturedSaint = $0 },
                                 isObscured: selectedSleepStory != nil || !isActive || selectedFeaturedSaint != nil || showInbox || !heroVisible || showPrayersSearch || showRosarySearch || showIntentionsSearch
-                                    || showPatronageSearch || showDailyReadings
+                                    || showPatronageSearch || showDailyReadings || selectedRosary != nil
                             )
                             .background {
                                 GeometryReader { hero in
@@ -146,8 +162,11 @@ struct HomeView: View {
                     .onPreferenceChange(HomeCarouselVisibilityKey.self) { heroVisible = $0 }
                 }
             }
-            .task(id: localization.language) {
-                await loadDailyReadingsURL()
+            .task(id: "\(homeDay)-\(localization.language)-\(featuredClockRevision)") {
+                await loadDailyHomeContent()
+            }
+            .fullScreenCover(item: $selectedRosary) { prayer in
+                NavigationStack { PrayerDetailView(contentRepository: environment.contentRepository, prayer: prayer, onClose: { selectedRosary = nil }) }
             }
             .task(id: localization.language) {
                 let locale = localization.language.contentLocale
@@ -167,6 +186,7 @@ struct HomeView: View {
             }
             .task(id: featuredClockRevision) {
                 while !Task.isCancelled {
+                    homeDay = featuredSaintDay(Date())
                     refreshDailyFeaturedSaint()
                     let delay = max(0.001, nextFeaturedSaintMidnight(after: Date()).timeIntervalSinceNow)
                     do { try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
@@ -261,6 +281,10 @@ struct HomeView: View {
                                     .clipped().clipShape(RoundedRectangle(cornerRadius: 16))
                                 Text(action.title).font(.subheadline.weight(.bold)).foregroundStyle(.white)
                                     .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                                if action.illustrationAssetName == "HomeCardDailyReadings" {
+                                    Text(action.subtitle).font(.caption).foregroundStyle(AppTheme.tabInactive)
+                                        .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                                }
                             }
                             .frame(width: min(240, max(156, width * 0.56)), alignment: .leading)
                             .contentShape(Rectangle())
@@ -329,9 +353,13 @@ struct HomeView: View {
         await inbox.load(api: environment.apiClient, token: await accountStore.authorizationToken())
     }
 
-    private func loadDailyReadingsURL() async {
+    private func loadDailyHomeContent() async {
+        let date = Date()
+        let day = featuredSaintDay(date)
         do {
-            if let liturgicalDay = try await environment.contentRepository.fetchLiturgicalDay(for: Date()),
+            let result = try await environment.contentRepository.fetchLiturgicalDay(for: date)
+            guard !Task.isCancelled, day == featuredSaintDay(Date()) else { return }
+            if let liturgicalDay = result,
                let localized = localization.language.localizedDailyReadingsURL(
                    from: liturgicalDay.readingURL?.absoluteString
                ) {
@@ -339,7 +367,16 @@ struct HomeView: View {
             } else {
                 dailyReadingsURLOverride = localization.language.dailyReadingsLandingURL
             }
+            let prayer: Prayer?
+            if let result, featuredSaintDay(result.date) == day, let slug = result.rosaryPrayerSlug {
+                prayer = try? await environment.contentRepository.fetchPrayer(slug: slug, locale: localization.language.contentLocale)
+            } else { prayer = nil }
+            guard !Task.isCancelled, day == featuredSaintDay(Date()) else { return }
+            recommendedPrayer = prayer
+            recommendationDay = day
         } catch {
+            guard !Task.isCancelled else { return }
+            if recommendationDay != day { recommendedPrayer = nil }
             dailyReadingsURLOverride = localization.language.dailyReadingsLandingURL
         }
     }
@@ -386,6 +423,7 @@ private struct HomeAction {
     let icon: String
     let tint: Color
     let illustrationAssetName: String
+    var openLabelKey = "home.browse"
     let action: () -> Void
 }
 
@@ -440,7 +478,8 @@ private struct HomeFeaturedCarousel: View {
                                 openLabel: localization.t("calendar.openDetails")
                             ) { onOpenSaint(featuredSaint) }
                         } else {
-                            HomeHeroSlide(action: actions[logicalPage(index) - 1 - (featuredSaint == nil ? 0 : 1)], openLabel: localization.t("calendar.openDetails"))
+                            let action = actions[logicalPage(index) - 1 - (featuredSaint == nil ? 0 : 1)]
+                            HomeHeroSlide(action: action, openLabel: localization.t(action.openLabelKey))
                         }
                     }
                     .frame(width: width, height: heroHeight)

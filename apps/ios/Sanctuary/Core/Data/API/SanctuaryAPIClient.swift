@@ -234,6 +234,7 @@ struct APILiturgicalDayResponse: Decodable, Sendable {
     let primaryRank: String
     let observances: [String]
     let readingsUrl: String?
+    var rosaryPrayerSlug: String? = nil
 }
 
 struct APIPrayerSummaryResponse: Decodable, Sendable {

@@ -36,6 +36,21 @@ class LiturgicalCalendarServiceTest {
     }
 
     @Test
+    void selectsSuggestedMysteriesByLocalDateAndSeason() {
+        Map.ofEntries(
+            Map.entry("2026-11-23", "joyful"), Map.entry("2026-11-24", "sorrowful"),
+            Map.entry("2026-11-25", "glorious"), Map.entry("2026-11-26", "luminous"),
+            Map.entry("2026-11-27", "sorrowful"), Map.entry("2026-11-28", "joyful"),
+            Map.entry("2026-11-22", "glorious"), Map.entry("2026-11-29", "joyful"),
+            Map.entry("2026-12-20", "joyful"), Map.entry("2026-12-27", "glorious"),
+            Map.entry("2027-02-14", "sorrowful"), Map.entry("2027-03-21", "sorrowful"),
+            Map.entry("2027-03-28", "glorious"), Map.entry("2026-03-29", "sorrowful"),
+            Map.entry("2026-04-05", "glorious")
+        ).forEach((date, mystery) -> assertEquals("rosary_" + mystery + "_mysteries",
+            liturgicalCalendarService.getLiturgicalDay(LocalDate.parse(date)).getRosaryPrayerSlug(), date));
+    }
+
+    @Test
     void computesKnownEasterDates() {
         assertEquals(LocalDate.of(2026, 4, 5), liturgicalAnchorService.getAnchor(LiturgicalAnchorKey.EASTER, 2026));
         assertEquals(LocalDate.of(2027, 3, 28), liturgicalAnchorService.getAnchor(LiturgicalAnchorKey.EASTER, 2027));
