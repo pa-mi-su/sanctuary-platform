@@ -638,7 +638,8 @@ private fun SaintSummaryResponse.toDomain(): SaintSummary = SaintSummary(
     summary = summary,
     imageUrl = imageUrl,
     patronages = patronages.orEmpty(),
-    intentions = intentions.orEmpty()
+    intentions = intentions.orEmpty(),
+    observanceNote = observanceNote
 )
 
 private fun NovenaSummaryResponse.toDomain(): NovenaSummary = NovenaSummary(

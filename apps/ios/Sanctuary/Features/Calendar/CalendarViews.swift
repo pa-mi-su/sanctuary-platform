@@ -289,8 +289,8 @@ struct SaintsCalendarView: View {
                         }
                     }
                 )
-                if let label = saintByDay[selectedDay]?.feastLabelByLocale[localization.language.contentLocale], !label.isEmpty {
-                    Text(label).font(.footnote).multilineTextAlignment(.center)
+                if let note = saintByDay[selectedDay]?.observanceNoteByLocale?[localization.language.contentLocale], !note.isEmpty {
+                    Text(note).font(.footnote).foregroundStyle(.white.opacity(0.9)).multilineTextAlignment(.center)
                 }
             } else if mode == .week {
                 WeekGrid(

@@ -124,7 +124,8 @@ data class SaintSummaryResponse(
     val summary: String?,
     val imageUrl: String?,
     val patronages: List<String>?,
-    val intentions: List<String>?
+    val intentions: List<String>?,
+    val observanceNote: String? = null
 )
 
 data class SaintDetailResponse(
@@ -308,7 +309,8 @@ data class SaintSummary(
     val summary: String?,
     val imageUrl: String?,
     val patronages: List<String> = emptyList(),
-    val intentions: List<String> = emptyList()
+    val intentions: List<String> = emptyList(),
+    val observanceNote: String? = null
 )
 
 data class SaintDetail(

@@ -27,6 +27,7 @@ struct Saint: Codable, Identifiable, Hashable, Sendable {
     let biographyByLocale: [ContentLocale: String]
     let prayersByLocale: [ContentLocale: [String]]
     let sources: [String]
+    var observanceNoteByLocale: [ContentLocale: String]? = nil
 
     func displayName(locale: ContentLocale) -> String {
         let localized = nameByLocale[locale] ?? nameByLocale[.en] ?? name

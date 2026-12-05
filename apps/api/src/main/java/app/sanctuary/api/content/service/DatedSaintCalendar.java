@@ -45,7 +45,7 @@ public class DatedSaintCalendar {
             if (feast.isEmpty()) break; // Other installations may curate a different row on this date.
             String formatted = rule.observed().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
                     .withLocale(Locale.forLanguageTag(language.code())));
-            if (date.equals(rule.observed())) return List.of(withLabel(feast.get(), formatted));
+            if (date.equals(rule.observed())) return List.of(withLabel(feast.get(), formatted, null));
             // Do not assign the displaced saint a fictitious feast day. On the customary
             // day retain the devotional card and explicitly identify the actual observance.
             String note = switch (language) {
@@ -53,14 +53,16 @@ public class DatedSaintCalendar {
                 case ES -> "Este año se celebra el ";
                 case PL -> "W tym roku obchodzimy: ";
             };
+            String observanceNote = note + formatted;
+            // Preserve feastLabel for older clients; new cards render only the explicit note.
             return candidates.stream().map(s -> s.slug().equals(rule.slug())
-                ? withLabel(s, note + formatted) : s).toList();
+                ? withLabel(s, observanceNote, observanceNote) : s).toList();
         }
         return lookup.apply(day);
     }
 
-    private SaintSummaryDto withLabel(SaintSummaryDto s, String label) {
+    private SaintSummaryDto withLabel(SaintSummaryDto s, String label, String observanceNote) {
         return new SaintSummaryDto(s.id(), s.slug(), s.name(), s.feastMonth(), s.feastDay(), label,
-            s.summary(), s.imageUrl(), s.patronages(), s.intentions());
+            s.summary(), s.imageUrl(), s.patronages(), s.intentions(), observanceNote);
     }
 }
