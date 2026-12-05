@@ -235,197 +235,6 @@ struct NovenasCalendarView: View {
     }
 }
 
-struct LiturgicalCalendarView: View {
-    let environment: AppEnvironment
-    @EnvironmentObject private var localization: LocalizationManager
-    @State private var mode: CalendarMode = .month
-    @State private var selectedDay = currentLiturgicalDateComponents().day ?? 1
-    @State private var selectedMonth = currentLiturgicalDateComponents().month ?? 1
-    @State private var selectedYear = currentLiturgicalDateComponents().year ?? 2000
-    @State private var suppressDayTapUntil: Date = .distantPast
-    @State private var selectedReadingSelection: ReadingSelection?
-    @State private var showDatePicker = false
-    @State private var liturgicalDayByDay: [Int: LiturgicalDay] = [:]
-
-    private var displayedSeason: LiturgicalSeason {
-        liturgicalDayByDay[selectedDay]?.season ?? .ordinary
-    }
-
-    private var displayedSeasonBorderColor: Color {
-        AppTheme.liturgicalBorderColor(for: displayedSeason)
-    }
-
-    private func borderColor(for day: Int) -> Color {
-        guard let season = liturgicalDayByDay[day]?.season else {
-            return displayedSeasonBorderColor
-        }
-        return AppTheme.liturgicalBorderColor(for: season)
-    }
-
-    var body: some View {
-        let maxDay = daysInMonth(year: selectedYear, month: selectedMonth)
-        CalendarScaffold(
-            headerTitle: mode == .day
-                ? localization.formatMonthDayYear(month: selectedMonth, day: selectedDay, year: selectedYear)
-                : localization.formatMonthYear(month: selectedMonth, year: selectedYear),
-            subtitle: localization.t("calendar.subtitle.liturgical"),
-            mode: $mode,
-            searchTitle: nil,
-            secondarySearchTitle: nil,
-            onSearchTap: nil,
-            onSecondarySearchTap: nil,
-            onPrev: { goPrevious() },
-            onNext: { goNext() },
-            onToday: {
-                let today = currentLiturgicalDateComponents()
-                selectedDay = today.day ?? selectedDay
-                selectedMonth = today.month ?? selectedMonth
-                selectedYear = today.year ?? selectedYear
-                mode = .day
-            },
-            onModeChanged: { suppressDayTapUntil = Date().addingTimeInterval(0.35) },
-            onHeaderTap: { showDatePicker = true }
-        ) {
-            if mode == .month {
-                MonthGrid(
-                    year: selectedYear,
-                    month: selectedMonth,
-                    daysInMonth: maxDay,
-                    selectedDay: selectedDay,
-                    borderColorForDay: borderColor(for:),
-                    labelForDay: liturgicalLabel(for:)
-                ) { day in
-                    selectedDay = day
-                    mode = .day
-                }
-            } else if mode == .week {
-                WeekGrid(
-                    year: selectedYear,
-                    month: selectedMonth,
-                    daysInMonth: maxDay,
-                    selectedDay: selectedDay,
-                    borderColorForDay: borderColor(for:),
-                    labelForDay: liturgicalLabel(for:)
-                ) { day in
-                    selectedDay = day
-                    mode = .day
-                }
-            } else {
-                DayCard(
-                    title: "\(selectedDay)",
-                    subtitle: liturgicalTitleForDay(),
-                    imageURL: nil,
-                    borderColor: displayedSeasonBorderColor,
-                    actionLabel: localization.t("calendar.openDailyReadings"),
-                    onTap: {
-                        guard Date() >= suppressDayTapUntil else { return }
-                        let url = liturgicalReadingURLForDay()
-                        selectedReadingSelection = ReadingSelection(url: url)
-                    }
-                )
-            }
-        }
-        .task(id: "\(selectedYear)-\(selectedMonth)") {
-            await loadLiturgicalLookups()
-        }
-        .fullScreenCover(item: $selectedReadingSelection) { selection in
-            DailyReadingsView(url: selection.url)
-        }
-        .sheet(isPresented: $showDatePicker) {
-            CalendarDatePickerSheet(
-                initialDate: selectedDate(),
-                onApply: { date in apply(date: date) }
-            )
-        }
-    }
-
-    private func liturgicalTitleForDay() -> String {
-        if let rank = liturgicalDayByDay[selectedDay]?.rank {
-            return localizedLiturgicalRank(rank, localization: localization)
-        }
-        return localization.t("calendar.dailyReadings")
-    }
-
-    private func liturgicalLabel(for day: Int) -> String {
-        if let rank = liturgicalDayByDay[day]?.rank {
-            return shortLabel(localizedLiturgicalRank(rank, localization: localization))
-        }
-        return "📖"
-    }
-
-    private func liturgicalReadingURLForDay() -> URL {
-        if let raw = liturgicalDayByDay[selectedDay]?.readingURL?.absoluteString,
-           let url = localization.language.localizedDailyReadingsURL(from: raw) {
-            return url
-        }
-        return localization.language.dailyReadingsLandingURL
-    }
-
-    private func loadLiturgicalLookups() async {
-        guard let startDate = makeCalendarDate(year: selectedYear, month: selectedMonth, day: 1),
-              let endDate = makeCalendarDate(
-                year: selectedYear,
-                month: selectedMonth,
-                day: daysInMonth(year: selectedYear, month: selectedMonth)
-              ) else {
-            liturgicalDayByDay = [:]
-            return
-        }
-
-        do {
-            let days = try await environment.contentRepository.listLiturgicalDays(
-                startDate: startDate,
-                endDate: endDate
-            )
-
-            liturgicalDayByDay = days.reduce(into: [:]) { partialResult, day in
-                let dayNumber = liturgicalUICalendar.component(.day, from: day.date)
-                partialResult[dayNumber] = day
-            }
-        } catch {
-            liturgicalDayByDay = [:]
-        }
-    }
-
-    private func selectedDate() -> Date {
-        let clampedDay = min(selectedDay, daysInMonth(year: selectedYear, month: selectedMonth))
-        return makeCalendarDate(year: selectedYear, month: selectedMonth, day: clampedDay) ?? Date()
-    }
-
-    private func apply(date: Date) {
-        let cal = liturgicalUICalendar
-        selectedYear = cal.component(.year, from: date)
-        selectedMonth = cal.component(.month, from: date)
-        selectedDay = cal.component(.day, from: date)
-    }
-
-    private func shift(days: Int) {
-        guard let next = liturgicalUICalendar.date(byAdding: .day, value: days, to: selectedDate()) else { return }
-        apply(date: next)
-    }
-
-    private func shift(months: Int) {
-        guard let next = liturgicalUICalendar.date(byAdding: .month, value: months, to: selectedDate()) else { return }
-        apply(date: next)
-    }
-
-    private func goPrevious() {
-        switch mode {
-        case .day: shift(days: -1)
-        case .week: shift(days: -7)
-        case .month: shift(months: -1)
-        }
-    }
-
-    private func goNext() {
-        switch mode {
-        case .day: shift(days: 1)
-        case .week: shift(days: 7)
-        case .month: shift(months: 1)
-        }
-    }
-}
-
 struct SaintsCalendarView: View {
     let environment: AppEnvironment
     @EnvironmentObject private var localization: LocalizationManager
@@ -480,6 +289,9 @@ struct SaintsCalendarView: View {
                         }
                     }
                 )
+                if let label = saintByDay[selectedDay]?.feastLabelByLocale[localization.language.contentLocale], !label.isEmpty {
+                    Text(label).font(.footnote).multilineTextAlignment(.center)
+                }
             } else if mode == .week {
                 WeekGrid(
                     year: selectedYear,
@@ -1271,47 +1083,6 @@ private func daysInMonth(year: Int, month: Int) -> Int {
     return range.count
 }
 
-private struct ReadingSelection: Identifiable {
-    let id = UUID()
-    let url: URL
-}
-
-@MainActor
-private func localizedLiturgicalRank(_ raw: String, localization: LocalizationManager) -> String {
-    switch localization.language {
-    case .en:
-        return raw
-    case .es:
-        return raw
-            .replacingOccurrences(of: "Sunday", with: "Domingo")
-            .replacingOccurrences(of: "Monday", with: "Lunes")
-            .replacingOccurrences(of: "Tuesday", with: "Martes")
-            .replacingOccurrences(of: "Wednesday", with: "Miércoles")
-            .replacingOccurrences(of: "Thursday", with: "Jueves")
-            .replacingOccurrences(of: "Friday", with: "Viernes")
-            .replacingOccurrences(of: "Saturday", with: "Sábado")
-            .replacingOccurrences(of: " of Lent", with: " de Cuaresma")
-            .replacingOccurrences(of: " of Advent", with: " de Adviento")
-            .replacingOccurrences(of: " of Easter", with: " de Pascua")
-            .replacingOccurrences(of: " of Christmas", with: " de Navidad")
-            .replacingOccurrences(of: " of Ordinary Time", with: " del Tiempo Ordinario")
-    case .pl:
-        return raw
-            .replacingOccurrences(of: "Sunday", with: "Niedziela")
-            .replacingOccurrences(of: "Monday", with: "Poniedziałek")
-            .replacingOccurrences(of: "Tuesday", with: "Wtorek")
-            .replacingOccurrences(of: "Wednesday", with: "Środa")
-            .replacingOccurrences(of: "Thursday", with: "Czwartek")
-            .replacingOccurrences(of: "Friday", with: "Piątek")
-            .replacingOccurrences(of: "Saturday", with: "Sobota")
-            .replacingOccurrences(of: " of Lent", with: " Wielkiego Postu")
-            .replacingOccurrences(of: " of Advent", with: " Adwentu")
-            .replacingOccurrences(of: " of Easter", with: " Okresu Wielkanocnego")
-            .replacingOccurrences(of: " of Christmas", with: " Okresu Bożego Narodzenia")
-            .replacingOccurrences(of: " of Ordinary Time", with: " Okresu Zwykłego")
-    }
-}
-
 private struct CalendarDatePickerSheet: View {
     @EnvironmentObject private var localization: LocalizationManager
     let initialDate: Date
@@ -1391,7 +1162,6 @@ struct CalendarViews_Previews: PreviewProvider {
     static var previews: some View {
         TabView {
             NovenasCalendarView(environment: .local()).tabItem { Text("Novenas") }
-            LiturgicalCalendarView(environment: .local()).tabItem { Text("Liturgical") }
             SaintsCalendarView(environment: .local()).tabItem { Text("Saints") }
         }
     }

@@ -3,7 +3,6 @@ import { SaintSummary } from '../core/api/sanctuary-api.service';
 
 type CalendarView = 'day' | 'week' | 'month';
 type SaintsMode = 'calendar' | 'list';
-type SeasonKey = 'ADVENT' | 'CHRISTMAS' | 'LENT' | 'EASTER' | 'ORDINARY';
 type AppLanguage = 'en' | 'es' | 'pl';
 
 @Component({
@@ -199,7 +198,7 @@ export class SaintsPageComponent {
   readonly saintsCountLabel = input.required<string>();
   readonly saintsView = input.required<CalendarView>();
   readonly weekdayLabels = input.required<string[]>();
-  readonly calendarDays = input.required<Array<{ date: string | null; dayNumber: number | null; label: string; seasonKey?: SeasonKey | null }>>();
+  readonly calendarDays = input.required<Array<{ date: string | null; dayNumber: number | null; label: string }>>();
   readonly selectedSaintHeadline = input<SaintSummary | null>(null);
   readonly selectedSaintImageStyle = input<string | null>(null);
   readonly saintsLoadFailed = input<boolean>(false);

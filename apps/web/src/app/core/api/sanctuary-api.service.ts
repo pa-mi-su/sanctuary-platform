@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 import { SANCTUARY_API_BASE_URL } from './sanctuary-api.config';
 
@@ -243,17 +243,7 @@ export class SanctuaryApiService {
   }
 
   getSaintsByDate(date: string, language: 'en' | 'es' | 'pl'): Observable<SaintSummary[]> {
-    const [year, month, day] = date.split('-');
-    if (!year || !month || !day) {
-      throw new Error(`Invalid date passed to getSaintsByDate: ${date}`);
-    }
-
-    const params = new HttpParams()
-      .set('month', String(Number(month)))
-      .set('day', String(Number(day)))
-      .set('lang', language);
-
-    return this.http.get<SaintSummary[]>(`${this.apiBaseUrl}/content/saints`, { params });
+    return this.getSaintsByRange(date, date, language).pipe(map(groups => groups[0]?.saints ?? []));
   }
 
   getSaintsByRange(start: string, end: string, language: 'en' | 'es' | 'pl'): Observable<SaintDateGroup[]> {

@@ -227,6 +227,12 @@ def build_rows(
 
         start_rule = index_entry.get("startRule") or {}
         feast_rule = index_entry.get("feastRule") or {}
+        # These legacy "raw" entries have no valid rule type under V12.
+        anchor = {"holy_family": "holy_family", "immaculate_heart_of_mary": "immaculate_heart",
+                  "mary_queen_of_the_apostles": "pentecost"}.get(novena_id)
+        if anchor:
+            start_rule = {"type": "before_feast", "anchor": anchor, "daysBefore": 9}
+            feast_rule = {"type": "anchor", "anchor": anchor}
         novena_serving_rules_rows.append(
             [
                 novena_id,
@@ -365,6 +371,7 @@ def run_import(database_url: str, rows_by_table: dict[str, list[list[Any]]]) -> 
         sql_path = build_sql_file(temp_dir)
         with sql_path.open("a", encoding="utf-8") as handle:
             handle.write(build_serving_rules_insert(rows_by_table["novena_serving_rules"]))
+            handle.write("SELECT apply_devotional_schedule_corrections();\n")
             handle.write("COMMIT;\n")
 
         subprocess.run(

@@ -4806,165 +4806,6 @@ private fun NovenasCalendarScreen(
 }
 
 @Composable
-private fun LiturgicalCalendarScreen(
-    mode: CalendarMode,
-    onModeChange: (CalendarMode) -> Unit,
-    fetchLiturgicalRange: suspend (String, String) -> List<app.sanctuary.android.data.LiturgicalDay>,
-    onOpenReadings: (String) -> Unit
-) {
-    val l10n = sanctuaryStrings()
-    val today = LocalDate.now()
-    var selectedDay by rememberSaveable { mutableStateOf(today.dayOfMonth) }
-    var selectedMonth by rememberSaveable { mutableStateOf(today.monthValue) }
-    var selectedYear by rememberSaveable { mutableStateOf(today.year) }
-    var readingError by rememberSaveable { mutableStateOf<String?>(null) }
-    val month = remember(selectedYear, selectedMonth) { YearMonth.of(selectedYear, selectedMonth) }
-    val state by produceState<CalendarLoadState<List<app.sanctuary.android.data.LiturgicalDay>>>(
-        initialValue = CalendarLoadState.Loading,
-        month, selectedYear, selectedMonth
-    ) {
-        value = runCatching {
-            fetchLiturgicalRange(month.atDay(1).toString(), month.atEndOfMonth().toString())
-        }.fold(
-            onSuccess = { CalendarLoadState.Ready(it) },
-            onFailure = { CalendarLoadState.Error(it.message ?: l10n.t("calendar.noLiturgicalBody")) }
-        )
-    }
-
-    LaunchedEffect(selectedMonth, selectedYear) {
-        selectedDay = selectedDay.coerceIn(1, month.lengthOfMonth())
-    }
-
-    CalendarSurface(
-        title = if (mode == CalendarMode.Day) {
-            l10n.formatMonthDayYear(LocalDate.of(selectedYear, selectedMonth, selectedDay.coerceIn(1, month.lengthOfMonth())))
-        } else {
-            l10n.formatMonthYear(selectedMonth, selectedYear)
-        },
-        subtitle = l10n.t("calendar.subtitle.liturgical"),
-        mode = mode,
-        onModeChange = onModeChange,
-        onToday = {
-            selectedDay = today.dayOfMonth
-            selectedMonth = today.monthValue
-            selectedYear = today.year
-        },
-        onPrev = {
-            when (mode) {
-                CalendarMode.Day -> {
-                    val previous = LocalDate.of(selectedYear, selectedMonth, selectedDay.coerceIn(1, month.lengthOfMonth())).minusDays(1)
-                    selectedYear = previous.year
-                    selectedMonth = previous.monthValue
-                    selectedDay = previous.dayOfMonth
-                }
-                CalendarMode.Week -> {
-                    val previous = LocalDate.of(selectedYear, selectedMonth, selectedDay.coerceIn(1, month.lengthOfMonth())).minusWeeks(1)
-                    selectedYear = previous.year
-                    selectedMonth = previous.monthValue
-                    selectedDay = previous.dayOfMonth
-                }
-                CalendarMode.Month -> {
-                    val previous = month.minusMonths(1)
-                    selectedYear = previous.year
-                    selectedMonth = previous.monthValue
-                    selectedDay = selectedDay.coerceIn(1, previous.lengthOfMonth())
-                }
-            }
-        },
-        onNext = {
-            when (mode) {
-                CalendarMode.Day -> {
-                    val next = LocalDate.of(selectedYear, selectedMonth, selectedDay.coerceIn(1, month.lengthOfMonth())).plusDays(1)
-                    selectedYear = next.year
-                    selectedMonth = next.monthValue
-                    selectedDay = next.dayOfMonth
-                }
-                CalendarMode.Week -> {
-                    val next = LocalDate.of(selectedYear, selectedMonth, selectedDay.coerceIn(1, month.lengthOfMonth())).plusWeeks(1)
-                    selectedYear = next.year
-                    selectedMonth = next.monthValue
-                    selectedDay = next.dayOfMonth
-                }
-                CalendarMode.Month -> {
-                    val next = month.plusMonths(1)
-                    selectedYear = next.year
-                    selectedMonth = next.monthValue
-                    selectedDay = selectedDay.coerceIn(1, next.lengthOfMonth())
-                }
-            }
-        },
-        selectedDate = LocalDate.of(selectedYear, selectedMonth, selectedDay.coerceIn(1, month.lengthOfMonth())),
-        onDateSelected = { date -> selectedYear = date.year; selectedMonth = date.monthValue; selectedDay = date.dayOfMonth },
-        footer = {
-            SeasonLegend()
-        }
-    ) {
-        when (val current = state) {
-            CalendarLoadState.Loading -> InlineLoading(l10n.t("common.loading"))
-            is CalendarLoadState.Error -> Banner(current.message, isError = true)
-            is CalendarLoadState.Ready -> {
-                val liturgicalByDate = current.value.associateBy { LocalDate.parse(it.date) }
-                when (mode) {
-                    CalendarMode.Day -> {
-                        val previewDate = month.atDay(selectedDay.coerceIn(1, month.lengthOfMonth()))
-                        val preview = liturgicalByDate[previewDate]
-                        if (preview != null) {
-                            LiturgicalDayPreviewCard(
-                                date = previewDate,
-                                detail = preview,
-                                onOpenReadings = {
-                                    val readingsUrl = preview.readingsUrl
-                                    if (!readingsUrl.isNullOrBlank()) {
-                                        onOpenReadings(readingsUrl)
-                                    } else {
-                                        readingError = l10n.t("calendar.noLiturgicalBody")
-                                    }
-                                }
-                            )
-                        } else {
-                            SectionHint(l10n.t("calendar.noLiturgicalFound"), l10n.t("calendar.noLiturgicalBody"))
-                        }
-                    }
-                    CalendarMode.Week -> {
-                        CalendarWeekGrid(
-                            month = month,
-                            selectedDay = selectedDay,
-                            labelForDay = { day ->
-                                liturgicalByDate[month.atDay(day)]?.let { shortLiturgicalLabel(it) } ?: "·"
-                            },
-                            borderColorForDay = { day ->
-                                liturgicalBorderColor(liturgicalByDate[month.atDay(day)]?.season)
-                            },
-                            onDaySelected = {
-                                selectedDay = it
-                                onModeChange(CalendarMode.Day)
-                            }
-                        )
-                    }
-                    CalendarMode.Month -> {
-                        CalendarMonthGrid(
-                            month = month,
-                            selectedDay = selectedDay,
-                            labelForDay = { day ->
-                                liturgicalByDate[month.atDay(day)]?.let(::shortLiturgicalLabel) ?: "·"
-                            },
-                            borderColorForDay = { day ->
-                                liturgicalBorderColor(liturgicalByDate[month.atDay(day)]?.season)
-                            },
-                            onDaySelected = {
-                                selectedDay = it
-                                onModeChange(CalendarMode.Day)
-                            }
-                        )
-                    }
-                }
-            }
-        }
-        readingError?.let { Banner(it, isError = true) }
-    }
-}
-
-@Composable
 private fun DailyReadingsSheet(
     url: String,
     onDismiss: () -> Unit
@@ -5180,7 +5021,7 @@ private fun DayPreviewCard(
     buttonLabel: String?,
     enabled: Boolean = true,
     showImage: Boolean = true,
-    borderColor: Color = liturgicalBorderColor(null),
+    borderColor: Color = Color(0xFF3C9B5F),
     onClick: () -> Unit
 ) {
     val cardShape = RoundedCornerShape(28.dp)
@@ -5362,12 +5203,6 @@ private fun shortLabel(raw: String, max: Int = 14): String {
     return if (trimmed.length > max) "${trimmed.take(max - 1)}…" else trimmed
 }
 
-private fun shortWord(raw: String, max: Int = 7): String {
-    val trimmed = raw.trim()
-    if (trimmed.isEmpty()) return ""
-    return if (trimmed.length > max) "${trimmed.take(max - 1)}…" else trimmed
-}
-
 private fun sanitizedSaintName(raw: String): String {
     return raw.replace(Regex(""",\s*\d{3,4}[–-]\d{2,4}$"""), "").trim()
 }
@@ -5388,114 +5223,10 @@ private fun CalendarWeekHeaderRow() {
     }
 }
 
-@Composable
-private fun LiturgicalDayPreviewCard(
-    date: LocalDate,
-    detail: app.sanctuary.android.data.LiturgicalDay,
-    onOpenReadings: () -> Unit
-) {
-    val l10n = sanctuaryStrings()
-    DayPreviewCard(
-        date = date,
-        title = detail.primaryRank,
-        subtitle = detail.observances.firstOrNull().orEmpty().ifBlank { detail.season.replaceFirstChar { it.uppercase() } },
-        imageUrl = null,
-        buttonLabel = l10n.t("calendar.openDailyReadings"),
-        borderColor = liturgicalBorderColor(detail.season),
-        onClick = onOpenReadings
-    )
-}
-
-private fun liturgicalBorderColor(season: String?): Color = when (season?.lowercase()) {
-    "advent" -> Color(0xFF7858B9)
-    "christmas" -> Color.White
-    "lent" -> Color(0xFF9B5087)
-    "easter" -> Color.White
-    else -> Color(0xFF3C9B5F)
-}
-
-private fun shortLiturgicalLabel(detail: app.sanctuary.android.data.LiturgicalDay): String {
-    val source = detail.observances.firstOrNull()
-        ?.takeIf { it.isNotBlank() }
-        ?: detail.primaryRank
-    val significantWords = source
-        .split(Regex("\\s+"))
-        .map { it.trim().trim(',', '.', ';', ':') }
-        .filter { it.isNotBlank() }
-        .filterNot { it.equals("of", ignoreCase = true) || it.equals("the", ignoreCase = true) || it.equals("within", ignoreCase = true) }
-
-    if (significantWords.isEmpty()) return "·"
-    if (significantWords.size == 1) return shortWord(significantWords.first(), max = 10)
-
-    val first = shortWord(significantWords[0], max = 7)
-    val second = shortWord(significantWords[1], max = 7)
-    return "$first\n$second"
-}
-
-@Composable
-private fun SeasonLegend() {
-    val l10n = sanctuaryStrings()
-    Card(border = BorderStroke(1.dp, SanctuaryCardBorder), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = SanctuaryCard)) {
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)) {
-        val compact = maxWidth < 380.dp
-        val fontSize = if (maxWidth < 320.dp) 10.sp else 11.sp
-        val dotSize = if (compact) 6.dp else 7.dp
-        val spacing = if (compact) 8.dp else 14.dp
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SeasonDot(l10n.t("season.advent"), Color(0xFF7858B9), fontSize, dotSize, spacing)
-            SeasonDot(l10n.t("season.christmas"), Color(0xFFDCB969), fontSize, dotSize, spacing)
-            SeasonDot(l10n.t("season.lent"), Color(0xFF9B5087), fontSize, dotSize, spacing)
-            SeasonDot(l10n.t("season.easter"), Color(0xFFF5F5F5), fontSize, dotSize, spacing)
-            SeasonDot(l10n.t("season.ordinary"), Color(0xFF3C9B5F), fontSize, dotSize, spacing)
-        }
-    }
-}
-}
-
-@Composable
-private fun SeasonDot(
-    label: String,
-    color: Color,
-    fontSize: androidx.compose.ui.unit.TextUnit,
-    dotSize: androidx.compose.ui.unit.Dp,
-    spacing: androidx.compose.ui.unit.Dp
-) {
-    Row(
-        modifier = Modifier.width(intrinsicSize = androidx.compose.foundation.layout.IntrinsicSize.Max),
-        horizontalArrangement = Arrangement.spacedBy(spacing / 2),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(modifier = Modifier.size(dotSize).background(color, CircleShape))
-        Text(
-            text = label,
-            color = Color(0xFFD0DFEA),
-            fontSize = fontSize,
-            maxLines = 1,
-            softWrap = false
-        )
-    }
-}
-
 private sealed interface CalendarLoadState<out T> {
     data object Loading : CalendarLoadState<Nothing>
     data class Ready<T>(val value: T) : CalendarLoadState<T>
     data class Error(val message: String) : CalendarLoadState<Nothing>
-}
-
-private fun calendarRange(mode: CalendarMode, anchor: LocalDate): Pair<String, String> {
-    return when (mode) {
-        CalendarMode.Day -> anchor.toString() to anchor.toString()
-        CalendarMode.Week -> anchor.toString() to anchor.plusDays(6).toString()
-        CalendarMode.Month -> {
-            val month = YearMonth.from(anchor)
-            month.atDay(1).toString() to month.atEndOfMonth().toString()
-        }
-    }
 }
 
 private fun headerTitle(mode: CalendarMode, anchor: LocalDate, language: AppLanguage = AppLanguage.English): String {

@@ -2,6 +2,8 @@ package app.sanctuary.api.calendar.service;
 
 import java.net.URI;
 import java.time.LocalDate;
+import java.time.DayOfWeek;
+import java.time.MonthDay;
 import java.time.temporal.ChronoUnit;
 import java.util.EnumMap;
 import java.util.List;
@@ -40,7 +42,11 @@ public class LiturgicalCalendarService {
     }
 
     public LiturgicalDayResult getLiturgicalDay(LocalDate date) {
-        Entry entry = resolveEntry(date);
+        return getLiturgicalDay(date, false);
+    }
+
+    public LiturgicalDayResult getLiturgicalDay(LocalDate date, boolean ascensionThursday) {
+        Entry entry = resolveEntry(date, ascensionThursday);
         return new LiturgicalDayResult(
             date,
             entry.season(),
@@ -56,18 +62,18 @@ public class LiturgicalCalendarService {
     }
 
     public String getPrimaryObservance(LocalDate date) {
-        return resolveEntry(date).rank();
+        return resolveEntry(date, false).rank();
     }
 
-    private Entry resolveEntry(LocalDate date) {
+    private Entry resolveEntry(LocalDate date, boolean ascensionThursday) {
         int year = date.getYear();
         Entry entry = fallbackEntry(date);
 
         entry = higherPriority(entry, maybe(date, LocalDate.of(year, 1, 1), "Mary, the Holy Mother of God", LiturgicalSeason.CHRISTMAS, RankType.SOLEMNITY));
-        entry = higherPriority(entry, maybe(date, LocalDate.of(year, 1, 6), "Epiphany of the Lord", LiturgicalSeason.CHRISTMAS, RankType.SOLEMNITY));
+        entry = higherPriority(entry, maybe(date, CalendarMath.epiphany(year), "Epiphany of the Lord", LiturgicalSeason.CHRISTMAS, RankType.SOLEMNITY));
         entry = higherPriority(entry, maybe(date, CalendarMath.baptismOfTheLord(year), "Baptism of the Lord", LiturgicalSeason.CHRISTMAS, RankType.FEAST));
         entry = higherPriority(entry, maybe(date, transferredFeastResolver.resolve(TransferredFeastKey.ST_JOSEPH, year), "Saint Joseph, Spouse of the Blessed Virgin Mary", LiturgicalSeason.LENT, RankType.SOLEMNITY));
-        entry = higherPriority(entry, maybe(date, transferredFeastResolver.resolve(TransferredFeastKey.ANNUNCIATION, year), "Annunciation of the Lord", LiturgicalSeason.LENT, RankType.SOLEMNITY));
+        entry = higherPriority(entry, maybe(date, transferredFeastResolver.resolve(TransferredFeastKey.ANNUNCIATION, year), "Annunciation of the Lord", seasonResolver.getSeason(date), RankType.SOLEMNITY));
 
         LocalDate easter = GregorianComputus.easterSunday(year);
         LocalDate ashWednesday = easter.minusDays(46);
@@ -94,36 +100,25 @@ public class LiturgicalCalendarService {
         for (int offset = 1; offset <= 6; offset++) {
             entry = higherPriority(entry, maybe(date, easter.plusDays(offset), "Easter Octave (Day " + (offset + 1) + ")", LiturgicalSeason.EASTER, RankType.SOLEMNITY));
         }
+        if (date.getDayOfWeek() == DayOfWeek.SUNDAY && date.isAfter(easter.plusDays(7)) && date.isBefore(pentecost)) {
+            entry = higherPriority(entry, new Entry(ordinal(1 + (int) ChronoUnit.WEEKS.between(easter, date))
+                + " Sunday of Easter", LiturgicalSeason.EASTER, RankType.SUNDAY));
+        }
         entry = higherPriority(entry, maybe(date, easter.plusDays(7), "Second Sunday of Easter (Divine Mercy Sunday)", LiturgicalSeason.EASTER, RankType.SUNDAY));
-        entry = higherPriority(entry, maybe(date, easter.plusDays(39), "Ascension of the Lord (Thursday)", LiturgicalSeason.EASTER, RankType.SOLEMNITY));
-        entry = higherPriority(entry, maybe(date, easter.plusDays(42), "Ascension of the Lord (Transferred to Sunday)", LiturgicalSeason.EASTER, RankType.SOLEMNITY));
+        entry = higherPriority(entry, maybe(date, easter.plusDays(ascensionThursday ? 39 : 42),
+            ascensionThursday ? "Ascension of the Lord (Thursday)" : "Ascension of the Lord (Transferred to Sunday)",
+            LiturgicalSeason.EASTER, RankType.SOLEMNITY));
         entry = higherPriority(entry, maybe(date, pentecost, "Pentecost Sunday", LiturgicalSeason.EASTER, RankType.SOLEMNITY));
 
-        LocalDate ordinaryPart1Start = CalendarMath.baptismOfTheLord(year).plusDays(1);
-        LocalDate dayBeforeAsh = ashWednesday.minusDays(1);
-        LocalDate otPart1FirstSunday = CalendarMath.sundayOnOrAfter(ordinaryPart1Start);
-        LocalDate otPart1LastSunday = CalendarMath.sundayOnOrBefore(dayBeforeAsh);
-        LocalDate sunday = otPart1FirstSunday;
-        while (!sunday.isAfter(otPart1LastSunday)) {
-            int week = 1 + (int) (ChronoUnit.DAYS.between(ordinaryPart1Start, sunday) / 7);
-            int sundayNumber = week + 1;
-            entry = higherPriority(entry, maybe(date, sunday, ordinal(sundayNumber) + " Sunday in Ordinary Time", LiturgicalSeason.ORDINARY, RankType.SUNDAY));
-            sunday = sunday.plusDays(7);
+        if (date.getDayOfWeek() == DayOfWeek.SUNDAY && entry.season() == LiturgicalSeason.ORDINARY) {
+            int number = date.isAfter(pentecost)
+                ? 34 - (int) ChronoUnit.WEEKS.between(date, christTheKing)
+                : 2 + (int) ChronoUnit.WEEKS.between(CalendarMath.sundayOnOrAfter(
+                    CalendarMath.baptismOfTheLord(year).plusDays(1)), date);
+            entry = higherPriority(entry, new Entry(ordinal(number) + " Sunday in Ordinary Time",
+                LiturgicalSeason.ORDINARY, RankType.SUNDAY));
         }
-
-        LocalDate ordinaryPart2Start = pentecost.plusDays(1);
-        int lastWeekBeforeLent = 1 + (int) (ChronoUnit.DAYS.between(ordinaryPart1Start, dayBeforeAsh) / 7);
-        int ordinaryPart2BaseWeek = lastWeekBeforeLent + 1;
-        sunday = CalendarMath.sundayOnOrAfter(ordinaryPart2Start);
-        while (!sunday.isAfter(christTheKing)) {
-            int week = ordinaryPart2BaseWeek + (int) (ChronoUnit.DAYS.between(ordinaryPart2Start, sunday) / 7);
-            int sundayNumber = Math.min(34, week + 1);
-            entry = higherPriority(entry, maybe(date, sunday, ordinal(sundayNumber) + " Sunday in Ordinary Time", LiturgicalSeason.ORDINARY, RankType.SUNDAY));
-            sunday = sunday.plusDays(7);
-        }
-
         entry = higherPriority(entry, maybe(date, easter.plusDays(56), "Trinity Sunday", LiturgicalSeason.ORDINARY, RankType.SOLEMNITY));
-        entry = higherPriority(entry, maybe(date, easter.plusDays(60), "The Most Holy Body and Blood of Christ (Corpus Christi) — Thursday", LiturgicalSeason.ORDINARY, RankType.SOLEMNITY));
         entry = higherPriority(entry, maybe(date, easter.plusDays(63), "The Most Holy Body and Blood of Christ (Corpus Christi) — Sunday", LiturgicalSeason.ORDINARY, RankType.SOLEMNITY));
         entry = higherPriority(entry, maybe(date, easter.plusDays(68), "Most Sacred Heart of Jesus", LiturgicalSeason.ORDINARY, RankType.SOLEMNITY));
         entry = higherPriority(entry, maybe(date, easter.plusDays(69), "Immaculate Heart of Mary", LiturgicalSeason.ORDINARY, RankType.MEMORIAL));
@@ -134,6 +129,31 @@ public class LiturgicalCalendarService {
         entry = higherPriority(entry, maybe(date, christTheKing, "Our Lord Jesus Christ, King of the Universe (Christ the King)", LiturgicalSeason.ORDINARY, RankType.SOLEMNITY));
         entry = higherPriority(entry, maybe(date, LocalDate.of(year, 12, 25), "The Nativity of the Lord (Christmas)", LiturgicalSeason.CHRISTMAS, RankType.SOLEMNITY));
 
+        entry = higherPriority(entry, maybe(date, CalendarMath.holyFamilyDate(year), "Holy Family of Jesus, Mary and Joseph", LiturgicalSeason.CHRISTMAS, RankType.FEAST));
+        entry = higherPriority(entry, maybe(date, transferredFeastResolver.resolve(TransferredFeastKey.NATIVITY_OF_JOHN, year), "Nativity of Saint John the Baptist", LiturgicalSeason.ORDINARY, RankType.SOLEMNITY));
+        entry = higherPriority(entry, maybe(date, transferredFeastResolver.resolve(TransferredFeastKey.IMMACULATE_CONCEPTION, year), "Immaculate Conception of the Blessed Virgin Mary", LiturgicalSeason.ADVENT, RankType.SOLEMNITY));
+        if (year >= 2018 && date.equals(pentecost.plusDays(1))) {
+            entry = higherPriority(entry, new Entry("Mary, Mother of the Church", LiturgicalSeason.ORDINARY, RankType.MEMORIAL));
+        }
+        var md = MonthDay.from(date);
+        var fixed = UsFixedObservances.DAYS.get(md);
+        // This edition is verified from 2026. Do not retroactively insert modern memorials.
+        if (year >= 2026 && fixed != null) {
+            boolean sunday = date.getDayOfWeek() == DayOfWeek.SUNDAY;
+            boolean feastOfLord = md.equals(MonthDay.of(2, 2)) || md.equals(MonthDay.of(8, 6))
+                || md.equals(MonthDay.of(9, 14)) || md.equals(MonthDay.of(11, 9));
+            boolean privileged = date.equals(ashWednesday) || (!date.isBefore(palmSunday) && !date.isAfter(easter.plusDays(7)));
+            boolean reducedMemorial = fixed.rank() == RankType.MEMORIAL && (entry.season() == LiturgicalSeason.LENT
+                || (date.getMonthValue() == 12 && date.getDayOfMonth() >= 17));
+            if (date.equals(easter.plusDays(69)) && fixed.rank() == RankType.MEMORIAL) {
+                return fallbackEntry(date); // both memorials are optional in a coincidence
+            }
+            if (!privileged && !reducedMemorial && (!sunday || fixed.rank() == RankType.SOLEMNITY || feastOfLord)) {
+                var candidate = new Entry(fixed.title(), entry.season(), fixed.rank());
+                if (feastOfLord && entry.rankType() == RankType.SUNDAY && entry.season() == LiturgicalSeason.ORDINARY) return candidate;
+                if (entry.rankType() != RankType.SOLEMNITY) entry = higherPriority(entry, candidate);
+            }
+        }
         return entry;
     }
 

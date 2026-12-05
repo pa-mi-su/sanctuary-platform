@@ -60,19 +60,11 @@ public class NovenaServingWindowResolver {
             start = start.minusYears(1);
         }
 
-        if ("st_joseph".equals(rule.novenaId()) || "annunciation".equals(rule.novenaId())) {
-            start = feast.minusDays(9);
-        }
-
-        LocalDate feastMinusOne = feast.minusDays(1);
-        LocalDate end = start.isAfter(feastMinusOne) ? start : feastMinusOne;
-        int effectiveDurationDays = effectiveDurationDays(rule);
-        if (effectiveDurationDays > 0) {
-            LocalDate byDuration = start.plusDays(effectiveDurationDays - 1L);
-            if (byDuration.isBefore(end)) {
-                end = byDuration;
-            }
-        }
+        // A devotional window is inclusive. Some prayers finish ON the feast
+        // (or on Christmas Eve); a universal feast-minus-one cap drops their last day.
+        int duration = effectiveDurationDays(rule);
+        LocalDate end = duration > 0 ? start.plusDays(duration - 1L)
+            : (start.isBefore(feast) ? feast.minusDays(1) : start);
 
         return new NovenaServingWindowResult(rule.novenaId(), start, end, feast);
     }
@@ -137,7 +129,7 @@ public class NovenaServingWindowResolver {
                     yield null;
                 }
                 LocalDate resolvedFeast = anchors.get(parseAnchor(effectiveAnchor));
-                yield resolvedFeast == null ? null : resolvedFeast.minusDays(daysBefore - 1L);
+                yield resolvedFeast == null ? null : resolvedFeast.minusDays(daysBefore);
             }
             default -> null;
         };
@@ -150,12 +142,6 @@ public class NovenaServingWindowResolver {
     private LocalDate resolveFixedRule(Integer month, Integer day, Map<LiturgicalAnchorKey, LocalDate> anchors) {
         if (month == null || day == null) {
             return null;
-        }
-        if (month == 3 && day == 19) {
-            return anchors.get(LiturgicalAnchorKey.ST_JOSEPH);
-        }
-        if (month == 3 && day == 25) {
-            return anchors.get(LiturgicalAnchorKey.ANNUNCIATION);
         }
         return LocalDate.of(anchors.get(LiturgicalAnchorKey.EASTER).getYear(), month, day);
     }
