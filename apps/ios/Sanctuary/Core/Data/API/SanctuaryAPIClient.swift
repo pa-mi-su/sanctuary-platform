@@ -247,6 +247,8 @@ struct APIPrayerSummaryResponse: Decodable, Sendable {
 }
 
 struct APIPrayerDetailResponse: Decodable, Sendable {
+    let narration: RosaryNarration?
+    let readingSections: [RosarySection]?
     let id: String
     let slug: String
     let title: String

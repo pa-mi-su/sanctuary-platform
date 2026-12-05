@@ -364,6 +364,8 @@ actor APIContentRepository: ContentRepository, SaintRangeRepository {
             category: response.category,
             titleByLocale: localizedValueMap(value: response.title, locale: locale),
             bodyByLocale: localizedValueMap(value: response.body, locale: locale),
+            narration: response.narration,
+            readingSections: response.readingSections,
             alternateTitleByLocale: localizedValueMap(value: response.alternateTitle ?? "", locale: locale),
             noteByLocale: localizedValueMap(value: response.note ?? "", locale: locale),
             imageURL: url(from: response.imageUrl),

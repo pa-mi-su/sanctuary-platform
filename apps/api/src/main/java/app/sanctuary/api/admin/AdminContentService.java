@@ -115,7 +115,7 @@ public class AdminContentService {
             if (create && field.generated() && value == null) continue;
             if (!create && field.name().equals("id")) continue;
             // An older editor must not silently detach recordings it doesn't know about.
-            if (!create && entity.equals("prayers") && field.name().startsWith("audio_media_id_")
+            if (!create && entity.equals("prayers") && (field.name().startsWith("audio_media_id_") || field.name().startsWith("playback_"))
                 && !request.values().containsKey(field.name())) continue;
             if (value == null && field.required()) throw bad("Required: " + field.name());
             if (value != null && field.type().equals("text") && !(value instanceof String)) throw bad("Enter text: " + field.name());
@@ -137,6 +137,16 @@ public class AdminContentService {
         if (entity.equals("prayers")) {
             for (String lang : List.of("en", "es", "pl")) {
                 Object asset = values.get("audio_media_id_" + lang);
+                String config = Objects.toString(values.get("playback_" + lang), "");
+                if (!config.isBlank()) {
+                    var track = app.sanctuary.api.content.dto.RosaryNarration.resolve("", Objects.toString(values.get("slug"), ""), lang,
+                        Objects.toString(asset,null),config,Objects.toString(values.get("body_"+lang), ""));
+                    if (track == null) throw bad("Review the recording before publishing " + lang + ".");
+                    if (!config.equals(asset.toString()) && track.cues().isEmpty()) {
+                        // A text edit invalidates timing; it must never highlight the wrong prayer.
+                        values.put("playback_" + lang,asset.toString());
+                    }
+                }
                 if (asset == null) continue;
                 if (!"rosary".equals(values.get("category")) || !Objects.toString(values.get("slug"), "")
                     .matches("rosary_(joyful|sorrowful|glorious|luminous)_mysteries"))

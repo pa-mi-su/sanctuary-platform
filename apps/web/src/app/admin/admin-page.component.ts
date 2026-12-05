@@ -51,6 +51,45 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     return this.entity === 'prayers' && this.values?.['category'] === 'rosary' &&
       /^rosary_(joyful|sorrowful|glorious|luminous)_mysteries$/.test(this.values['slug']);
   }
+  // Timing marks belong to the exact row, language, recording and transcript being previewed.
+  private marks: {row: Row; lang: string; asset: string; body: string; starts: number[]} | null = null;
+  rosaryPublished() {
+    const row = this.values, lang = this.language;
+    return !!row?.['audio_media_id_' + lang] && String(row['playback_' + lang] || '').split('|')[0] === row['audio_media_id_' + lang];
+  }
+  toggleRosaryPublication(enabled: boolean) {
+    if (this.values) this.values['playback_' + this.language] = enabled ? this.values['audio_media_id_' + this.language] : null;
+  }
+  spokenParagraphs() {
+    const text = String(this.values?.['body_' + this.language] ?? '').replace(/\r\n/g,'\n').trim();
+    const result: string[] = [];
+    for (const part of text.split(/\n[ \t]*\n+/).map(p => p.trim()).filter(Boolean)) {
+      if (/^(Scripture for meditation:|Pasajes bíblicos para meditar:|Pismo Święte do rozważania:)/.test(part)) break;
+      result.push(part);
+    }
+    return result;
+  }
+  timingStarts() {
+    const m = this.marks, r = this.values, l = this.language;
+    return m && m.row === r && m.lang === l && m.body === r?.['body_' + l] && m.asset === r?.['audio_media_id_' + l] ? m.starts : [];
+  }
+  markTime(audio: HTMLAudioElement) {
+    if (!this.values || !Number.isFinite(audio.duration) || audio.currentTime >= audio.duration) return;
+    const starts = this.timingStarts(), ms = Math.round(audio.currentTime * 1000);
+    if (starts.length >= this.spokenParagraphs().length || (starts.length && ms <= starts[starts.length-1])) return;
+    this.marks = { row: this.values, lang: this.language, asset: this.values['audio_media_id_' + this.language],
+      body: this.values['body_' + this.language], starts: [...starts,ms] };
+  }
+  undoMark() { this.timingStarts().pop(); }
+  async applyRosaryTimings() {
+    const marks = this.marks, starts = [...this.timingStarts()];
+    if (!marks || !starts.length || starts.length !== this.spokenParagraphs().length) return;
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(marks.body))),
+      b => b.toString(16).padStart(2,'0')).join('');
+    if (this.marks !== marks || this.timingStarts().length !== starts.length) return;
+    marks.row['playback_' + marks.lang] = [marks.asset,hash,starts.join(',')].join('|');
+    this.message.set('Verified timings attached. Save the entry to publish them.');
+  }
   rosaryPreviewUrl() {
     const p = this.rosaryPreview();
     return p && p.row === this.values && p.lang === this.language && p.id === this.values?.['audio_media_id_' + p.lang] ? p.url : '';
@@ -67,6 +106,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   }
   removeRosaryAudio() {
     if (!this.values || !this.isGuidedRosary()) return;
+    this.toggleRosaryPublication(false);
     this.values['audio_media_id_' + this.language] = null;
     this.rosaryPreview.set(null);
   }
@@ -1063,6 +1103,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       const result = await this.api('POST', '/sleep-media/' + kind, data);
       if (generation !== this.generation || values !== this.values) return;
       if (rosaryLanguage) {
+        values['playback_' + rosaryLanguage] = null;
         values['audio_media_id_' + rosaryLanguage] = result.id;
         this.rosaryPreview.set(null);
         this.message.set('Recording uploaded for ' + rosaryLanguage.toUpperCase() + '. Preview it, then save the entry to attach it.');
@@ -1223,7 +1264,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     );
   }
   localizedFields() {
-    return this.fields.filter((field) => field.name.endsWith('_' + this.language) && !field.name.startsWith('audio_media_id_'));
+    return this.fields.filter((field) => field.name.endsWith('_' + this.language) && !/^(audio_media_id_|playback_)/.test(field.name));
   }
   dayLanguageFields() {
     return this.dayFields.filter((field) => field.name.endsWith('_' + this.language));
