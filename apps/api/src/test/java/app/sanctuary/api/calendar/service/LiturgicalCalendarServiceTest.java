@@ -80,7 +80,7 @@ class LiturgicalCalendarServiceTest {
     void resolvesFullYearMajorObservanceFixtures() {
         List<ExpectedObservance> fixtures = List.of(
             new ExpectedObservance("2025-01-01", "Mary, the Holy Mother of God", LiturgicalSeason.CHRISTMAS),
-            new ExpectedObservance("2025-01-06", "Epiphany of the Lord", LiturgicalSeason.CHRISTMAS),
+            new ExpectedObservance("2025-01-05", "Epiphany of the Lord", LiturgicalSeason.CHRISTMAS),
             new ExpectedObservance("2025-01-12", "Baptism of the Lord", LiturgicalSeason.CHRISTMAS),
             new ExpectedObservance("2025-03-05", "Ash Wednesday", LiturgicalSeason.LENT),
             new ExpectedObservance("2025-03-09", "First Sunday of Lent", LiturgicalSeason.LENT),
@@ -92,11 +92,9 @@ class LiturgicalCalendarServiceTest {
             new ExpectedObservance("2025-04-19", "Holy Saturday", LiturgicalSeason.LENT),
             new ExpectedObservance("2025-04-20", "Easter Sunday of the Resurrection of the Lord", LiturgicalSeason.EASTER),
             new ExpectedObservance("2025-04-27", "Second Sunday of Easter (Divine Mercy Sunday)", LiturgicalSeason.EASTER),
-            new ExpectedObservance("2025-05-29", "Ascension of the Lord (Thursday)", LiturgicalSeason.EASTER),
             new ExpectedObservance("2025-06-01", "Ascension of the Lord (Transferred to Sunday)", LiturgicalSeason.EASTER),
             new ExpectedObservance("2025-06-08", "Pentecost Sunday", LiturgicalSeason.EASTER),
             new ExpectedObservance("2025-06-15", "Trinity Sunday", LiturgicalSeason.ORDINARY),
-            new ExpectedObservance("2025-06-19", "The Most Holy Body and Blood of Christ (Corpus Christi) — Thursday", LiturgicalSeason.ORDINARY),
             new ExpectedObservance("2025-06-22", "The Most Holy Body and Blood of Christ (Corpus Christi) — Sunday", LiturgicalSeason.ORDINARY),
             new ExpectedObservance("2025-06-27", "Most Sacred Heart of Jesus", LiturgicalSeason.ORDINARY),
             new ExpectedObservance("2025-06-28", "Immaculate Heart of Mary", LiturgicalSeason.ORDINARY),
@@ -105,7 +103,7 @@ class LiturgicalCalendarServiceTest {
             new ExpectedObservance("2025-12-25", "The Nativity of the Lord (Christmas)", LiturgicalSeason.CHRISTMAS),
 
             new ExpectedObservance("2026-01-01", "Mary, the Holy Mother of God", LiturgicalSeason.CHRISTMAS),
-            new ExpectedObservance("2026-01-06", "Epiphany of the Lord", LiturgicalSeason.CHRISTMAS),
+            new ExpectedObservance("2026-01-04", "Epiphany of the Lord", LiturgicalSeason.CHRISTMAS),
             new ExpectedObservance("2026-01-11", "Baptism of the Lord", LiturgicalSeason.CHRISTMAS),
             new ExpectedObservance("2026-02-18", "Ash Wednesday", LiturgicalSeason.LENT),
             new ExpectedObservance("2026-02-22", "First Sunday of Lent", LiturgicalSeason.LENT),
@@ -117,20 +115,18 @@ class LiturgicalCalendarServiceTest {
             new ExpectedObservance("2026-04-04", "Holy Saturday", LiturgicalSeason.LENT),
             new ExpectedObservance("2026-04-05", "Easter Sunday of the Resurrection of the Lord", LiturgicalSeason.EASTER),
             new ExpectedObservance("2026-04-12", "Second Sunday of Easter (Divine Mercy Sunday)", LiturgicalSeason.EASTER),
-            new ExpectedObservance("2026-05-14", "Ascension of the Lord (Thursday)", LiturgicalSeason.EASTER),
             new ExpectedObservance("2026-05-17", "Ascension of the Lord (Transferred to Sunday)", LiturgicalSeason.EASTER),
             new ExpectedObservance("2026-05-24", "Pentecost Sunday", LiturgicalSeason.EASTER),
             new ExpectedObservance("2026-05-31", "Trinity Sunday", LiturgicalSeason.ORDINARY),
-            new ExpectedObservance("2026-06-04", "The Most Holy Body and Blood of Christ (Corpus Christi) — Thursday", LiturgicalSeason.ORDINARY),
             new ExpectedObservance("2026-06-07", "The Most Holy Body and Blood of Christ (Corpus Christi) — Sunday", LiturgicalSeason.ORDINARY),
             new ExpectedObservance("2026-06-12", "Most Sacred Heart of Jesus", LiturgicalSeason.ORDINARY),
-            new ExpectedObservance("2026-06-13", "Immaculate Heart of Mary", LiturgicalSeason.ORDINARY),
+            new ExpectedObservance("2026-06-13", "Saturday of Ordinary Time", LiturgicalSeason.ORDINARY),
             new ExpectedObservance("2026-11-22", "Our Lord Jesus Christ, King of the Universe (Christ the King)", LiturgicalSeason.ORDINARY),
             new ExpectedObservance("2026-11-29", "First Sunday of Advent", LiturgicalSeason.ADVENT),
             new ExpectedObservance("2026-12-25", "The Nativity of the Lord (Christmas)", LiturgicalSeason.CHRISTMAS),
 
             new ExpectedObservance("2027-01-01", "Mary, the Holy Mother of God", LiturgicalSeason.CHRISTMAS),
-            new ExpectedObservance("2027-01-06", "Epiphany of the Lord", LiturgicalSeason.CHRISTMAS),
+            new ExpectedObservance("2027-01-03", "Epiphany of the Lord", LiturgicalSeason.CHRISTMAS),
             new ExpectedObservance("2027-01-10", "Baptism of the Lord", LiturgicalSeason.CHRISTMAS),
             new ExpectedObservance("2027-02-10", "Ash Wednesday", LiturgicalSeason.LENT),
             new ExpectedObservance("2027-02-14", "First Sunday of Lent", LiturgicalSeason.LENT),
@@ -141,15 +137,13 @@ class LiturgicalCalendarServiceTest {
             new ExpectedObservance("2027-03-27", "Holy Saturday", LiturgicalSeason.LENT),
             new ExpectedObservance("2027-03-28", "Easter Sunday of the Resurrection of the Lord", LiturgicalSeason.EASTER),
             new ExpectedObservance("2027-04-04", "Second Sunday of Easter (Divine Mercy Sunday)", LiturgicalSeason.EASTER),
-            new ExpectedObservance("2027-04-05", "Annunciation of the Lord", LiturgicalSeason.LENT),
-            new ExpectedObservance("2027-05-06", "Ascension of the Lord (Thursday)", LiturgicalSeason.EASTER),
+            new ExpectedObservance("2027-04-05", "Annunciation of the Lord", LiturgicalSeason.EASTER),
             new ExpectedObservance("2027-05-09", "Ascension of the Lord (Transferred to Sunday)", LiturgicalSeason.EASTER),
             new ExpectedObservance("2027-05-16", "Pentecost Sunday", LiturgicalSeason.EASTER),
             new ExpectedObservance("2027-05-23", "Trinity Sunday", LiturgicalSeason.ORDINARY),
-            new ExpectedObservance("2027-05-27", "The Most Holy Body and Blood of Christ (Corpus Christi) — Thursday", LiturgicalSeason.ORDINARY),
             new ExpectedObservance("2027-05-30", "The Most Holy Body and Blood of Christ (Corpus Christi) — Sunday", LiturgicalSeason.ORDINARY),
             new ExpectedObservance("2027-06-04", "Most Sacred Heart of Jesus", LiturgicalSeason.ORDINARY),
-            new ExpectedObservance("2027-06-05", "Immaculate Heart of Mary", LiturgicalSeason.ORDINARY),
+            new ExpectedObservance("2027-06-05", "Saturday of Ordinary Time", LiturgicalSeason.ORDINARY),
             new ExpectedObservance("2027-11-21", "Our Lord Jesus Christ, King of the Universe (Christ the King)", LiturgicalSeason.ORDINARY),
             new ExpectedObservance("2027-11-28", "First Sunday of Advent", LiturgicalSeason.ADVENT),
             new ExpectedObservance("2027-12-25", "The Nativity of the Lord (Christmas)", LiturgicalSeason.CHRISTMAS)
@@ -161,6 +155,17 @@ class LiturgicalCalendarServiceTest {
             assertEquals(fixture.season(), result.season(), fixture.date());
             assertNotNull(result.readingsUrl(), fixture.date());
         }
+    }
+
+    @Test
+    void usesUSPrecedenceAndSupportsTheThursdayAscensionProvinces() {
+        assertEquals("Eleventh Sunday in Ordinary Time", liturgicalCalendarService.getPrimaryObservance(LocalDate.of(2026, 6, 14)));
+        assertEquals("Nativity of Saint John the Baptist", liturgicalCalendarService.getPrimaryObservance(LocalDate.of(2028, 6, 24)));
+        assertEquals("Saints Basil the Great and Gregory Nazianzen", liturgicalCalendarService.getPrimaryObservance(LocalDate.of(2026, 1, 2)));
+        var thursday = LocalDate.of(2027, 5, 6);
+        assertFalse(liturgicalCalendarService.getLiturgicalDay(thursday).primaryRank().contains("Ascension"));
+        assertFalse(liturgicalCalendarService.getLiturgicalDay(thursday.plusDays(3), true).primaryRank().contains("Ascension"));
+        assertEquals(LocalDate.of(2024,1,8), liturgicalAnchorService.getAnchor(LiturgicalAnchorKey.BAPTISM_OF_THE_LORD, 2024));
     }
 
     @Test
@@ -178,20 +183,19 @@ class LiturgicalCalendarServiceTest {
             assertAnchoredObservance(year, anchors, LiturgicalAnchorKey.HOLY_SATURDAY, "Holy Saturday");
             assertAnchoredObservance(year, anchors, LiturgicalAnchorKey.EASTER, "Easter Sunday of the Resurrection of the Lord");
             assertAnchoredObservance(year, anchors, LiturgicalAnchorKey.DIVINE_MERCY_SUNDAY, "Second Sunday of Easter (Divine Mercy Sunday)");
-            assertAnchoredObservance(year, anchors, LiturgicalAnchorKey.ASCENSION_THURSDAY, "Ascension of the Lord (Thursday)");
             assertAnchoredObservance(year, anchors, LiturgicalAnchorKey.ASCENSION_SUNDAY, "Ascension of the Lord (Transferred to Sunday)");
             assertAnchoredObservance(year, anchors, LiturgicalAnchorKey.PENTECOST, "Pentecost Sunday");
             assertAnchoredObservance(year, anchors, LiturgicalAnchorKey.TRINITY_SUNDAY, "Trinity Sunday");
-            assertAnchoredObservance(year, anchors, LiturgicalAnchorKey.CORPUS_CHRISTI, "The Most Holy Body and Blood of Christ (Corpus Christi) — Thursday");
             assertAnchoredObservance(year, anchors, LiturgicalAnchorKey.CORPUS_CHRISTI_SUNDAY, "The Most Holy Body and Blood of Christ (Corpus Christi) — Sunday");
             assertAnchoredObservance(year, anchors, LiturgicalAnchorKey.SACRED_HEART, "Most Sacred Heart of Jesus");
-            assertAnchoredObservance(year, anchors, LiturgicalAnchorKey.IMMACULATE_HEART, "Immaculate Heart of Mary");
             assertAnchoredObservance(year, anchors, LiturgicalAnchorKey.CHRIST_KING, "Our Lord Jesus Christ, King of the Universe (Christ the King)");
             assertAnchoredObservance(year, anchors, LiturgicalAnchorKey.ADVENT_1, "First Sunday of Advent");
             assertAnchoredObservance(year, anchors, LiturgicalAnchorKey.CHRISTMAS, "The Nativity of the Lord (Christmas)");
             assertAnchoredObservance(year, anchors, LiturgicalAnchorKey.ST_JOSEPH, "Saint Joseph, Spouse of the Blessed Virgin Mary");
             assertAnchoredObservance(year, anchors, LiturgicalAnchorKey.ANNUNCIATION, "Annunciation of the Lord");
 
+            assertEquals("Ascension of the Lord (Thursday)", liturgicalCalendarService
+                .getLiturgicalDay(anchors.get(LiturgicalAnchorKey.ASCENSION_THURSDAY), true).primaryRank());
             assertEquals(DayOfWeek.SUNDAY, anchors.get(LiturgicalAnchorKey.EASTER).getDayOfWeek(), "Easter " + year);
             assertEquals(DayOfWeek.WEDNESDAY, anchors.get(LiturgicalAnchorKey.ASH_WEDNESDAY).getDayOfWeek(), "Ash Wednesday " + year);
             assertEquals(DayOfWeek.SUNDAY, anchors.get(LiturgicalAnchorKey.PALM_SUNDAY).getDayOfWeek(), "Palm Sunday " + year);

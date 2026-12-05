@@ -1,0 +1,101 @@
+# Fixed ranked observances identified in the USCCB 2026–28 annual calendars.
+# Month-day | rank | short display name (not lectionary texts).
+01-02|MEMORIAL|Saints Basil the Great and Gregory Nazianzen
+01-04|MEMORIAL|Saint Elizabeth Ann Seton
+01-05|MEMORIAL|Saint John Neumann
+01-17|MEMORIAL|Saint Anthony
+01-21|MEMORIAL|Saint Agnes
+01-24|MEMORIAL|Saint Francis de Sales
+01-25|FEAST|The Conversion of Saint Paul the Apostle
+01-26|MEMORIAL|Saints Timothy and Titus
+01-28|MEMORIAL|Saint Thomas Aquinas
+01-31|MEMORIAL|Saint John Bosco
+02-02|FEAST|The Presentation of the Lord
+02-05|MEMORIAL|Saint Agatha
+02-06|MEMORIAL|Saint Paul Miki and Companions
+02-10|MEMORIAL|Saint Scholastica
+02-14|MEMORIAL|Saints Cyril and Methodius
+02-22|FEAST|The Chair of Saint Peter the Apostle
+02-23|MEMORIAL|Saint Polycarp
+04-07|MEMORIAL|Saint John Baptist de la Salle
+04-25|FEAST|Saint Mark
+04-29|MEMORIAL|Saint Catherine of Siena
+05-02|MEMORIAL|Saint Athanasius
+05-03|FEAST|Saints Philip and James
+05-14|FEAST|Saint Matthias
+05-26|MEMORIAL|Saint Philip Neri
+05-31|FEAST|The Visitation of the Blessed Virgin Mary
+06-01|MEMORIAL|Saint Justin
+06-03|MEMORIAL|Saint Charles Lwanga and Companions
+06-05|MEMORIAL|Saint Boniface
+06-11|MEMORIAL|Saint Barnabas
+06-13|MEMORIAL|Saint Anthony of Padua
+06-21|MEMORIAL|Saint Aloysius Gonzaga
+06-28|MEMORIAL|Saint Irenaeus
+06-29|SOLEMNITY|Saints Peter and Paul
+07-03|FEAST|Saint Thomas
+07-11|MEMORIAL|Saint Benedict
+07-14|MEMORIAL|Saint Kateri Tekakwitha
+07-15|MEMORIAL|Saint Bonaventure
+07-22|FEAST|Saint Mary Magdalene
+07-25|FEAST|Saint James
+07-26|MEMORIAL|Saints Joachim and Anne
+07-29|MEMORIAL|Saints Martha, Mary and Lazarus
+07-31|MEMORIAL|Saint Ignatius of Loyola
+08-01|MEMORIAL|Saint Alphonsus Liguori
+08-04|MEMORIAL|Saint John Vianney
+08-06|FEAST|Transfiguration of the Lord
+08-08|MEMORIAL|Saint Dominic
+08-10|FEAST|Saint Lawrence
+08-11|MEMORIAL|Saint Clare
+08-14|MEMORIAL|Saint Maximilian Kolbe
+08-15|SOLEMNITY|Assumption of the Blessed Virgin Mary
+08-20|MEMORIAL|Saint Bernard
+08-21|MEMORIAL|Saint Pius X
+08-22|MEMORIAL|The Queenship of the Blessed Virgin Mary
+08-24|FEAST|Saint Bartholomew
+08-27|MEMORIAL|Saint Monica
+08-28|MEMORIAL|Saint Augustine
+08-29|MEMORIAL|The Passion of Saint John the Baptist
+09-03|MEMORIAL|Saint Gregory the Great
+09-08|FEAST|The Nativity of the Blessed Virgin Mary
+09-09|MEMORIAL|Saint Peter Claver
+09-13|MEMORIAL|Saint John Chrysostom
+09-14|FEAST|The Exaltation of the Holy Cross
+09-15|MEMORIAL|Our Lady of Sorrows
+09-16|MEMORIAL|Saints Cornelius and Cyprian
+09-20|MEMORIAL|Saints Andrew Kim Tae-gon, Paul Chong Ha-sang and companions
+09-21|FEAST|Saint Matthew
+09-23|MEMORIAL|Saint Pius of Pietrelcina
+09-27|MEMORIAL|Saint Vincent de Paul
+09-29|FEAST|Saints Michael, Gabriel and Raphael
+09-30|MEMORIAL|Saint Jerome
+10-01|MEMORIAL|Saint Thérèse of the Child Jesus
+10-02|MEMORIAL|The Holy Guardian Angels
+10-04|MEMORIAL|Saint Francis of Assisi
+10-07|MEMORIAL|Our Lady of the Rosary
+10-15|MEMORIAL|Saint Teresa of Jesus
+10-17|MEMORIAL|Saint Ignatius of Antioch
+10-18|FEAST|Saint Luke
+10-19|MEMORIAL|Saints John de Brébeuf, Isaac Jogues and companions
+10-28|FEAST|Saints Simon and Jude
+11-01|SOLEMNITY|All Saints
+11-04|MEMORIAL|Saint Charles Borromeo
+11-09|FEAST|The Dedication of the Lateran Basilica
+11-10|MEMORIAL|Saint Leo the Great
+11-11|MEMORIAL|Saint Martin of Tours
+11-12|MEMORIAL|Saint Josaphat
+11-13|MEMORIAL|Saint Frances Xavier Cabrini
+11-17|MEMORIAL|Saint Elizabeth of Hungary
+11-21|MEMORIAL|The Presentation of the Blessed Virgin Mary
+11-22|MEMORIAL|Saint Cecilia
+11-24|MEMORIAL|Saint Andrew Dũng-Lạc and companions
+11-30|FEAST|Saint Andrew
+12-03|MEMORIAL|Saint Francis Xavier
+12-07|MEMORIAL|Saint Ambrose
+12-12|FEAST|Our Lady of Guadalupe
+12-13|MEMORIAL|Saint Lucy
+12-14|MEMORIAL|Saint John of the Cross
+12-26|FEAST|Saint Stephen
+12-27|FEAST|Saint John
+12-28|FEAST|The Holy Innocents

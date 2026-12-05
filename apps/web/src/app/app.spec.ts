@@ -61,6 +61,26 @@ describe('App', () => {
     }
   });
 
+  it('advances today after midnight without moving a calendar the user is browsing', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 23, 23, 59, 59));
+      const facade = TestBed.inject(AppShellFacade);
+      expect(facade.todayDate()).toBe('2026-12-23');
+      vi.advanceTimersByTime(1000);
+      expect(facade.todayDate()).toBe('2026-12-24');
+      expect(facade.selectedDate()).toBe('2026-12-24');
+      facade.selectedDate.set('2027-04-05');
+      vi.setSystemTime(new Date(2026, 11, 26, 10));
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(facade.todayDate()).toBe('2026-12-26');
+      expect(facade.selectedDate()).toBe('2027-04-05');
+    } finally {
+      TestBed.resetTestingModule();
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps announcement controls and a direct inbox link hidden when signed out', () => {
     window.history.replaceState({}, '', '/announcements/11111111-1111-4111-8111-111111111111');
     const fixture = TestBed.createComponent(App);

@@ -295,7 +295,8 @@ actor SanctuaryAPIClient {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        // API query values are civil dates in the user’s calendar, not UTC instants.
+        formatter.timeZone = .autoupdatingCurrent
         formatter.dateFormat = "yyyy-MM-dd"
         self.queryDateFormatter = formatter
     }

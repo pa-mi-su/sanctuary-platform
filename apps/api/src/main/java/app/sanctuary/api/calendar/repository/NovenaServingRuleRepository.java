@@ -21,14 +21,15 @@ public class NovenaServingRuleRepository {
 
     public Optional<NovenaServingRule> findByNovenaId(String novenaId) {
         return jdbcTemplate.query(
-            baseSelectSql() + " where nsr.novena_id = ?",
+            baseSelectSql() + " and nsr.novena_id = ?",
             this::mapRow,
             novenaId
         ).stream().findFirst();
     }
 
     public List<NovenaServingRule> findAll() {
-        return jdbcTemplate.query(baseSelectSql(), this::mapRow);
+        // calendarRange takes the first start for a date. Keep that choice stable across locales.
+        return jdbcTemplate.query(baseSelectSql() + " order by nsr.featured_priority desc, nsr.novena_id", this::mapRow);
     }
 
     private NovenaServingRule mapRow(ResultSet rs, int rowNum) throws SQLException {
@@ -88,6 +89,7 @@ public class NovenaServingRuleRepository {
               n.duration_days as source_duration_days
             from novena_serving_rules nsr
             join novenas n on n.id = nsr.novena_id
+            where nsr.annual_schedule
             """;
     }
 }

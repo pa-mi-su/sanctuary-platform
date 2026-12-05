@@ -3,7 +3,6 @@ import { NovenaSummary } from '../core/api/sanctuary-api.service';
 
 type CalendarView = 'day' | 'week' | 'month';
 type NovenasMode = 'calendar' | 'list';
-type SeasonKey = 'ADVENT' | 'CHRISTMAS' | 'LENT' | 'EASTER' | 'ORDINARY';
 type AppLanguage = 'en' | 'es' | 'pl';
 
 @Component({
@@ -202,7 +201,7 @@ export class NovenasPageComponent {
   readonly novenasCountLabel = input.required<string>();
   readonly novenasView = input.required<CalendarView>();
   readonly weekdayLabels = input.required<string[]>();
-  readonly calendarDays = input.required<Array<{ date: string | null; dayNumber: number | null; label: string; seasonKey?: SeasonKey | null }>>();
+  readonly calendarDays = input.required<Array<{ date: string | null; dayNumber: number | null; label: string }>>();
   readonly novenasLoadFailed = input<boolean>(false);
   readonly apiErrorCopy = input.required<string>();
   readonly intentionsResultsLabel = input.required<string>();

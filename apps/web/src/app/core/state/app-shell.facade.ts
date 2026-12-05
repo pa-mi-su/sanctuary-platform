@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
@@ -25,8 +25,7 @@ import { SanctuaryAuthService } from '../auth/sanctuary-auth.service';
 
 export type AppTab = 'home' | 'novenas' | 'intentions' | 'patronage' | 'saints' | 'prayers' | 'rosaries' | 'about' | 'auth' | 'me';
 export type CalendarView = 'day' | 'week' | 'month';
-export type SeasonKey = 'ADVENT' | 'CHRISTMAS' | 'LENT' | 'EASTER' | 'ORDINARY';
-export type CalendarCell = { date: string | null; dayNumber: number | null; label: string; seasonKey?: SeasonKey | null };
+export type CalendarCell = { date: string | null; dayNumber: number | null; label: string };
 export type SaintsMode = 'calendar' | 'list';
 export type NovenasMode = 'calendar' | 'list';
 export type AppLanguage = 'en' | 'es' | 'pl';
@@ -52,10 +51,9 @@ const LOCAL_NOVENA_PROGRESS_KEY = 'sanctuary.localNovenaProgress';
 export class AppShellFacade {
   private readonly api = inject(SanctuaryApiService);
   private readonly auth = inject(SanctuaryAuthService);
-  private readonly todayDateValue = this.formatDateForApi(new Date());
+  private readonly todayDateValue = signal(this.formatDateForApi(new Date()));
 
   readonly currentTab = signal<AppTab>('home');
-  readonly liturgicalView = signal<CalendarView>('month');
   readonly saintsView = signal<CalendarView>('day');
   readonly novenasView = signal<CalendarView>('day');
   readonly saintsMode = signal<SaintsMode>('calendar');
@@ -113,7 +111,6 @@ export class AppShellFacade {
   readonly deleteAccountMessage = signal<string | null>(null);
   readonly deleteAccountError = signal(false);
 
-  readonly liturgicalLoadFailed = signal(false);
   readonly saintsLoadFailed = signal(false);
   readonly novenasLoadFailed = signal(false);
   readonly prayersLoadFailed = signal(false);
@@ -121,28 +118,6 @@ export class AppShellFacade {
   private readonly userCollectionsReloadToken = signal(0);
   private readonly userProfileOverride = signal<UserProfile | null>(null);
   private suppressNextHistoryUpdate = false;
-
-  readonly liturgicalRange = toSignal(
-    combineLatest([
-      toObservable(this.selectedDate),
-      toObservable(this.currentTab),
-      toObservable(this.saintsView),
-      toObservable(this.novenasView),
-    ]).pipe(
-      switchMap(([date, currentTab, saintsView, novenasView]) => {
-        const view =
-          currentTab === 'saints' ? saintsView : currentTab === 'novenas' ? novenasView : 'day';
-        const range = this.getDateRange(date, view);
-        return this.api.getLiturgicalRange(range.start, range.end).pipe(
-          catchError(() => {
-            this.liturgicalLoadFailed.set(true);
-            return of<LiturgicalDayResponse[]>([]);
-          }),
-        );
-      }),
-    ),
-    { initialValue: [] },
-  );
 
   readonly saintsRange = toSignal(
     combineLatest([toObservable(this.selectedDate), toObservable(this.saintsView), toObservable(this.language)]).pipe(
@@ -265,15 +240,17 @@ export class AppShellFacade {
   );
 
   readonly todayLiturgicalDay = toSignal(
-    this.api.getLiturgicalDay(this.todayDateValue).pipe(catchError(() => of<LiturgicalDayResponse | null>(null))),
+    toObservable(this.todayDateValue).pipe(
+      switchMap(date => this.api.getLiturgicalDay(date).pipe(catchError(() => of<LiturgicalDayResponse | null>(null)))),
+    ),
     { initialValue: null },
   );
 
   readonly todaySaintGroup = toSignal(
-    toObservable(this.language).pipe(
-      switchMap((language) =>
-        this.api.getSaintsByDate(this.todayDateValue, this.apiLanguage(language)).pipe(
-          switchMap((saints) => of<SaintDateGroup | null>({ date: this.todayDateValue, saints })),
+    combineLatest([toObservable(this.language), toObservable(this.todayDateValue)]).pipe(
+      switchMap(([language, date]) =>
+        this.api.getSaintsByDate(date, this.apiLanguage(language)).pipe(
+          switchMap((saints) => of<SaintDateGroup | null>({ date, saints })),
           catchError(() => of<SaintDateGroup | null>(null)),
         ),
       ),
@@ -282,10 +259,10 @@ export class AppShellFacade {
   );
 
   readonly todayNovenasGroup = toSignal(
-    toObservable(this.language).pipe(
-      switchMap((language) =>
-        this.api.getNovenasByRange(this.todayDateValue, this.todayDateValue, this.apiLanguage(language)).pipe(
-          switchMap((days) => of<NovenaCalendarDateResponse | null>(days[0] ?? { date: this.todayDateValue, novenas: [], startingNovena: null })),
+    combineLatest([toObservable(this.language), toObservable(this.todayDateValue)]).pipe(
+      switchMap(([language, date]) =>
+        this.api.getNovenasByRange(date, date, this.apiLanguage(language)).pipe(
+          switchMap((days) => of<NovenaCalendarDateResponse | null>(days[0] ?? { date, novenas: [], startingNovena: null })),
           catchError(() => of<NovenaCalendarDateResponse | null>(null)),
         ),
       ),
@@ -497,6 +474,27 @@ export class AppShellFacade {
   constructor() {
     void this.auth.completeRedirectIfPresent();
     if (typeof window !== 'undefined') {
+      const destroy = inject(DestroyRef);
+      let timer: number;
+      const refreshDate = () => {
+        window.clearTimeout(timer);
+        const now = new Date();
+        const next = this.formatDateForApi(now);
+        const previous = this.todayDateValue();
+        if (next !== previous) {
+          this.todayDateValue.set(next);
+          if (this.selectedDate() === previous) this.selectedDate.set(next);
+        }
+        const midnight = new Date(now);
+        midnight.setHours(24, 0, 0, 0);
+        timer = window.setTimeout(refreshDate, midnight.getTime() - now.getTime());
+      };
+      refreshDate();
+      document.addEventListener('visibilitychange', refreshDate);
+      destroy.onDestroy(() => {
+        window.clearTimeout(timer);
+        document.removeEventListener('visibilitychange', refreshDate);
+      });
       this.openSharedContentFromPath(window.location.pathname, false);
       window.addEventListener('popstate', () => {
         this.openSharedContentFromPath(window.location.pathname, false);
@@ -512,11 +510,9 @@ export class AppShellFacade {
     }).format(this.parseSelectedDate()),
   );
 
-  readonly liturgicalByDate = computed(() => this.toMap(this.liturgicalRange(), (entry) => entry.date));
   readonly saintsByDate = computed(() => this.toMap(this.saintsRange(), (entry) => entry.date));
   readonly novenasByDate = computed(() => this.toMap(this.novenaCalendarRange(), (entry) => entry.date));
 
-  readonly selectedLiturgicalDay = computed(() => this.liturgicalByDate().get(this.selectedDate()) ?? null);
   readonly selectedSaintGroup = computed(() => this.saintsByDate().get(this.selectedDate()) ?? null);
   readonly selectedNovenas = computed(() => this.novenasByDate().get(this.selectedDate())?.novenas ?? []);
 
@@ -539,26 +535,8 @@ export class AppShellFacade {
     return detail.days.find((day) => day.dayNumber === selectedDayNumber) ?? detail.days[0];
   });
 
-  readonly liturgicalCalendarDays = computed(() => this.toCalendarEntries(this.selectedDate(), this.liturgicalView()));
   readonly saintsCalendarDays = computed(() => this.toCalendarEntries(this.selectedDate(), this.saintsView()));
   readonly novenaCalendarDays = computed(() => this.toCalendarEntries(this.selectedDate(), this.novenasView()));
-
-  readonly seasonLegend = computed(() => [
-    { key: 'ADVENT' as const, label: this.translate('Advent', 'Adviento', 'Adwent') },
-    { key: 'CHRISTMAS' as const, label: this.translate('Christmas', 'Navidad', 'Boze Narodzenie') },
-    { key: 'LENT' as const, label: this.translate('Lent', 'Cuaresma', 'Wielki Post') },
-    { key: 'EASTER' as const, label: this.translate('Easter', 'Pascua', 'Wielkanoc') },
-    { key: 'ORDINARY' as const, label: this.translate('Ordinary Time', 'Tiempo Ordinario', 'Okres Zwykly') },
-  ]);
-
-  readonly selectedDateSeasonLabel = computed(() => {
-    const liturgicalDay = this.selectedLiturgicalDay();
-    if (!liturgicalDay) {
-      return this.translate('Loading liturgical day...', 'Cargando día litúrgico...', 'Ladowanie dnia liturgicznego...');
-    }
-
-    return this.toTitleCase(liturgicalDay.season.replaceAll('_', ' '));
-  });
 
   readonly selectedDateDayNumber = computed(() => this.parseSelectedDate().getDate());
 
@@ -844,11 +822,6 @@ export class AppShellFacade {
     return this.language() === 'en';
   }
 
-  setLiturgicalView(view: CalendarView): void {
-    this.liturgicalView.set(view);
-    this.liturgicalLoadFailed.set(false);
-  }
-
   setSaintsView(view: CalendarView): void {
     this.saintsView.set(view);
     this.saintsLoadFailed.set(false);
@@ -857,10 +830,6 @@ export class AppShellFacade {
   setNovenasView(view: CalendarView): void {
     this.novenasView.set(view);
     this.novenasLoadFailed.set(false);
-  }
-
-  shiftLiturgicalDate(direction: -1 | 1): void {
-    this.shiftDateByView(this.liturgicalView(), direction);
   }
 
   shiftSaintsDate(direction: -1 | 1): void {
@@ -877,7 +846,7 @@ export class AppShellFacade {
   }
 
   todayDate(): string {
-    return this.todayDateValue;
+    return this.todayDateValue();
   }
 
   selectedSaintImageStyle(): string | null {
@@ -1508,11 +1477,6 @@ export class AppShellFacade {
     return saint ? this.truncateLabel(saint.name, 16) : '—';
   }
 
-  shortLiturgicalLabel(date: string): string {
-    const day = this.liturgicalByDate().get(date);
-    return day ? this.truncateLabel(day.primaryRank, 18) : '—';
-  }
-
   shortNovenaLabel(date: string): string {
     const novena = this.novenasByDate().get(date)?.startingNovena ?? null;
     return novena ? this.truncateLabel(novena.title, 16) : '—';
@@ -1527,13 +1491,13 @@ export class AppShellFacade {
   }
 
   previewNovenas(date: string): NovenaSummary[] {
-    return date === this.todayDateValue
+    return date === this.todayDateValue()
       ? this.todayNovenasGroup()?.novenas ?? []
       : this.novenasByDate().get(date)?.novenas ?? [];
   }
 
   previewPrimaryNovena(date: string): NovenaSummary | null {
-    if (date === this.todayDateValue) {
+    if (date === this.todayDateValue()) {
       return this.todayNovenasGroup()?.startingNovena ?? null;
     }
 
@@ -1542,15 +1506,9 @@ export class AppShellFacade {
   }
 
   previewSaints(date: string): SaintSummary[] {
-    return date === this.todayDateValue
+    return date === this.todayDateValue()
       ? this.todaySaintGroup()?.saints ?? []
       : this.saintsByDate().get(date)?.saints ?? [];
-  }
-
-  previewLiturgical(date: string): LiturgicalDayResponse | null {
-    return date === this.todayDateValue
-      ? this.todayLiturgicalDay()
-      : this.liturgicalByDate().get(date) ?? null;
   }
 
   featuredNovena(novenas: NovenaSummary[]): NovenaSummary | null {
@@ -1567,18 +1525,6 @@ export class AppShellFacade {
     })[0];
   }
 
-  seasonKeyForDate(date: string | null): SeasonKey | null {
-    if (!date) {
-      return null;
-    }
-
-    if (date === this.todayDateValue && this.todayLiturgicalDay()) {
-      return this.normalizeSeasonKey(this.todayLiturgicalDay()!.season);
-    }
-
-    return this.normalizeSeasonKey(this.liturgicalByDate().get(date)?.season ?? null);
-  }
-
   calendarDaysWithLabels(
     cells: CalendarCell[],
     labelForDate: (date: string) => string,
@@ -1586,12 +1532,10 @@ export class AppShellFacade {
     return cells.map((day) => ({
       ...day,
       label: day.date ? labelForDate(day.date) : '',
-      seasonKey: this.seasonKeyForDate(day.date),
     }));
   }
 
   private clearErrors(): void {
-    this.liturgicalLoadFailed.set(false);
     this.saintsLoadFailed.set(false);
     this.novenasLoadFailed.set(false);
     this.prayersLoadFailed.set(false);
@@ -1865,19 +1809,6 @@ export class AppShellFacade {
       es: 'es-ES',
       pl: 'pl-PL',
     }[this.language()];
-  }
-
-  private normalizeSeasonKey(value: string | null | undefined): SeasonKey | null {
-    switch (value) {
-      case 'ADVENT':
-      case 'CHRISTMAS':
-      case 'LENT':
-      case 'EASTER':
-      case 'ORDINARY':
-        return value;
-      default:
-        return null;
-    }
   }
 
   private toMap<T>(items: T[], keyFn: (item: T) => string): Map<string, T> {
