@@ -109,7 +109,7 @@ class HomeLayoutTest {
             HomeFeatureShelf("home.discover", listOf(HomeAction.Daily, HomeAction.Patronage, HomeAction.Intentions)) { opened = it }
             HomeFeatureShelf("home.routines", listOf(HomeAction.Rosary, HomeAction.Prayers)) { opened = it }
         } } }
-        listOf("Daily Readings" to HomeAction.Daily, "Patronage" to HomeAction.Patronage, "Prayers" to HomeAction.Prayers,
+        listOf("Daily Mass Readings" to HomeAction.Daily, "Patronage" to HomeAction.Patronage, "Prayers" to HomeAction.Prayers,
             "Rosary" to HomeAction.Rosary, "Intentions" to HomeAction.Intentions).forEach { (label, action) ->
             val shelf = if (action == HomeAction.Prayers || action == HomeAction.Rosary) "home.routines" else "home.discover"
             compose.onNodeWithTag("home-shelf-" + shelf).performScrollToNode(hasText(label))

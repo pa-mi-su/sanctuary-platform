@@ -1,0 +1,72 @@
+package app.sanctuary.api.admin;
+
+import app.sanctuary.api.auth.service.AuthFlowException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.*;
+import org.springframework.transaction.support.TransactionTemplate;
+import static org.junit.jupiter.api.Assertions.*;
+
+@EnabledIfEnvironmentVariable(named="ADMIN_TEST_DB_URL", matches="jdbc:postgresql://(localhost|127\\.0\\.0\\.1):[0-9]+/.*")
+class GuidedRosaryIntegrationTest {
+    @Test void allTwelveTranscriptsAndLanguageSpecificAdminEdits() throws Exception {
+        var source = new DriverManagerDataSource(System.getenv("ADMIN_TEST_DB_URL"), "sanctuary_test", "sanctuary_test");
+        Flyway.configure().dataSource(source).load().migrate();
+        var db = new JdbcTemplate(source);
+        var migration = new ClassPathResource("db/migration/V40__guided_rosary_transcripts.sql")
+            .getContentAsString(StandardCharsets.UTF_8);
+        new TransactionTemplate(new DataSourceTransactionManager(source)).executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            db.execute("CREATE TEMP TABLE prayers (LIKE public.prayers INCLUDING ALL) ON COMMIT DROP");
+            var sets = List.of("joyful", "sorrowful", "glorious", "luminous");
+            for (String slug : List.of("rosary_joyful_mysteries", "rosary_sorrowful_mysteries", "rosary_glorious_mysteries",
+                    "rosary_luminous_mysteries", "how_to_pray_the_rosary"))
+                db.update("INSERT INTO prayers (id,slug,category,title_en,title_es,title_pl,body_en,body_es,body_pl,alternate_title_en,alternate_title_es,alternate_title_pl,note_en,note_es,note_pl,image_url,source_title,source_type) VALUES (?,?,'rosary','old','old','old','before','before','before','','','','','','','https://example.org/unchanged.jpg','','')", slug, slug);
+            assertEquals(4, db.update(migration));
+            assertEquals(0, db.update(migration));
+            assertEquals("before", db.queryForObject("SELECT body_en FROM prayers WHERE slug='how_to_pray_the_rosary'",String.class));
+            for (String set : sets) {
+                var row = db.queryForMap("SELECT * FROM prayers WHERE slug=?", "rosary_"+set+"_mysteries");
+                assertEquals("https://example.org/unchanged.jpg", row.get("image_url"));
+                for (String lang : List.of("en","es","pl")) {
+                    String[] starts = switch (lang) {
+                        case "en" -> new String[]{"Hail Mary,", "Our Father,", "Glory be to the Father,", "O my Jesus,", "The fifth mystery:"};
+                        case "es" -> new String[]{"Dios te salve, María,", "Padre nuestro,", "Gloria al Padre,", "Oh Jesús mío,", "Quinto misterio:"};
+                        default -> new String[]{"Zdrowaś Maryjo,", "Ojcze nasz,", "Chwała Ojcu ", "O mój Jezu,", "Tajemnica piąta:"};
+                    };
+                    var paragraphs = Arrays.asList(row.get("body_"+lang).toString().split("\n\n"));
+                    int[] counts = {53,6,6,5,1};
+                    for (int i = 0; i < counts.length; i++) {
+                        String prefix = starts[i];
+                        assertEquals(counts[i], paragraphs.stream().filter(s -> s.startsWith(prefix)).count(), set+":"+lang+":"+prefix);
+                    }
+                    assertEquals(paragraphs.getFirst(), paragraphs.get(paragraphs.size()-2));
+                    assertEquals(6, paragraphs.getLast().lines().count()); // label and five references
+                }
+            }
+            var service = new AdminContentService(db, new ObjectMapper());
+            String id = "rosary_joyful_mysteries";
+            var detail = service.detail("prayers", id);
+            @SuppressWarnings("unchecked") var values = new HashMap<>((Map<String,Object>)detail.get("values"));
+            UUID es = UUID.randomUUID();
+            db.update("INSERT INTO sleep_media_assets(id,kind,content_type,data,created_by) VALUES (?,'audio','audio/mpeg',?,'test')", es, new byte[]{1});
+            values.put("body_es", "Texto revisado."); values.put("audio_media_id_es", es.toString());
+            var saved = service.save("editor","prayers",id,new AdminContentService.Save(values, detail.get("version").toString(),"Attach Spanish recording"), false);
+            assertEquals(es, db.queryForObject("SELECT audio_media_id_es FROM prayers WHERE id=?",UUID.class,id));
+            assertNull(db.queryForObject("SELECT audio_media_id_en FROM prayers WHERE id=?",UUID.class,id));
+            String version = saved.get("version").toString();
+            values.put("audio_media_id_pl", UUID.randomUUID().toString());
+            assertThrows(AuthFlowException.class, () -> service.save("editor","prayers",id,new AdminContentService.Save(values,version,"Unknown asset"),false));
+            values.put("audio_media_id_pl", null); values.put("audio_media_id_es", null);
+            service.save("editor","prayers",id,new AdminContentService.Save(values,version,"Detach Spanish recording"),false);
+            assertNull(db.queryForObject("SELECT audio_media_id_es FROM prayers WHERE id=?",UUID.class,id));
+            assertEquals("Texto revisado.", db.queryForObject("SELECT body_es FROM prayers WHERE id=?",String.class,id));
+        });
+    }
+}

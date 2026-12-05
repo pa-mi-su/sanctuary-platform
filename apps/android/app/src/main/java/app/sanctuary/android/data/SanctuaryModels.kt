@@ -230,7 +230,8 @@ data class LiturgicalDayResponse(
     val primaryRank: String,
     val observances: List<String>,
     val readingsUrl: String?,
-    val rankType: String
+    val rankType: String,
+    val rosaryPrayerSlug: String? = null
 )
 
 data class ApiErrorEnvelope(
@@ -413,7 +414,8 @@ data class LiturgicalDay(
     val primaryRank: String,
     val observances: List<String>,
     val readingsUrl: String?,
-    val rankType: String
+    val rankType: String,
+    val rosaryPrayerSlug: String? = null
 )
 
 // Daily wall-clock time on each signed-in device; no UTC conversion or minute rounding.

@@ -23,18 +23,32 @@ class HomeCarouselTest {
             MaterialTheme { HomeFeaturedCarousel(isObscured = true, onOpen = { opened = it }) }
         }
         val features = listOf(
-            "Daily" to HomeAction.Daily, "Prayers" to HomeAction.Prayers,
+            "Daily Mass Readings" to HomeAction.Daily, "Prayers" to HomeAction.Prayers,
             "Patronage" to HomeAction.Patronage, "Intentions" to HomeAction.Intentions,
             "Rosary" to HomeAction.Rosary
         )
         features.forEach { (label, destination) ->
             compose.onNodeWithContentDescription(label).performClick().assertIsSelected()
-            compose.onNodeWithText("Open details").performClick()
+            compose.onNodeWithText(if (destination == HomeAction.Daily) "Read the readings" else "Browse").performClick()
             compose.runOnIdle { assertEquals(destination, opened) }
         }
         compose.onNodeWithContentDescription("Pause carousel").performClick()
         compose.onNodeWithContentDescription("Resume carousel").assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("Pause carousel").assertIsDisplayed()
+    }
+
+    @Test fun recommendedMysteriesUseTheExistingRosarySlide() {
+        var opened: HomeAction? = null
+        compose.setContent {
+            MaterialTheme {
+                HomeFeaturedCarousel(isObscured = true, onOpen = { opened = it },
+                    rosarySlug = "rosary_sorrowful_mysteries")
+            }
+        }
+        compose.onNodeWithContentDescription("Today’s Rosary").performClick().assertIsSelected()
+        compose.onNodeWithText("Sorrowful Mysteries").assertIsDisplayed()
+        compose.onNodeWithText("Pray the Rosary").performClick()
+        compose.runOnIdle { assertEquals(HomeAction.Rosary, opened) }
     }
 
     @Test fun swipingLoopsInBothDirectionsFromWelcome() {
@@ -46,7 +60,7 @@ class HomeCarouselTest {
         compose.onNodeWithTag("home-featured-pager").performTouchInput { swipeLeft() }
         compose.onNodeWithContentDescription("Welcome to your sanctuary").assertIsSelected()
         compose.onNodeWithTag("home-featured-pager").performTouchInput { swipeLeft() }
-        compose.onNodeWithContentDescription("Daily").assertIsSelected()
+        compose.onNodeWithContentDescription("Daily Mass Readings").assertIsSelected()
     }
 
     @Test fun sevenDotsStayCenteredAndSeparateFromPlaybackAt320dp() {
@@ -68,7 +82,7 @@ class HomeCarouselTest {
         assertTrue(dots.left >= controls.left && dots.right <= playback.left)
         assertTrue(playback.right <= controls.right)
         compose.onNodeWithContentDescription("Saint One").performClick().assertIsSelected()
-        compose.onNodeWithText("Featured Saint").assertIsDisplayed()
+        compose.onNodeWithText("From the Saints Calendar").assertIsDisplayed()
         compose.onNodeWithText("Saint One").performClick()
         compose.runOnIdle { assertEquals("one", opened) }
     }

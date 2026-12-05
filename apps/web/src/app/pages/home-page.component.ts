@@ -44,8 +44,8 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
             <span class="label" [class.gold]="!!slide.saint">{{ slide.label }}</span>
             <h2>{{ slide.title }}</h2>
             @if (slide.action || slide.saint) {
-              <button class="hero-link" type="button" (click)="openSlide(slide)" [attr.aria-label]="slide.title + ': ' + t('Open details', 'Ver detalles', 'Otwórz szczegóły')">
-                {{ slide.saint ? t('Meet this saint', 'Conoce a este santo', 'Poznaj świętego') : t('Open details', 'Ver detalles', 'Otwórz szczegóły') }} <span aria-hidden="true">→</span>
+              <button class="hero-link" type="button" (click)="openSlide(slide)" [attr.aria-label]="slide.title + ': ' + slideButton(slide)">
+                {{ slideButton(slide) }} <span aria-hidden="true">→</span>
               </button>
             } @else {
               <p>{{ t('Your daily prayer companion', 'Tu compañero de oración diaria', 'Twój codzienny towarzysz modlitwy') }}</p>
@@ -62,7 +62,7 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
       @for (shelf of shelves(); track shelf.title) {
         <section class="shelf"><h2>{{ shelf.title }}</h2><div class="shelf-track" tabindex="0" [attr.aria-label]="shelf.title">
           @for (card of shelf.cards; track card.action) {
-            <button type="button" class="shelf-card" (click)="openAction(card.action!)"><img [src]="card.image" alt="" loading="lazy" /><strong>{{ card.title }}</strong></button>
+            <button type="button" class="shelf-card" (click)="openAction(card.action!)"><img [src]="card.image" alt="" loading="lazy" /><strong>{{ card.title }}</strong>@if (card.action === 'daily') { <small>{{ card.label }}</small> }</button>
           }
         </div></section>
         @if ($first) {
@@ -126,6 +126,11 @@ export class HomePageComponent implements OnDestroy {
   readonly openSaint = output<SaintSummary>();
   readonly openPrayers = output<void>(); readonly openRosaries = output<void>();
   readonly openDaily = output<void>(); readonly openIntentions = output<void>(); readonly openPatronage = output<void>();
+  readonly openRosaryPrayer = output<string>();
+  private readonly recommendation = signal<string | null>(null);
+  private rosaryDay = '';
+  private rosaryRequest?: Subscription;
+  private retryRosaryAfter = 0;
   private readonly api = inject(SanctuaryApiService);
   readonly page = signal(0); readonly saint = signal<SaintSummary | null>(null);
   readonly stories = signal<SleepStory[]>([]); readonly scripture = signal<SleepStory[]>([]); readonly player = signal<SleepStory | null>(null); readonly audioFailed = signal(false);
@@ -136,16 +141,25 @@ export class HomePageComponent implements OnDestroy {
   private day = '';
   private catalog: SaintSummary[] = [];
   readonly actions = computed<Slide[]>(() => [
-    { title: this.t('Daily Readings', 'Lecturas diarias', 'Czytania dzienne'), label: this.t('Readings and seasons', 'Lecturas y tiempos', 'Czytania i okresy'), image: this.art('scripture'), action: 'daily' },
-    { title: this.t('Prayers', 'Oraciones', 'Modlitwy'), label: this.t('Daily essentials', 'Esenciales diarios', 'Na każdy dzień'), image: this.art('prayers-v2'), action: 'prayers' },
-    { title: this.t('Patronage', 'Patronazgos', 'Patronaty'), label: this.t('Find a patron saint', 'Encuentra un santo patrón', 'Znajdź patrona'), image: this.art('patronage-v2'), action: 'patronage' },
-    { title: this.t('Intentions', 'Intenciones', 'Intencje'), label: this.t('Search by need', 'Buscar por necesidad', 'Szukaj według potrzeby'), image: this.art('intentions-v2'), action: 'intentions' },
-    { title: this.t('Rosary', 'Rosario', 'Różaniec'), label: this.t('Pray the mysteries', 'Reza los misterios', 'Módl się tajemnicami'), image: this.art('rosary-v2'), action: 'rosary' }
+    { title: this.t('Daily Mass Readings', 'Lecturas de la misa del día', 'Czytania mszalne na dziś'), label: this.t('U.S. calendar · USCCB', 'Calendario de EE. UU. · USCCB · en inglés', 'Kalendarz USA · USCCB · po angielsku'), image: this.art('scripture'), action: 'daily' },
+    { title: this.t('Prayers', 'Oraciones', 'Modlitwy'), label: this.t('Browse Catholic prayers', 'Explora las oraciones católicas', 'Przeglądaj modlitwy katolickie'), image: this.art('prayers-v2'), action: 'prayers' },
+    { title: this.t('Patronage', 'Patronazgos', 'Patronaty'), label: this.t('Find a patron saint', 'Encuentra un santo patrón', 'Znajdź świętego patrona'), image: this.art('patronage-v2'), action: 'patronage' },
+    { title: this.t('Intentions', 'Intenciones', 'Intencje'), label: this.t('Find a novena by intention', 'Encuentra una novena por intención', 'Znajdź nowennę według intencji'), image: this.art('intentions-v2'), action: 'intentions' },
+    { title: this.t('Rosary', 'Rosario', 'Różaniec'), label: this.t('Browse the Rosary prayers', 'Explora las oraciones del rosario', 'Przeglądaj modlitwy różańcowe'), image: this.art('rosary-v2'), action: 'rosary' }
   ]);
   readonly slides = computed<Slide[]>(() => {
     const saint = this.saint();
+    const slug = this.recommendation();
+    const mysteryLabels: Record<string, string> = {
+      rosary_joyful_mysteries: this.t('Joyful Mysteries', 'Misterios gozosos', 'Tajemnice radosne'),
+      rosary_sorrowful_mysteries: this.t('Sorrowful Mysteries', 'Misterios dolorosos', 'Tajemnice bolesne'),
+      rosary_glorious_mysteries: this.t('Glorious Mysteries', 'Misterios gloriosos', 'Tajemnice chwalebne'),
+      rosary_luminous_mysteries: this.t('Luminous Mysteries', 'Misterios luminosos', 'Tajemnice światła'),
+    };
+    const actions = this.actions().map(card => card.action === 'rosary' && slug && mysteryLabels[slug]
+      ? { ...card, title: this.t('Today’s Rosary', 'Rosario de hoy', 'Różaniec na dziś'), label: mysteryLabels[slug] } : card);
     return [{ title: this.t('Welcome to your sanctuary', 'Bienvenido a tu santuario', 'Witamy w twoim sanktuarium'), label: 'Sanctuary', image: this.art('welcome') },
-      ...(saint ? [{ title: saint.name, label: this.t('Featured Saint', 'Santo destacado', 'Polecany święty'), image: saint.imageUrl!, saint }] : []), ...this.actions()];
+      ...(saint ? [{ title: saint.name, label: this.t('From the Saints Calendar', 'Del calendario de los santos', 'Z kalendarza świętych'), image: saint.imageUrl!, saint }] : []), ...actions];
   });
   readonly shelves = computed(() => [{ title: this.t('Discover', 'Descubrir', 'Odkrywaj'), cards: [this.actions()[0], this.actions()[2], this.actions()[3]] },
     { title: this.t('Routines', 'Rutinas', 'Rytuały'), cards: [this.actions()[4], this.actions()[1]] }]);
@@ -201,7 +215,22 @@ export class HomePageComponent implements OnDestroy {
   dismissSleepUnlock(): void { const dialog = this.unlockDialog()?.nativeElement; if (dialog?.open) dialog.close(); this.showSleepUnlock.set(false); this.sleepDialog()?.nativeElement.querySelector<HTMLButtonElement>('.play-session')?.focus(); }
   cancelSleep(event: Event): void { if (this.showSleepUnlock()) { event.preventDefault(); this.dismissSleepUnlock(); } else this.closeSleep(); }
   closeSleep(): void { this.showSleepUnlock.set(false); this.stopSleepAudio(); const dialog = this.sleepDialog()?.nativeElement; if (dialog?.open) dialog.close(); this.player.set(null); this.audioFailed.set(false); }
+  private refreshRosary(day: string): void {
+    if (day === this.rosaryDay && Date.now() < this.retryRosaryAfter) return;
+    this.rosaryRequest?.unsubscribe();
+    this.rosaryDay = day;
+    this.retryRosaryAfter = Infinity;
+    this.recommendation.set(null);
+    this.rosaryRequest = this.api.getLiturgicalDay(day).subscribe({
+      next: data => {
+        const slug = data?.date === day ? data.rosaryPrayerSlug : undefined;
+        if (slug && /^rosary_(joyful|sorrowful|glorious|luminous)_mysteries$/.test(slug)) this.recommendation.set(slug);
+      },
+      error: () => { this.retryRosaryAfter = Date.now() + 60_000; }
+    });
+  }
   refreshSaint(now = new Date()): void {
+    this.refreshRosary(localDay(now));
     const day = localDay(now); if (day === this.day || !this.catalog.length) return;
     let cached: { day: string; saint: SaintSummary } | null = null;
     try { cached = JSON.parse(localStorage.getItem('sanctuary.web.featured-saint') || 'null'); } catch {}
@@ -222,11 +251,23 @@ export class HomePageComponent implements OnDestroy {
     }
     this.swipe = null;
   }
-  openSlide(slide: Slide): void { if (Date.now() < this.suppressClickUntil) return; if (slide.saint) this.openSaint.emit(slide.saint); else if (slide.action) this.openAction(slide.action); }
+  slideButton(slide: Slide): string {
+    if (slide.saint) return this.t('Open details', 'Ver detalles', 'Otwórz szczegóły');
+    if (slide.action === 'daily') return this.t('Read the readings', 'Leer las lecturas', 'Przeczytaj czytania');
+    if (slide.action === 'rosary' && this.recommendation()) return this.t('Pray the Rosary', 'Rezar el rosario', 'Odmów różaniec');
+    return this.t('Browse', 'Explorar', 'Przeglądaj');
+  }
+  openSlide(slide: Slide): void {
+    if (Date.now() < this.suppressClickUntil) return;
+    const slug = this.recommendation();
+    if (slide.action === 'rosary' && slug && this.rosaryDay === localDay(new Date())) this.openRosaryPrayer.emit(slug);
+    else if (slide.saint) this.openSaint.emit(slide.saint);
+    else if (slide.action) this.openAction(slide.action);
+  }
   openAction(action: Action): void {
     switch (action) { case 'daily': this.openDaily.emit(); break; case 'patronage': this.openPatronage.emit(); break; case 'intentions': this.openIntentions.emit(); break; case 'rosary': this.openRosaries.emit(); break; case 'prayers': this.openPrayers.emit(); }
   }
   art(name: string): string { return `home-editorial/${name}.jpg`; }
   t(en: string, es: string, pl: string): string { return this.currentLanguage() === 'es' ? es : this.currentLanguage() === 'pl' ? pl : en; }
-  ngOnDestroy(): void { this.stopSleepAudio(); window.removeEventListener('focus', this.resume); document.removeEventListener('visibilitychange', this.resume); clearInterval(this.timer); this.subscriptions.unsubscribe(); }
+  ngOnDestroy(): void { this.rosaryRequest?.unsubscribe(); this.stopSleepAudio(); window.removeEventListener('focus', this.resume); document.removeEventListener('visibilitychange', this.resume); clearInterval(this.timer); this.subscriptions.unsubscribe(); }
 }

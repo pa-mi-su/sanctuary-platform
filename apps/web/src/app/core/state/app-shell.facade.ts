@@ -893,7 +893,7 @@ export class AppShellFacade {
     this.pushSharedContentPath('saints', saint.slug);
   }
 
-  openPrayerDetail(prayer: PrayerSummary): void {
+  openPrayerDetail(prayer: Pick<PrayerSummary, 'slug'>): void {
     this.selectedPrayerSlug.set(prayer.slug);
     this.pushSharedContentPath('prayers', prayer.slug);
   }

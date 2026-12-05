@@ -201,6 +201,14 @@ Migrations `V1`-`V27` define:
 
 Flyway runs at application startup. Legacy content is not imported at startup. Import scripts under the repository root are explicit operational tools; inspect their arguments and target environment before running them.
 
+### Editing guided Rosaries
+
+In **Admin → Prayers**, search for **rosary**, open a mystery set, and choose English, Spanish, or Polish. The card description is the short library preview; the guided prayer transcript is the body shown on iOS, Android, and web. The five Scripture references following the final Sign of the Cross are reader notes, not spoken lines.
+
+Upload a narration (MP3/M4A, up to 64 MB), preview it, or detach it for the selected language. Review the changes and save with a reason. Uploading alone does not publish an attachment. Text can be published without audio. Recordings use the existing private media store and admin previews; this change does not add a public player or fall back to a different language.
+
+V40 updates only the four existing guided Rosary records. On a **new, empty** database that imports older prayer data *after* Flyway, apply the V40 content SQL once after import to initialize the transcripts. Do not rerun it over later editorial changes.
+
 Deleting an account detaches push installations into guest state without resetting installation consent, skips pending member-targeted sends, and cascades account reminder/receipt records.
 
 Account deletion first deletes the Cognito identity, records the Cognito subject and SHA-256 normalized email hash in `deleted_user_accounts`, and deletes the local user. Foreign keys/cascade and explicit cleanup remove owned preferences, favorites, commitments, and activity.

@@ -461,7 +461,8 @@ class SessionRepository(
                     primaryRank = day.primaryRank,
                     observances = day.observances,
                     readingsUrl = day.readingsUrl,
-                    rankType = day.rankType
+                    rankType = day.rankType,
+                    rosaryPrayerSlug = day.rosaryPrayerSlug
                 )
             }
     }

@@ -492,6 +492,7 @@ private fun SanctuaryApp(viewModel: MainViewModel) {
     val featuredContext = LocalContext.current
     val featuredLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
     var featuredClockRevision by remember { mutableStateOf(0) }
+    var localHomeDay by remember { mutableStateOf(LocalDate.now()) }
     DisposableEffect(featuredContext) {
         val receiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
@@ -511,6 +512,7 @@ private fun SanctuaryApp(viewModel: MainViewModel) {
     LaunchedEffect(featuredClockRevision, featuredLifecycle) {
         featuredLifecycle.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
             while (true) {
+                localHomeDay = LocalDate.now()
                 viewModel.refreshDailyFeaturedSaint()
                 delay(millisUntilFeaturedSaintMidnight(java.time.ZonedDateTime.now()))
             }
@@ -564,6 +566,7 @@ private fun SanctuaryApp(viewModel: MainViewModel) {
                     session = session,
                     saints = saints,
                     featuredSaint = featuredSaint,
+                    localHomeDay = localHomeDay,
                     sleepStories = sleepStories,
                     sleepScripture = sleepScripture,
                     novenas = novenas,
@@ -1048,6 +1051,7 @@ private fun AuthenticatedShell(
     session: SessionUiState,
     saints: ContentListUiState<SaintSummary>,
     featuredSaint: SaintSummary?,
+    localHomeDay: LocalDate,
     sleepStories: List<SleepStory>,
     sleepScripture: List<SleepStory>,
     novenas: ContentListUiState<NovenaSummary>,
@@ -1269,10 +1273,27 @@ private fun AuthenticatedShell(
                         HomeHeader(inboxUnread) { inboxRequestedID = null; showInbox = true }
                     }
                     item {
+                        var rosarySlug by remember(localHomeDay) { mutableStateOf<String?>(null) }
+                        val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+                        LaunchedEffect(localHomeDay, lifecycle) {
+                            lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                                if (rosarySlug == null) {
+                                    val day = localHomeDay.toString()
+                                    rosarySlug = runCatching { fetchLiturgicalRange(day, day) }.getOrNull()
+                                        ?.firstOrNull { it.date == day }?.rosaryPrayerSlug
+                                }
+                            }
+                        }
                         HomeFeaturedCarousel(
                             isObscured = selectedSleepStory != null || showSettings || showInbox || showPrayerSearch || showRosarySearch
+                                || prayerDetail.isLoading || prayerDetail.item != null || prayerDetail.error != null
                                 || showPatronageSearch || showIntentionsSearch || dailyReadingsUrl != null,
-                            onOpen = ::openHomeFeature,
+                            rosarySlug = rosarySlug,
+                            onOpen = { action ->
+                                val slug = rosarySlug
+                                if (action == HomeAction.Rosary && slug != null && localHomeDay == LocalDate.now()) onOpenPrayer(slug)
+                                else openHomeFeature(action)
+                            },
                             featuredSaint = featuredSaint,
                             onOpenSaint = onOpenSaint
                         )
@@ -5666,7 +5687,8 @@ internal fun HomeFeaturedCarousel(
     isObscured: Boolean,
     onOpen: (HomeAction) -> Unit,
     featuredSaint: SaintSummary? = null,
-    onOpenSaint: (String) -> Unit = {}
+    onOpenSaint: (String) -> Unit = {},
+    rosarySlug: String? = null
 ) {
     val l10n = sanctuaryStrings()
     val pageCount = homeFeaturedActions.size + 1 + if (featuredSaint != null) 1 else 0
@@ -5725,7 +5747,12 @@ internal fun HomeFeaturedCarousel(
                         FeaturedSaintSlide(featuredSaint) { onOpenSaint(featuredSaint.slug) }
                     } else {
                         val action = homeFeaturedActions[logicalPage - 1 - if (featuredSaint != null) 1 else 0]
-                        Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = l10n.t("common.openDetails")) { onOpen(action) }) {
+                        val openLabel = l10n.t(when {
+                            action == HomeAction.Daily -> "home.readReadings"
+                            action == HomeAction.Rosary && rosarySlug != null -> "home.prayRosary"
+                            else -> "home.browse"
+                        })
+                        Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = openLabel) { onOpen(action) }) {
                             HomeEditorialBackground(action.editorialAsset())
                             Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -5736,12 +5763,12 @@ internal fun HomeFeaturedCarousel(
                                             .background(Color.White, CircleShape).padding(18.dp))
                                 }
                                 Spacer(Modifier.weight(1f))
-                                Text(l10n.t(action.subtitleKey), color = Color.White, fontSize = 12.sp,
+                                Text(l10n.t(if (action == HomeAction.Rosary && rosarySlug != null) rosarySlug else action.subtitleKey), color = Color.White, fontSize = 12.sp,
                                     modifier = Modifier.background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(5.dp))
                                         .padding(horizontal = 9.dp, vertical = 5.dp))
-                                Text(l10n.t(action.titleKey), color = Color.White,
+                                Text(l10n.t(if (action == HomeAction.Rosary && rosarySlug != null) "home.todayRosary" else action.titleKey), color = Color.White,
                                     fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold)
-                                Text(l10n.t("common.openDetails"), color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp)
+                                Text(openLabel, color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp)
                             }
                         }
                     }
@@ -5759,7 +5786,9 @@ internal fun HomeFeaturedCarousel(
                                     contentDescription = when {
                                     index == 0 -> l10n.t("home.welcome")
                                     index == 1 && featuredSaint != null -> featuredSaint.name
-                                    else -> l10n.t(homeFeaturedActions[index - 1 - if (featuredSaint != null) 1 else 0].titleKey)
+                                    else -> homeFeaturedActions[index - 1 - if (featuredSaint != null) 1 else 0].let { action ->
+                                        l10n.t(if (action == HomeAction.Rosary && rosarySlug != null) "home.todayRosary" else action.titleKey)
+                                    }
                                 }
                                     selected = isSelected
                                     stateDescription = "${index + 1} / $pageCount"
@@ -5863,8 +5892,8 @@ internal fun HomeFeatureShelf(titleKey: String, actions: List<HomeAction>, onOpe
                     Column(Modifier.width(cardWidth).clickable(role = Role.Button) { onOpen(action) },
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         HomeEditorialArtwork(action.editorialAsset(), Modifier.fillMaxWidth().height(cardWidth * 0.65f).clip(RoundedCornerShape(16.dp)))
-                        Text(strings.t(if (action == HomeAction.Daily) "calendar.dailyReadingsTitle" else action.titleKey),
-                            color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(strings.t(action.titleKey), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        if (action == HomeAction.Daily) Text(strings.t(action.subtitleKey), color = SanctuaryTabInactive, fontSize = 13.sp)
                     }
                 }
             }

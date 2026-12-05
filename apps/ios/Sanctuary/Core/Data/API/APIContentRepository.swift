@@ -340,7 +340,8 @@ actor APIContentRepository: ContentRepository, SaintRangeRepository {
             season: season,
             rank: response.primaryRank,
             observances: response.observances,
-            readingURL: url(from: response.readingsUrl)
+            readingURL: url(from: response.readingsUrl),
+            rosaryPrayerSlug: response.rosaryPrayerSlug
         )
     }
 

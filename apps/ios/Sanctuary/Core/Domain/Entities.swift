@@ -133,6 +133,7 @@ struct LiturgicalDay: Codable, Hashable, Sendable {
     let rank: String
     let observances: [String]
     let readingURL: URL?
+    var rosaryPrayerSlug: String? = nil
 }
 
 enum FavoriteItemType: String, Codable, CaseIterable, Sendable {

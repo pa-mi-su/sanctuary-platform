@@ -6,13 +6,39 @@ const saint = (slug: string): SaintSummary => ({ id: slug, slug, name: slug, fea
 describe('Web Home carousel', () => {
   beforeEach(() => {
     localStorage.removeItem('sanctuary.web.featured-saint');
-    TestBed.configureTestingModule({ imports: [HomePageComponent], providers: [{ provide: SanctuaryApiService, useValue: { listSaints: () => of([]), getSleepStories: () => of([]) } }] });
+    TestBed.configureTestingModule({ imports: [HomePageComponent], providers: [{ provide: SanctuaryApiService, useValue: { getLiturgicalDay: (date: string) => of({date, rosaryPrayerSlug: 'rosary_joyful_mysteries'}), listSaints: () => of([]), getSleepStories: () => of([]) } }] });
   });
   afterEach(() => { localStorage.removeItem('sanctuary.web.featured-saint'); });
   it('requires HTTPS for remote sleep media', () => {
     expect(sleepMediaUrlAllowed('https://example.org/sleep-media/token')).toBe(true);
     expect(sleepMediaUrlAllowed('http://example.org/audio.mp3')).toBe(false);
     expect(sleepMediaUrlAllowed('javascript:alert(1)')).toBe(false);
+  });
+  it('links the daily mysteries directly but keeps the shelf for browsing, in each language', () => {
+    const fixture = TestBed.createComponent(HomePageComponent);
+    const c = fixture.componentInstance;
+    let direct = ''; let browsed = 0;
+    c.openRosaryPrayer.subscribe(slug => direct = slug); c.openRosaries.subscribe(() => browsed++);
+    for (const [language, label] of [['en', 'Joyful Mysteries'], ['es', 'Misterios gozosos'], ['pl', 'Tajemnice radosne']]) {
+      fixture.componentRef.setInput('currentLanguage', language); fixture.detectChanges();
+      const slide = c.slides().find(card => card.action === 'rosary')!;
+      expect(slide.label).toBe(label);
+      c.openSlide(slide); expect(direct).toBe('rosary_joyful_mysteries');
+    }
+    c.openAction(c.shelves()[1].cards[0].action!); expect(browsed).toBe(1);
+    fixture.destroy();
+  });
+  it('offers browsing rather than linking yesterday’s mysteries when the calendar date is wrong', () => {
+    TestBed.overrideProvider(SanctuaryApiService, {useValue: {
+      listSaints: () => of([]), getSleepStories: () => of([]),
+      getLiturgicalDay: () => of({date: '2001-05-01', rosaryPrayerSlug: 'rosary_sorrowful_mysteries'})
+    }});
+    const fixture = TestBed.createComponent(HomePageComponent); fixture.detectChanges();
+    const c = fixture.componentInstance;
+    let browsed = false; c.openRosaries.subscribe(() => browsed = true);
+    const slide = c.slides().find(card => card.action === 'rosary')!;
+    expect(slide.title).toBe('Rosary'); expect(c.slideButton(slide)).toBe('Browse');
+    c.openSlide(slide); expect(browsed).toBe(true); fixture.destroy();
   });
   it('rejects missing photos and avoids the prior saint when possible', () => {
     expect(chooseSaint([{ ...saint('bad'), imageUrl: null }])).toBeNull();
@@ -49,10 +75,10 @@ describe('Web Home carousel', () => {
     c.select(1); fixture.detectChanges();
     let openedSaint = ''; c.openSaint.subscribe(s => openedSaint = s.slug);
     (root.querySelector('.hero-link') as HTMLButtonElement).click(); expect(openedSaint).toBe(c.saint()!.slug);
-    expect(root.querySelector('.label.gold')?.textContent).toContain('Featured Saint');
+    expect(root.querySelector('.label.gold')?.textContent).toContain('From the Saints Calendar');
     expect(root.querySelector('.saint-artwork img')).not.toBeNull();
     expect(root.querySelector('.saint-artwork button')).toBeNull();
-    expect(root.querySelector('.saint-slide .hero-caption button')?.textContent).toContain('Meet this saint');
+    expect(root.querySelector('.saint-slide .hero-caption button')?.textContent).toContain('Open details');
     fixture.destroy();
   });
   it('does not open a destination from the click synthesized after a swipe', () => {
@@ -70,7 +96,7 @@ describe('Web Home carousel', () => {
   });
   it('combines legacy catalogs in one shelf and preserves passage references', () => {
     const scripture = { id: 'bible', slug: 'bible', title: 'The Good Shepherd', kind: 'scripture', scriptureReference: 'Psalm 23', bibleTranslation: 'Approved test translation', imageUrl: 'https://example.org/cover.jpg', audioUrl: 'https://example.org/audio.mp3' };
-    TestBed.overrideProvider(SanctuaryApiService, { useValue: { listSaints: () => of([]), getSleepStories: () => of([scripture]) } });
+    TestBed.overrideProvider(SanctuaryApiService, { useValue: { getLiturgicalDay: () => of(null), listSaints: () => of([]), getSleepStories: () => of([scripture]) } });
     const fixture = TestBed.createComponent(HomePageComponent); fixture.componentRef.setInput('isAuthenticated', true); fixture.detectChanges();
     expect(fixture.componentInstance.stories()).toEqual([]);
     expect(fixture.componentInstance.scripture().length).toBe(1);
@@ -87,7 +113,7 @@ describe('Web Home carousel', () => {
     const item = {id:'one',slug:'one',title:'Garden preview',description:'A peaceful walk',imageUrl:'https://example.org/cover.jpg',audioUrl:'',availability:'coming_soon'};
     const list = vi.fn((_lang: string, kind: string, preview: boolean) => of(kind === 'scripture' ? [] : [item]));
     const detail = vi.fn(() => of({...item,transcript:'PRIVATE'}));
-    TestBed.overrideProvider(SanctuaryApiService,{useValue:{listSaints:()=>of([]),getSleepStories:list,sleepStoryDetail:detail}});
+    TestBed.overrideProvider(SanctuaryApiService,{useValue:{getLiturgicalDay: () => of(null), listSaints:()=>of([]),getSleepStories:list,sleepStoryDetail:detail}});
     const fixture=TestBed.createComponent(HomePageComponent); fixture.detectChanges();
     expect(list).toHaveBeenCalledWith('en','story',true);
     const c=fixture.componentInstance; c.openSleep(item); fixture.detectChanges();
@@ -117,7 +143,7 @@ describe('Web Home carousel', () => {
   });
   it('opens a member-only coming-soon screen with a transcript and no audio element', () => {
     const item = { id:'preview',slug:'preview',title:'Prepared story',imageUrl:'https://example.org/cover.jpg',audioUrl:'',availability:'coming_soon',description:'A peaceful story',transcript:'Complete script' };
-    TestBed.overrideProvider(SanctuaryApiService, { useValue: { listSaints: () => of([]), getSleepStories: (_lang: string,kind: string) => of(kind === 'scripture' ? [] : [item]), sleepStoryDetail: () => of(item) } });
+    TestBed.overrideProvider(SanctuaryApiService, { useValue: { getLiturgicalDay: () => of(null), listSaints: () => of([]), getSleepStories: (_lang: string,kind: string) => of(kind === 'scripture' ? [] : [item]), sleepStoryDetail: () => of(item) } });
     const fixture=TestBed.createComponent(HomePageComponent); fixture.componentRef.setInput('isAuthenticated',true); fixture.detectChanges();
     fixture.componentInstance.openSleep(item); fixture.detectChanges();
     const root=fixture.nativeElement as HTMLElement;
@@ -125,7 +151,7 @@ describe('Web Home carousel', () => {
     expect(root.querySelector('.sleep-detail audio')).toBeNull(); fixture.destroy();
   });
   it('only offers published catalog records with HTTPS media for audio playback', () => {
-    TestBed.overrideProvider(SanctuaryApiService, { useValue: { listSaints: () => of([]), sleepStoryDetail: () => of({ id: 'ready', slug: 'ready', title: 'Ready story', imageUrl: 'https://example.org/cover.jpg', audioUrl: 'https://example.org/audio.mp3', transcript: 'The full recording transcript.' }), getSleepStories: () => of([
+    TestBed.overrideProvider(SanctuaryApiService, { useValue: { getLiturgicalDay: () => of(null), listSaints: () => of([]), sleepStoryDetail: () => of({ id: 'ready', slug: 'ready', title: 'Ready story', imageUrl: 'https://example.org/cover.jpg', audioUrl: 'https://example.org/audio.mp3', transcript: 'The full recording transcript.' }), getSleepStories: () => of([
       { id: 'ready', slug: 'ready', title: 'Ready story', imageUrl: 'https://example.org/cover.jpg', audioUrl: 'https://example.org/audio.mp3' },
       { id: 'invalid', title: 'Invalid', imageUrl: '', audioUrl: '' }
     ]) } });
