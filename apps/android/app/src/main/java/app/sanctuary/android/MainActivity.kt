@@ -250,6 +250,7 @@ import app.sanctuary.android.ui.LocalSanctuaryStrings
 import app.sanctuary.android.ui.SanctuaryStrings
 import app.sanctuary.android.ui.sanctuaryStrings
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
@@ -396,7 +397,7 @@ private sealed interface DeferredAccountAction {
     data class StartNovena(val novenaId: String) : DeferredAccountAction
 }
 
-private enum class CalendarMode {
+internal enum class CalendarMode {
     Day,
     Week,
     Month
@@ -4500,7 +4501,7 @@ internal fun <T> SearchListSheet(
 }
 
 @Composable
-private fun SaintsCalendarScreen(
+internal fun SaintsCalendarScreen(
     mode: CalendarMode,
     onModeChange: (CalendarMode) -> Unit,
     onSearch: () -> Unit,
@@ -4513,16 +4514,7 @@ private fun SaintsCalendarScreen(
     var selectedMonth by rememberSaveable { mutableStateOf(today.monthValue) }
     var selectedYear by rememberSaveable { mutableStateOf(today.year) }
     val month = remember(selectedYear, selectedMonth) { YearMonth.of(selectedYear, selectedMonth) }
-    val state by produceState<CalendarLoadState<List<app.sanctuary.android.data.SaintDateGroup>>>(
-        initialValue = CalendarLoadState.Loading,
-        month, selectedYear, selectedMonth
-    ) {
-        value = runCatching { fetchSaintsInRange(month.atDay(1).toString(), month.atEndOfMonth().toString()) }
-            .fold(
-                onSuccess = { CalendarLoadState.Ready(it) },
-                onFailure = { CalendarLoadState.Error(it.message ?: l10n.t("search.saintsTitle")) }
-            )
-    }
+    val state = calendarMonthState(month, l10n.t("search.saintsTitle"), fetchSaintsInRange)
     LaunchedEffect(selectedMonth, selectedYear) {
         selectedDay = selectedDay.coerceIn(1, month.lengthOfMonth())
     }
@@ -4647,7 +4639,7 @@ private fun SaintsCalendarScreen(
 }
 
 @Composable
-private fun NovenasCalendarScreen(
+internal fun NovenasCalendarScreen(
     mode: CalendarMode,
     onModeChange: (CalendarMode) -> Unit,
     onSearch: () -> Unit,
@@ -4662,16 +4654,7 @@ private fun NovenasCalendarScreen(
     var selectedYear by rememberSaveable { mutableStateOf(today.year) }
     LaunchedEffect(selectedYear) { onYearChanged(selectedYear) }
     val month = remember(selectedYear, selectedMonth) { YearMonth.of(selectedYear, selectedMonth) }
-    val state by produceState<CalendarLoadState<List<app.sanctuary.android.data.NovenaCalendarDate>>>(
-        initialValue = CalendarLoadState.Loading,
-        month, selectedYear, selectedMonth
-    ) {
-        value = runCatching { fetchNovenasInRange(month.atDay(1).toString(), month.atEndOfMonth().toString()) }
-            .fold(
-                onSuccess = { CalendarLoadState.Ready(it) },
-                onFailure = { CalendarLoadState.Error(it.message ?: l10n.t("search.novenasTitle")) }
-            )
-    }
+    val state = calendarMonthState(month, l10n.t("search.novenasTitle"), fetchNovenasInRange)
     LaunchedEffect(selectedMonth, selectedYear) {
         selectedDay = selectedDay.coerceIn(1, month.lengthOfMonth())
     }
@@ -4892,7 +4875,19 @@ private fun CalendarSurface(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val l10n = sanctuaryStrings()
-    val context = LocalContext.current
+    var draftEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    draftEpochDay?.let { day ->
+        CalendarDatePicker(
+            draft = LocalDate.ofEpochDay(day),
+            onDraftChange = { draftEpochDay = it.toEpochDay() },
+            onConfirm = {
+                draftEpochDay = null
+                onDateSelected(it)
+                onModeChange(CalendarMode.Day)
+            },
+            onDismiss = { draftEpochDay = null }
+        )
+    }
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -4912,9 +4907,7 @@ private fun CalendarSurface(
                 CalendarNavButton(symbol = "‹", onClick = onPrev)
                 Column(
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable {
-                        android.app.DatePickerDialog(context, { _, year, monthIndex, day ->
-                            onDateSelected(LocalDate.of(year, monthIndex + 1, day))
-                        }, selectedDate.year, selectedDate.monthValue - 1, selectedDate.dayOfMonth).show()
+                        draftEpochDay = selectedDate.toEpochDay()
                     },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -5227,6 +5220,24 @@ private sealed interface CalendarLoadState<out T> {
     data object Loading : CalendarLoadState<Nothing>
     data class Ready<T>(val value: T) : CalendarLoadState<T>
     data class Error(val message: String) : CalendarLoadState<Nothing>
+}
+
+@Composable
+private fun <T> calendarMonthState(
+    month: YearMonth,
+    errorLabel: String,
+    fetch: suspend (String, String) -> T
+): CalendarLoadState<T> = key(month) {
+    // A new month must not display the previous month's empty or error state while it loads.
+    produceState<CalendarLoadState<T>>(initialValue = CalendarLoadState.Loading) {
+        value = try {
+            CalendarLoadState.Ready(fetch(month.atDay(1).toString(), month.atEndOfMonth().toString()))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            CalendarLoadState.Error(error.message ?: errorLabel)
+        }
+    }.value
 }
 
 private fun headerTitle(mode: CalendarMode, anchor: LocalDate, language: AppLanguage = AppLanguage.English): String {
