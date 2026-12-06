@@ -4845,7 +4845,10 @@ private fun DayPreviewCard(
         .then(if (enabled) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
         .padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (!imageUrl.isNullOrBlank()) DevotionalArtwork(imageUrl, 176.dp)
+        if (!imageUrl.isNullOrBlank()) {
+            val windowHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
+            DevotionalArtwork(imageUrl, (windowHeight * 0.38f).coerceIn(160.dp, 310.dp))
+        }
         Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         if (buttonLabel != null) Text("$buttonLabel ↗", color = Color(0xFF97E3F0),

@@ -102,7 +102,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
         }
 
         @if (selectedSaintHeadline()) {
-          <button class="devotional-feature" type="button" (click)="openSaint.emit(selectedSaintHeadline()!)">
+          <button class="devotional-feature" [class.day-feature]="saintsView() === 'day'" type="button" (click)="openSaint.emit(selectedSaintHeadline()!)">
             <app-devotional-artwork [src]="selectedSaintHeadline()!.imageUrl" />
             <strong>{{ selectedSaintHeadline()!.name }}</strong>
             <span>{{ t('Open details', 'Ver detalles', 'Zobacz szczegóły') }} ↗</span>

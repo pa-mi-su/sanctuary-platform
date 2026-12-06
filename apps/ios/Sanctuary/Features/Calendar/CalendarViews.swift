@@ -55,7 +55,7 @@ struct NovenasCalendarView: View {
             },
             onModeChanged: { suppressDayTapUntil = Date().addingTimeInterval(0.35) },
             onHeaderTap: { showDatePicker = true }
-        ) {
+        ) { artworkHeight in
             if mode == .month {
                 MonthGrid(
                     year: selectedYear,
@@ -82,6 +82,7 @@ struct NovenasCalendarView: View {
                 DayCard(
                     subtitle: selectedNovenaTitleForDay(),
                     imageURL: selectedNovenaImageURLForDay(),
+                    artworkHeight: artworkHeight,
                     showsAction: novenaIDForSelectedDay() != nil,
                     onTap: {
                         guard Date() >= suppressDayTapUntil else { return }
@@ -267,11 +268,12 @@ struct SaintsCalendarView: View {
             },
             onModeChanged: { suppressDayTapUntil = Date().addingTimeInterval(0.35) },
             onHeaderTap: { showDatePicker = true }
-        ) {
+        ) { artworkHeight in
             if mode == .day {
                 DayCard(
                     subtitle: selectedSaintNameForDay(),
                     imageURL: selectedSaintImageURLForDay(),
+                    artworkHeight: artworkHeight,
                     onTap: {
                         guard Date() >= suppressDayTapUntil else { return }
                         let next = saintIDForSelectedDay()
@@ -458,7 +460,7 @@ private struct CalendarScaffold<Content: View>: View {
     let onToday: () -> Void
     let onModeChanged: () -> Void
     let onHeaderTap: (() -> Void)?
-    @ViewBuilder let content: Content
+    @ViewBuilder let content: (CGFloat) -> Content
 
     var body: some View {
         GeometryReader { proxy in
@@ -537,7 +539,7 @@ private struct CalendarScaffold<Content: View>: View {
                         .padding(.horizontal, 12 * scale)
                         .padding(.vertical, 8 * scale)
 
-                        content
+                        content(min(310, max(160, proxy.size.height * 0.38)))
                             .padding(.horizontal, 12 * scale)
 
                         Spacer(minLength: 6 * scale)
@@ -635,12 +637,13 @@ private struct DayCard: View {
     @EnvironmentObject private var localization: LocalizationManager
     let subtitle: String
     let imageURL: URL?
+    let artworkHeight: CGFloat
     var showsAction = true
     let onTap: () -> Void
 
     private var feature: some View {
         VStack(spacing: 12) {
-            if let imageURL { DevotionalArtwork(url: imageURL, height: 176) }
+            if let imageURL { DevotionalArtwork(url: imageURL, height: artworkHeight) }
             Text(subtitle)
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
