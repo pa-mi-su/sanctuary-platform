@@ -162,7 +162,7 @@ export class HomePageComponent implements OnDestroy {
       ...(saint ? [{ title: saint.name, label: this.t('From the Saints Calendar', 'Del calendario de los santos', 'Z kalendarza świętych'), image: saint.imageUrl!, saint }] : []), ...actions];
   });
   readonly shelves = computed(() => [{ title: this.t('Discover', 'Descubrir', 'Odkrywaj'), cards: [this.actions()[0], this.actions()[2], this.actions()[3]] },
-    { title: this.t('Routines', 'Rutinas', 'Rytuały'), cards: [this.actions()[4], this.actions()[1]] }]);
+    { title: this.t('Daily Practices', 'Prácticas diarias', 'Codzienne praktyki'), cards: [this.actions()[4], this.actions()[1]] }]);
   readonly sleepCatalogs = computed(() => [
     { kind: 'story', title: this.t('Bible Stories for Sleep', 'Historias bíblicas para dormir', 'Opowieści biblijne na dobranoc'), label: this.t('Peaceful stories rooted in Scripture', 'Historias tranquilas inspiradas en la Biblia', 'Spokojne opowieści zakorzenione w Piśmie Świętym'), items: [...this.stories(), ...this.scripture()] }
   ]);

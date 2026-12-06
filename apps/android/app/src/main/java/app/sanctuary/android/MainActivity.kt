@@ -1135,7 +1135,6 @@ private fun AuthenticatedShell(
     var deferredAccountAction by remember { mutableStateOf<DeferredAccountAction?>(null) }
     var accountReturnTab by rememberSaveable { mutableStateOf<AppTab?>(null) }
     var saintsCalendarMode by rememberSaveable { mutableStateOf(CalendarMode.Day) }
-    var novenaDetailYear by rememberSaveable { mutableStateOf(LocalDate.now().year) }
     var novenasCalendarMode by rememberSaveable { mutableStateOf(CalendarMode.Day) }
     fun openSupportEmail() {
         val intent = Intent(Intent.ACTION_SENDTO).apply {
@@ -1319,7 +1318,6 @@ private fun AuthenticatedShell(
                                     if (novenas.items.isEmpty() && !novenas.isLoading) onReloadNovenas()
                                 },
                                 onOpenNovena = onOpenNovena,
-                                onYearChanged = { novenaDetailYear = it },
                                 fetchNovenasInRange = fetchNovenasInRange
                             )
                         }
@@ -1686,7 +1684,6 @@ private fun AuthenticatedShell(
                         onRequireAccount = { detail -> requireAccount(detail) },
                         resumeReminder = resumeReminder,
                         onReminderResumed = { resumeReminder = null },
-                        displayYear = if (selectedTab == AppTab.Novenas) novenaDetailYear else LocalDate.now().year,
                         onDismiss = onCloseNovenaDetail
                     )
                 }
@@ -3603,18 +3600,6 @@ private fun DetailErrorSheet(message: String, onDismiss: () -> Unit) {
 }
 
 @Composable
-internal fun DetailFavoriteHeart(isFavorite: Boolean, onClick: () -> Unit) {
-    val strings = sanctuaryStrings()
-    IconButton(onClick = onClick, modifier = Modifier.size(48.dp).semantics { selected = isFavorite }) {
-        Icon(
-            if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-            contentDescription = strings.t(if (isFavorite) "detail.favorite.saved" else "detail.favorite.add"),
-            tint = Color.White
-        )
-    }
-}
-
-@Composable
 private fun SaintDetailSheet(
     detail: SaintDetail,
     session: SessionUiState,
@@ -3631,54 +3616,20 @@ private fun SaintDetailSheet(
         showHeading = false
     ) {
         if (!detail.imageUrl.isNullOrBlank()) ContentHeroImage(detail.imageUrl, detail.name)
-        DetailSectionCard(title = detail.name, prominentTitle = true) {
-            l10n.formatFeastDate(detail.feastMonth, detail.feastDay)?.let { DetailMetaChip(it) }
-
-        DetailFavoriteHeart(isFavorite) {
-            if (session.status == SessionStatus.Authenticated) {
-                onToggleFavorite(FavoriteItemType.Saint, detail.id, detail.name, detail.slug, null)
-            } else {
-                onRequireAccount(
-                    DeferredAccountAction.Favorite(
-                        FavoriteItemType.Saint,
-                        detail.id,
-                        detail.name,
-                        detail.slug,
-                        null
-                    )
-                )
-            }
-        }
-        Button(
-            border = BorderStroke(1.dp, SanctuaryCardBorder),
-            onClick = {
-                shareContent(
-                    context = context,
-                    title = detail.name,
-                    message = "Look at this saint in Sanctuary: ${detail.name}",
-                    url = sharedContentUrl(SharedContentKind.Saint, detail.slug)
-                )
-            },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = SanctuaryCardSoft,
-                contentColor = Color.White
-            ),
-            shape = RoundedCornerShape(99.dp),
-            modifier = Modifier.wrapContentWidth(Alignment.Start)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Share,
-                contentDescription = null,
-                tint = Color.White
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Share")
+        DetailSectionCard(title = detail.name, prominentTitle = true, centerTitle = true) {
+            val destination = sharedContentUrl(SharedContentKind.Saint, detail.slug)
+            DetailActionRow(favorite = isFavorite,
+                onFavorite = {
+                    if (session.status == SessionStatus.Authenticated) {
+                        onToggleFavorite(FavoriteItemType.Saint, detail.id, detail.name, detail.slug, null)
+                    } else onRequireAccount(DeferredAccountAction.Favorite(FavoriteItemType.Saint, detail.id, detail.name, detail.slug, null))
+                },
+                onShare = { shareContent(context, detail.name, "Look at this saint in Sanctuary: " + detail.name, destination) })
         }
         if (detail.patronages.isNotEmpty()) {
             DetailSectionCard(title = l10n.t("detail.patronages")) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    }
-        detail.patronages.forEach { patronage ->
+                    detail.patronages.forEach { patronage ->
                         Text("• $patronage", color = Color(0xFFD0DFEA), lineHeight = 20.sp)
                     }
                 }
@@ -3709,14 +3660,10 @@ private fun NovenaDetailSheet(
     onRequireAccount: (DeferredAccountAction) -> Unit,
     resumeReminder: String?,
     onReminderResumed: () -> Unit,
-    displayYear: Int,
     onDismiss: () -> Unit
 ) {
     val l10n = sanctuaryStrings()
     val context = LocalContext.current
-    val window by produceState<app.sanctuary.android.data.NovenaWindowResponse?>(null, detail.id, displayYear) {
-        value = runCatching { app.sanctuary.android.data.SanctuaryApiFactory.create { null }.novenaWindow(detail.id, displayYear) }.getOrNull()
-    }
     val activeCommitment = progress.commitments.firstOrNull {
         it.novenaId == detail.id && it.status == CommitmentStatus.Active
     }
@@ -3773,66 +3720,23 @@ private fun NovenaDetailSheet(
         showHeading = false
     ) {
         if (!detail.imageUrl.isNullOrBlank()) ContentHeroImage(detail.imageUrl, detail.title)
-        DetailSectionCard(title = detail.title, prominentTitle = true) {
-        progress.error?.let { Banner(it, true) }
-
-
-
-        DetailFavoriteHeart(isFavorite) {
-            if (session.status == SessionStatus.Authenticated) {
-                onToggleFavorite(FavoriteItemType.Novena, detail.id, detail.title, detail.slug, detail.durationDays)
-            } else {
-                onRequireAccount(
-                    DeferredAccountAction.Favorite(
-                        FavoriteItemType.Novena,
-                        detail.id,
-                        detail.title,
-                        detail.slug,
-                        detail.durationDays
-                    )
-                )
+        DetailSectionCard(title = detail.title, prominentTitle = true, centerTitle = true) {
+            progress.error?.let { Banner(it, true) }
+            val destination = sharedContentUrl(SharedContentKind.Novena, detail.slug)
+            DetailActionRow(favorite = isFavorite,
+                onFavorite = {
+                    if (session.status == SessionStatus.Authenticated) {
+                        onToggleFavorite(FavoriteItemType.Novena, detail.id, detail.title, detail.slug, detail.durationDays)
+                    } else onRequireAccount(DeferredAccountAction.Favorite(FavoriteItemType.Novena, detail.id, detail.title, detail.slug, detail.durationDays))
+                },
+                onShare = { shareContent(context, detail.title, "Pray this novena with me in Sanctuary: " + detail.title, destination) }) {
+                ContentReminderControl(destination, detail.title, session.status == SessionStatus.Authenticated,
+                    { onRequireAccount(DeferredAccountAction.Reminder(destination)) }, resumeReminder == destination, onReminderResumed)
             }
-        }
-        ContentReminderControl(destination = sharedContentUrl(SharedContentKind.Novena, detail.slug), title = detail.title,
-                authenticated = session.status == SessionStatus.Authenticated,
-                onRequireAccount = { onRequireAccount(DeferredAccountAction.Reminder(sharedContentUrl(SharedContentKind.Novena, detail.slug))) },
-                resume = resumeReminder == sharedContentUrl(SharedContentKind.Novena, detail.slug), onResumed = onReminderResumed)
-        Button(
-            border = BorderStroke(1.dp, SanctuaryCardBorder),
-            onClick = {
-                shareContent(
-                    context = context,
-                    title = detail.title,
-                    message = "Pray this novena with me in Sanctuary: ${detail.title}",
-                    url = sharedContentUrl(SharedContentKind.Novena, detail.slug)
-                )
-            },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = SanctuaryCardSoft,
-                contentColor = Color.White
-            ),
-            shape = RoundedCornerShape(99.dp),
-            modifier = Modifier.wrapContentWidth(Alignment.Start)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Share,
-                contentDescription = null,
-                tint = Color.White
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Share")
-        }
 
-        DetailMetaChip(l10n.t("detail.duration") + ": " + detail.durationDays + " " + l10n.t("detail.days"))
-        window?.let { dates ->
-            runCatching { LocalDate.parse(dates.startDate) }.getOrNull()?.let { date -> DetailMetaChip(l10n.t("detail.startDate") + ": " + l10n.formatMonthDayYear(date)) }
-            runCatching { LocalDate.parse(dates.feastDate) }.getOrNull()?.let { date -> DetailMetaChip(l10n.t("detail.endDate") + ": " + l10n.formatMonthDayYear(date)) }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             detail.description.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = Color.White, lineHeight = 24.sp)
             }
-        }
         }
         if (detail.intentions.isNotEmpty()) {
             DetailSectionCard(title = l10n.t("detail.intentions")) {
@@ -3899,7 +3803,7 @@ private fun NovenaDetailSheet(
             Text("$completedDays / $total", color = Color.White)
             LinearProgressIndicator(progress = { displayedProgress }, modifier = Modifier.fillMaxWidth())
         }
-        DetailSectionCard(title = "${l10n.t("calendar.dayNumberPrefix")} $selectedDay") {
+        DetailSectionCard(title = l10n.t("detail.dayOfTotal").format(l10n.language.locale, selectedDay, total)) {
             if (selectedDayDetail == null) {
                 Text(l10n.t("detail.noDayContent"), color = Color(0xFFD0DFEA), lineHeight = 22.sp)
             } else if (!selectedDayDetail.hasVisibleDayContent()) {
@@ -4017,66 +3921,16 @@ private fun PrayerDetailSheet(
         }
         }
         DetailSectionCard(title = detail.title, prominentTitle = true) {
-            Button(
-                border = BorderStroke(1.dp, SanctuaryCardBorder),
-                onClick = {
+            val destination = sharedContentUrl(SharedContentKind.Prayer, detail.slug)
+            DetailActionRow(favorite = isFavorite,
+                onFavorite = {
                     if (session.status == SessionStatus.Authenticated) {
                         onToggleFavorite(FavoriteItemType.Prayer, detail.id, detail.title, detail.slug, null)
-                    } else {
-                        onRequireAccount(
-                            DeferredAccountAction.Favorite(
-                                FavoriteItemType.Prayer,
-                                detail.id,
-                                detail.title,
-                                detail.slug,
-                                null
-                            )
-                        )
-                    }
+                    } else onRequireAccount(DeferredAccountAction.Favorite(FavoriteItemType.Prayer, detail.id, detail.title, detail.slug, null))
                 },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isFavorite) Color(0xFF2B728D) else SanctuaryCardSoft,
-                    contentColor = Color.White
-                ),
-                shape = RoundedCornerShape(99.dp),
-                modifier = Modifier.wrapContentWidth(Alignment.Start)
-            ) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    contentDescription = null,
-                    tint = Color.White
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(if (isFavorite) l10n.t("detail.favorite.saved") else l10n.t("detail.favorite.add"))
-            }
-            ContentReminderControl(destination = sharedContentUrl(SharedContentKind.Prayer, detail.slug), title = detail.title,
-                authenticated = session.status == SessionStatus.Authenticated,
-                onRequireAccount = { onRequireAccount(DeferredAccountAction.Reminder(sharedContentUrl(SharedContentKind.Prayer, detail.slug))) },
-                resume = resumeReminder == sharedContentUrl(SharedContentKind.Prayer, detail.slug), onResumed = onReminderResumed)
-            Button(
-                border = BorderStroke(1.dp, SanctuaryCardBorder),
-                onClick = {
-                    shareContent(
-                        context = context,
-                        title = detail.title,
-                        message = "Pray this with me in Sanctuary: ${detail.title}",
-                        url = sharedContentUrl(SharedContentKind.Prayer, detail.slug)
-                    )
-                },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = SanctuaryCardSoft,
-                    contentColor = Color.White
-                ),
-                shape = RoundedCornerShape(99.dp),
-                modifier = Modifier.wrapContentWidth(Alignment.Start)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Share,
-                    contentDescription = null,
-                    tint = Color.White
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Share")
+                onShare = { shareContent(context, detail.title, "Pray this with me in Sanctuary: " + detail.title, destination) }) {
+                ContentReminderControl(destination, detail.title, session.status == SessionStatus.Authenticated,
+                    { onRequireAccount(DeferredAccountAction.Reminder(destination)) }, resumeReminder == destination, onReminderResumed)
             }
             detail.note?.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = Color(0xFFD0DFEA), lineHeight = 22.sp)
@@ -4171,19 +4025,15 @@ internal fun GuidedRosaryReader(detail: PrayerDetail, signedIn: Boolean, favorit
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             item {
                 Column(Modifier.widthIn(max = 680.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        resolveImageUrl(detail.imageUrl)?.let { url ->
-                            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(76.dp,104.dp))
-                        }
-                        Text(detail.title, Modifier.semantics { heading() }, color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                    if (!detail.imageUrl.isNullOrBlank()) {
+                        ContentHeroImage(detail.imageUrl, detail.title)
                     }
+                    Text(detail.title, Modifier.fillMaxWidth().semantics { heading() }, textAlign = TextAlign.Center,
+                        color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
                     detail.note?.takeIf { it.isNotBlank() }?.let { Text(it,color = Color.White,style = MaterialTheme.typography.bodyLarge) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onFavorite) { Icon(if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, l10n.t(if (favorite) "detail.favorite.saved" else "detail.favorite.add"), tint = Color.White) }
-                        ContentReminderControl(destination,detail.title,signedIn,requireReminder,resumeReminder,onResumed, readerIcon = true)
-                        IconButton(onClick = { shareContent(context,detail.title,"Pray this with me in Sanctuary: "+detail.title,destination) }) {
-                            Icon(Icons.Filled.Share,l10n.t("rosary.share"),tint = Color.White)
-                        }
+                    DetailActionRow(favorite, onFavorite,
+                        onShare = { shareContent(context, detail.title, "Pray this with me in Sanctuary: " + detail.title, destination) }) {
+                        ContentReminderControl(destination, detail.title, signedIn, requireReminder, resumeReminder, onResumed)
                     }
                     HorizontalDivider(color = SanctuaryCardBorder)
                 }
@@ -4300,6 +4150,7 @@ private fun ExpandedPrayerImageDialog(
 private fun DetailSectionCard(
     title: String,
     prominentTitle: Boolean = false,
+    centerTitle: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
@@ -4314,7 +4165,10 @@ private fun DetailSectionCard(
             modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (prominentTitle) 40.sp else 22.sp, lineHeight = if (prominentTitle) 44.sp else 28.sp)
+            Text(title, modifier = if (centerTitle) Modifier.fillMaxWidth() else Modifier,
+                textAlign = if (centerTitle) TextAlign.Center else TextAlign.Start,
+                color = Color.White, fontWeight = FontWeight.Bold,
+                fontSize = if (prominentTitle) 40.sp else 22.sp, lineHeight = if (prominentTitle) 44.sp else 28.sp)
             if (!prominentTitle) Box(Modifier.fillMaxWidth().height(1.dp).background(SanctuaryCardBorder))
             content()
         }
@@ -4797,7 +4651,6 @@ internal fun NovenasCalendarScreen(
     onModeChange: (CalendarMode) -> Unit,
     onSearch: () -> Unit,
     onOpenNovena: (String) -> Unit,
-    onYearChanged: (Int) -> Unit,
     fetchNovenasInRange: suspend (String, String) -> List<app.sanctuary.android.data.NovenaCalendarDate>
 ) {
     val l10n = sanctuaryStrings()
@@ -4805,7 +4658,6 @@ internal fun NovenasCalendarScreen(
     var selectedDay by rememberSaveable { mutableStateOf(today.dayOfMonth) }
     var selectedMonth by rememberSaveable { mutableStateOf(today.monthValue) }
     var selectedYear by rememberSaveable { mutableStateOf(today.year) }
-    LaunchedEffect(selectedYear) { onYearChanged(selectedYear) }
     val month = remember(selectedYear, selectedMonth) { YearMonth.of(selectedYear, selectedMonth) }
     val state = calendarMonthState(month, l10n.t("search.novenasTitle"), fetchNovenasInRange)
     LaunchedEffect(selectedMonth, selectedYear) {
@@ -5528,7 +5380,7 @@ private fun NotificationActionCard(title: String, subtitle: String, icon: ImageV
 }
 
 @Composable
-private fun ContentReminderControl(destination: String, title: String, authenticated: Boolean, onRequireAccount: () -> Unit, resume: Boolean, onResumed: () -> Unit, readerIcon: Boolean = false) {
+private fun ContentReminderControl(destination: String, title: String, authenticated: Boolean, onRequireAccount: () -> Unit, resume: Boolean, onResumed: () -> Unit) {
     val context = LocalContext.current
     val l10n = sanctuaryStrings()
     val scope = rememberCoroutineScope()
@@ -5594,14 +5446,10 @@ private fun ContentReminderControl(destination: String, title: String, authentic
             else problem = "itemReminder.permission"
         } else chooseTime()
     }
-    if (readerIcon) IconButton(onClick = openReminder, enabled = !busy) {
-        Icon(if (time == null) Icons.Filled.NotificationsNone else Icons.Filled.NotificationsActive,
-            l10n.t(if (time == null) "itemReminder.add" else "itemReminder.edit"),tint = Color.White)
-    } else OutlinedButton(onClick = openReminder, enabled = !busy, modifier = Modifier.wrapContentWidth(Alignment.Start), shape = RoundedCornerShape(99.dp)) {
-        Icon(if (time == null) Icons.Filled.NotificationsNone else Icons.Filled.NotificationsActive, contentDescription = null, tint = Color.White)
-        Spacer(Modifier.width(8.dp))
-        Text(l10n.t(if (time == null) "itemReminder.add" else "itemReminder.edit"), color = Color.White)
-    }
+    DetailAction(if (time == null) Icons.Filled.NotificationsNone else Icons.Filled.NotificationsActive,
+        l10n.t(if (time == null) "action.remind" else "action.reminderSet"),
+        l10n.t(if (time == null) "itemReminder.add" else "itemReminder.edit"),
+        active = time != null, enabled = !busy, onClick = openReminder)
     if (showOptions) AlertDialog(
         onDismissRequest = { showOptions = false },
         title = { Text(l10n.t("itemReminder.title")) },

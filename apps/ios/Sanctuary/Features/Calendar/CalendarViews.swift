@@ -115,7 +115,6 @@ struct NovenasCalendarView: View {
                     imageURL: novenaImageURLByDay[selectedDay],
                     days: []
                 ),
-                displayYear: selectedYear,
                 onClose: { selectedNovenaSelection = nil }
             )
         }
@@ -344,7 +343,6 @@ struct SaintsCalendarView: View {
                     prayersByLocale: [:],
                     sources: []
                 ),
-                displayYear: selectedYear,
                 onClose: { selectedSaintSelection = nil }
             )
         }

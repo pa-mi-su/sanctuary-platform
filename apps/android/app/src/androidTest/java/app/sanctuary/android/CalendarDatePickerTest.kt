@@ -102,7 +102,7 @@ class CalendarDatePickerTest {
         restore.setContent {
             var mode by rememberSaveable { mutableStateOf(CalendarMode.Week) }
             MaterialTheme {
-                NovenasCalendarScreen(mode, { mode = it }, {}, {}, {}) { start, _ ->
+                NovenasCalendarScreen(mode, { mode = it }, {}, {}) { start, _ ->
                     val prayer = NovenaSummary("fixture", "fixture", "April test novena", "", 9, emptyList(), null)
                     if (start == "2027-04-01") listOf(NovenaCalendarDate("2027-04-05", listOf(prayer), prayer)) else emptyList()
                 }

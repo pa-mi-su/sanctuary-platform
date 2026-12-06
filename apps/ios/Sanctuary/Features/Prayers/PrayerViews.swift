@@ -534,6 +534,14 @@ struct PrayerDetailView: View {
         }
     }
 
+    private var detailActions: some View {
+        DetailActionRow(kind: .prayer, slug: currentPrayer.slug, title: title, isFavorite: isFavorite) {
+            if progressStore.isAuthenticated {
+                Task { await progressStore.setFavorite(!isFavorite, itemType: .prayer, itemID: currentPrayer.id) }
+            } else { isShowingAccountRequired = true }
+        }
+    }
+
     private var guidedReader: some View {
         let raw = currentPrayer.bodyByLocale[locale] ?? currentPrayer.bodyByLocale[.en] ?? ""
         let candidates = currentPrayer.readingSections ?? []
@@ -562,30 +570,16 @@ struct PrayerDetailView: View {
                 }.padding(.horizontal, 18)
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 24) {
-                        HStack(alignment: .center, spacing: 18) {
-                            if let imageURL {
-                                AsyncImage(url: imageURL) { image in
-                                    image.resizable().scaledToFit()
-                                } placeholder: { Color.clear }
-                                .frame(width: 76, height: 104).accessibilityHidden(true)
-                            }
-                            Text(title).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
-                                .accessibilityAddTraits(.isHeader)
+                        if let imageURL {
+                            PrayerHeroImage(url: imageURL).accessibilityHidden(true)
                         }
+                        Text(title).font(.largeTitle.bold())
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityAddTraits(.isHeader)
                         if !noteText.isEmpty { Text(noteText).font(.body).lineSpacing(4) }
-                        HStack(spacing: 12) {
-                            Button {
-                                if progressStore.isAuthenticated {
-                                    Task { await progressStore.setFavorite(!isFavorite, itemType: .prayer, itemID: currentPrayer.id) }
-                                } else { isShowingAccountRequired = true }
-                            } label: {
-                                Image(systemName: isFavorite ? "heart.fill" : "heart").frame(width: 44, height: 44)
-                            }.accessibilityLabel(localization.t(isFavorite ? "detail.savedFavorites" : "detail.addFavorites"))
-                            ContentReminderButton(kind: "prayers", slug: currentPrayer.slug, title: title, readerIcon: true)
-                            ShareLink(item: SharedContentLink(kind: .prayer, slug: currentPrayer.slug).shareText(title: title)) {
-                                Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44)
-                            }.accessibilityLabel(localization.t("rosary.share"))
-                        }.font(.title3)
+                        detailActions
                         Divider()
                         if !rows.isEmpty {
                             ForEach(rows.indices,id: \.self) { i in
@@ -677,59 +671,7 @@ struct PrayerDetailView: View {
                             .minimumScaleFactor(0.58)
                             .foregroundStyle(.white)
 
-                        HStack(spacing: 10) {
-                            Button {
-                                if progressStore.isAuthenticated {
-                                    Task {
-
-                                        await progressStore.setFavorite(!isFavorite, itemType: .prayer, itemID: currentPrayer.id)
-
-                                    }
-                                } else {
-                                    isShowingAccountRequired = true
-                                }
-                            } label: {
-                                HStack(spacing: 10) {
-                                    Image(systemName: isFavorite ? "heart.fill" : "heart")
-                                    Text(isFavorite ? localization.t("detail.savedFavorites") : localization.t("detail.addFavorites"))
-                                }
-                                .font(AppTheme.rounded(16, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 12)
-                                .background(isFavorite ? AnyShapeStyle(AppTheme.primaryButtonGradient) : AnyShapeStyle(AppTheme.cardBackgroundSoft))
-                                .overlay(
-                                    Capsule()
-                                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                                )
-                                .clipShape(Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .animation(.spring(response: 0.32, dampingFraction: 0.82), value: isFavorite)
-
-                            Spacer()
-                        }
-
-                        ContentReminderButton(kind: "prayers", slug: currentPrayer.slug, title: title)
-
-                        ShareLink(item: SharedContentLink(kind: .prayer, slug: currentPrayer.slug).shareText(title: title)) {
-                            HStack(spacing: 10) {
-                                Image(systemName: "square.and.arrow.up")
-                                Text("Share")
-                            }
-                            .font(AppTheme.rounded(16, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 12)
-                            .background(AppTheme.cardBackgroundSoft)
-                            .overlay(
-                                Capsule()
-                                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                            )
-                            .clipShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-
+                        detailActions
                         VStack(alignment: .leading, spacing: 10) {
                             if !noteText.isEmpty {
                                 Text(noteText)
