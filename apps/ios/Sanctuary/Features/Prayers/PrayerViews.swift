@@ -2,10 +2,19 @@ import SwiftUI
 import Combine
 import AVFoundation
 
+private struct RosarySeek: Equatable {
+    let cue: Int
+    let id = UUID()
+}
+
 private struct RosaryPlayerBar: View {
     let track: RosaryNarration
     @Binding var activeCue: Int?
     @Binding var follow: Bool
+    let seekRequest: RosarySeek?
+    let speed: Float
+    @State private var queuedMs: Int?
+    @State private var seeking: UUID?
     @Environment(\.scenePhase) private var scenePhase
     @State private var player: AVPlayer?
     @State private var session = MediaPlaybackSession()
@@ -16,12 +25,27 @@ private struct RosaryPlayerBar: View {
     }
     @State private var loading = false
     private func pause() { player?.pause(); playing = false; loading = false; session.deactivate() }
+    private func seekTo(_ ms: Int) {
+        activeCue = track.cues.lastIndex { $0.startMs <= ms }
+        guard let player else { queuedMs=ms; return }
+        queuedMs=nil
+        let token=UUID()
+        seeking=token
+        player.seek(to:CMTime(value:Int64(ms),timescale:1000), toleranceBefore:.zero,toleranceAfter:.zero) { _ in
+            Task { @MainActor in if seeking == token { seeking=nil } }
+        }
+    }
     private func toggle() {
         if playing { pause(); return }
         do {
             try session.activate()
-            if player == nil || failed { player = AVPlayer(url: track.audioUrl); activeCue = nil }
-            failed = false; player?.play(); playing = true; loading = player?.currentItem?.status != .readyToPlay
+            if player == nil || failed {
+                let item=AVPlayerItem(url: track.audioUrl)
+                item.audioTimePitchAlgorithm = .timeDomain
+                player = AVPlayer(playerItem:item)
+                if let queuedMs { seekTo(queuedMs) } else { activeCue=nil }
+            }
+            failed = false; player?.playImmediately(atRate:speed); playing = true; loading = player?.currentItem?.status != .readyToPlay
         } catch { pause(); failed = true }
     }
     private var ready: Bool { player != nil && !failed && !loading }
@@ -34,8 +58,7 @@ private struct RosaryPlayerBar: View {
     private func backFifteen() {
         guard ready, let player, player.currentTime().seconds.isFinite else { return }
         let t=max(0,player.currentTime().seconds-15)
-        player.seek(to:CMTime(seconds:t,preferredTimescale:600), toleranceBefore:.zero,toleranceAfter:.zero)
-        activeCue=track.cues.lastIndex { $0.startMs <= Int(t*1000) }
+        seekTo(Int(t*1000))
     }
     var body: some View {
         VStack(spacing: 4) {
@@ -81,12 +104,16 @@ private struct RosaryPlayerBar: View {
         .overlay(RoundedRectangle(cornerRadius:30,style:.continuous).strokeBorder(AppTheme.tabBorder,lineWidth:1))
         .shadow(color:.black.opacity(0.2),radius:4,y:2).padding(.horizontal,16).padding(.vertical,6)
         .frame(maxWidth:.infinity)
-        .onReceive(Timer.publish(every: 0.3, on: .main, in: .common).autoconnect()) { _ in
+        .onChange(of: seekRequest) { request in
+            if let request,track.cues.indices.contains(request.cue) { seekTo(track.cues[request.cue].startMs) }
+        }
+        .onChange(of: speed) { rate in if playing { player?.rate=rate } }
+        .onReceive(Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()) { _ in
             guard playing, let player else { return }
             if player.currentItem?.status == .failed { pause(); failed = true; return }
             loading = player.currentItem?.status != .readyToPlay
             let seconds = player.currentTime().seconds
-            if seconds.isFinite { activeCue = track.cues.lastIndex { $0.startMs <= Int(seconds * 1000) } }
+            if !loading, seeking == nil, seconds.isFinite { activeCue = track.cues.lastIndex { $0.startMs <= Int(seconds * 1000) } }
         }
         .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { notification in
             guard let item = notification.object as? AVPlayerItem, item === player?.currentItem else { return }
@@ -415,6 +442,10 @@ struct PrayerDetailView: View {
     @State private var isShowingExpandedHeroImage = false
     @State private var activeCue: Int? = nil
     @State private var followMode = RosaryFollowMode()
+    @State private var seekRequest: RosarySeek?
+    @State private var speed: Float = 1
+    @GestureState private var draggingTranscript = false
+    @State private var browseToken: UUID?
     @Environment(\.accessibilityReduceMotion) private var reduceReaderMotion
     @State private var isShowingAccountRequired = false
 
@@ -481,16 +512,32 @@ struct PrayerDetailView: View {
         let candidatesLines = currentPrayer.narration?.language == locale.rawValue ? currentPrayer.narration?.lines ?? [] : []
         let rows = candidatesLines.allSatisfy { $0.start >= 0 && $0.end >= $0.start && $0.end <= raw.utf16.count } ? candidatesLines : []
         let followedCue = followMode.displayedCue(activeCue)
+        let scrollCue = draggingTranscript || browseToken != nil ? nil : followedCue
         return ScrollViewReader { proxy in
             VStack(spacing: 0) {
                 HStack {
                     FloatingBackButton(action: handleBack)
                     Spacer()
+                    if let track=currentPrayer.narration,track.language==locale.rawValue {
+                        let title=track.language=="pl" ? "Prędkość" : track.language=="es" ? "Velocidad" : "Playback speed"
+                        let numberLocale=Locale(identifier:track.language)
+                        Menu {
+                            Section(title) { Picker(title,selection:$speed) {
+                                ForEach([Float(0.75),1,1.25,1.5,2],id:\.self) { rate in
+                                    Text(rate.formatted(.number.locale(numberLocale))+"×").tag(rate)
+                                }
+                            } }
+                        } label: {
+                            HStack(spacing:5) { Image(systemName:"speedometer").foregroundStyle(AppTheme.tabActive)
+                                Text(speed.formatted(.number.locale(numberLocale))+"×").monospacedDigit()
+                            }.font(.subheadline.bold()).frame(minWidth:52,minHeight:44)
+                        }.accessibilityLabel(title).accessibilityValue(speed.formatted(.number.locale(numberLocale))+"×")
+                    }
                     if !sections.isEmpty {
                         Menu {
                             ForEach(sections.indices, id: \.self) { index in
                                 Button(sections[index].title) {
-                                    followMode.browse(at: activeCue)
+                                    browseToken=UUID()
                                     if rows.isEmpty { proxy.scrollTo(index, anchor: .top) }
                                     else if let i=rows.firstIndex(where: { $0.section==index }) { proxy.scrollTo(i,anchor:.top) }
                                 }
@@ -531,13 +578,19 @@ struct PrayerDetailView: View {
                             ForEach(rows.indices,id: \.self) { i in
                                 let line=rows[i]
                                 let active=followedCue != nil && line.cue==followedCue
-                                Text(line.title ?? RosarySection(title:"",start:line.start,end:line.end).text(in:raw))
+                                let phrase=Text(line.title ?? RosarySection(title:"",start:line.start,end:line.end).text(in:raw))
                                     .font(line.title == nil ? .body : .title2.bold())
                                     .fontWeight(active ? .semibold : nil).lineSpacing(5)
                                     .accessibilityAddTraits(line.title == nil ? [] : .isHeader)
                                     .accessibilityAddTraits(active ? .isSelected : [])
                                     .frame(maxWidth:.infinity,alignment:.leading).padding(6)
-                                    .background(active ? Color.white.opacity(0.17) : .clear).id(i)
+                                    .background(active ? Color.white.opacity(0.17) : .clear).contentShape(Rectangle())
+                                Group {
+                                    if let cue=line.cue, currentPrayer.narration?.cues.indices.contains(cue)==true {
+                                        Button { activeCue=cue; seekRequest=RosarySeek(cue:cue); browseToken=nil } label: { phrase }
+                                            .buttonStyle(.plain).accessibilityIdentifier("rosary-cue-\(cue)")
+                                    } else { phrase }
+                                }.id(i)
                             }
                         } else if sections.isEmpty {
                             Text(prayerText).font(.body).lineSpacing(5)
@@ -553,10 +606,15 @@ struct PrayerDetailView: View {
                     }.padding(.horizontal, 24).padding(.vertical, 16).frame(maxWidth: 680)
                     .frame(maxWidth: .infinity)
                 }
-                .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { drag in
-                    if abs(drag.translation.height) > abs(drag.translation.width) { followMode.browse(at: activeCue) }
-                })
-                .onChange(of: followedCue) { cue in
+                .clipped() // Keep transcript glyphs out of the player and home-indicator area.
+                .simultaneousGesture(DragGesture(minimumDistance: 12)
+                    .updating($draggingTranscript) { drag,state,_ in state=abs(drag.translation.height)>abs(drag.translation.width) }
+                    .onEnded { drag in if abs(drag.translation.height)>abs(drag.translation.width) { browseToken=UUID() } })
+                .task(id:browseToken) {
+                    guard browseToken != nil else { return }
+                    do { try await Task.sleep(nanoseconds:3_000_000_000); browseToken=nil } catch {}
+                }
+                .onChange(of: scrollCue) { cue in
                     if let cue, let i=rows.firstIndex(where: { $0.cue==cue }) {
                         // Without an anchor, already-visible phrases stay still.
                         withAnimation(reduceReaderMotion ? nil : .easeOut(duration:0.22)) { proxy.scrollTo(i) }
@@ -702,10 +760,10 @@ struct PrayerDetailView: View {
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .bottom) {
             if let track = currentPrayer.narration, track.language == locale.rawValue {
-                RosaryPlayerBar(track: track,activeCue:$activeCue,follow:$followMode.enabled).id(track.audioUrl)
+                RosaryPlayerBar(track: track,activeCue:$activeCue,follow:$followMode.enabled,seekRequest:seekRequest,speed:speed).id(track.audioUrl)
             }
         }
-        .onChange(of: currentPrayer.narration?.audioUrl) { _ in activeCue=nil; followMode=RosaryFollowMode() }
+        .onChange(of: currentPrayer.narration?.audioUrl) { _ in activeCue=nil; followMode=RosaryFollowMode(); seekRequest=nil; speed=1; browseToken=nil }
         .accountRequiredPrompt(isPresented: $isShowingAccountRequired) {
             await progressStore.setFavorite(true, itemType: .prayer, itemID: currentPrayer.id)
 
