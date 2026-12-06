@@ -9,6 +9,15 @@ describe('Web Home carousel', () => {
     TestBed.configureTestingModule({ imports: [HomePageComponent], providers: [{ provide: SanctuaryApiService, useValue: { getLiturgicalDay: (date: string) => of({date, rosaryPrayerSlug: 'rosary_joyful_mysteries'}), listSaints: () => of([]), getSleepStories: () => of([]) } }] });
   });
   afterEach(() => { localStorage.removeItem('sanctuary.web.featured-saint'); });
+  it('names the Daily Practices shelf in the selected language', () => {
+    const fixture = TestBed.createComponent(HomePageComponent);
+    for (const [language, heading] of [['en', 'Daily Practices'], ['es', 'Prácticas diarias'], ['pl', 'Codzienne praktyki']]) {
+      fixture.componentRef.setInput('currentLanguage', language);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.shelves().map(shelf => shelf.title)).toContain(heading);
+    }
+    fixture.destroy();
+  });
   it('requires HTTPS for remote sleep media', () => {
     expect(sleepMediaUrlAllowed('https://example.org/sleep-media/token')).toBe(true);
     expect(sleepMediaUrlAllowed('http://example.org/audio.mp3')).toBe(false);

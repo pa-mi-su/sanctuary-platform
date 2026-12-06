@@ -3,7 +3,6 @@ import SwiftUI
 struct SaintDetailView: View {
     let contentRepository: any ContentRepository
     let saint: Saint
-    var displayYear: Int? = nil
     var allowsRelatedNavigation: Bool = true
     var onClose: (() -> Void)? = nil
 
@@ -17,13 +16,11 @@ struct SaintDetailView: View {
     init(
         contentRepository: any ContentRepository,
         saint: Saint,
-        displayYear: Int? = nil,
         allowsRelatedNavigation: Bool = true,
         onClose: (() -> Void)? = nil
     ) {
         self.contentRepository = contentRepository
         self.saint = saint
-        self.displayYear = displayYear
         self.allowsRelatedNavigation = allowsRelatedNavigation
         self.onClose = onClose
     }
@@ -54,13 +51,6 @@ struct SaintDetailView: View {
     }
 
 
-    private var feastDateString: String {
-        let year = displayYear ?? Calendar.current.component(.year, from: Date())
-        let month = currentSaint.feastMonth
-        let day = currentSaint.feastDay
-        return localization.formatMonthDay(month: month, day: day, year: year)
-    }
-
     private func handleBack() {
         dismiss()
         onClose?()
@@ -79,54 +69,18 @@ struct SaintDetailView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         Text(displayName)
                             .font(AppTheme.rounded(46, weight: .bold))
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
                             .minimumScaleFactor(0.6)
                             .foregroundStyle(.white)
 
-                        HStack(spacing: 10) {
-                            Button {
-                                if progressStore.isAuthenticated {
-                                    Task {
-
-                                        await progressStore.setFavorite(!isFavorite, itemType: .saint, itemID: saint.id)
-
-                                    }
-                                } else {
-                                    isShowingAccountRequired = true
-                                }
-                            } label: {
-                                Image(systemName: isFavorite ? "heart.fill" : "heart")
-                                    .font(.title3)
-                                    .foregroundStyle(.white)
-                                    .frame(minWidth: 44, minHeight: 44)
-                                    .contentShape(Rectangle())
+                        DetailActionRow(kind: .saint, slug: currentSaint.slug, title: displayName, isFavorite: isFavorite) {
+                            if progressStore.isAuthenticated {
+                                Task { await progressStore.setFavorite(!isFavorite, itemType: .saint, itemID: saint.id) }
+                            } else {
+                                isShowingAccountRequired = true
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(localization.t(isFavorite ? "detail.savedFavorites" : "detail.addFavorites"))
-                            .accessibilityAddTraits(isFavorite ? .isSelected : [])
-                            .animation(.spring(response: 0.32, dampingFraction: 0.82), value: isFavorite)
-
-                            Spacer()
                         }
-
-                        ShareLink(item: SharedContentLink(kind: .saint, slug: currentSaint.slug).shareText(title: displayName)) {
-                            HStack(spacing: 10) {
-                                Image(systemName: "square.and.arrow.up")
-                                Text("Share")
-                            }
-                            .font(AppTheme.rounded(16, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 12)
-                            .background(AppTheme.cardBackgroundSoft)
-                            .overlay(
-                                Capsule()
-                                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                            )
-                            .clipShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-
-                        detailMetaChip(icon: "calendar", text: "\(localization.t("detail.feastDate")): \(feastDateString)")
                     }
                     .padding(20)
                     .appGlassCard(cornerRadius: 28)
@@ -198,24 +152,6 @@ struct SaintDetailView: View {
         }
     }
 
-    private func detailMetaChip(icon: String, text: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(AppTheme.glowGold)
-            Text(text)
-                .font(AppTheme.rounded(15, weight: .medium))
-                .foregroundStyle(.white.opacity(0.9))
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(AppTheme.cardBackgroundSoft)
-        .overlay(
-            Capsule()
-                .stroke(Color.white.opacity(0.1), lineWidth: 1)
-        )
-        .clipShape(Capsule())
-    }
 
     private var imageURL: URL? {
         currentSaint.imageURL
