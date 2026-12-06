@@ -1,6 +1,10 @@
 package app.sanctuary.android
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
@@ -43,6 +47,26 @@ class GuidedRosaryReaderTest {
         show(prayer.copy(body=opening,readingSections=listOf(RosarySection("Broken",0,9999))))
         compose.onNodeWithText(opening).assertIsDisplayed()
         compose.onNodeWithText("Contents").assertDoesNotExist()
+    }
+
+    @Test fun narrowReaderKeepsSpeedAndContentsReachableAtLargeTextSize() {
+        val detail = prayer.copy(narration = app.sanctuary.android.data.RosaryNarration("unused", "en", emptyList()))
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                val speed = androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+                Box(Modifier.width(320.dp)) {
+                    GuidedRosaryReader(detail, false, false, {}, {}, false, {}, {},
+                        speed = speed.floatValue, onSpeed = { speed.floatValue = it })
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Playback speed: 1×").performClick()
+        compose.onNodeWithText("1.25×").performClick()
+        compose.onNodeWithContentDescription("Playback speed: 1.25×").assertIsDisplayed()
+        compose.onNodeWithText("Contents").performClick()
+        compose.onNodeWithText("Closing prayers").performClick()
+        compose.onNodeWithText(closing).assertIsDisplayed()
     }
 
     @Test fun playbackDockPlaysPausesRewindsAndTogglesFollow() {

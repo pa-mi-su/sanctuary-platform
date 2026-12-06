@@ -54,6 +54,12 @@ class SanctuaryStrings(
         return ym.atDay(1).format(formatter)
     }
 
+    fun formatFeastDate(month: Int, day: Int): String? {
+        val date = try { java.time.MonthDay.of(month, day) } catch (_: java.time.DateTimeException) { return null }
+        val pattern = if (language == AppLanguage.English) "MMM d" else "d MMM"
+        return t("detail.feastDate") + ": " + date.format(DateTimeFormatter.ofPattern(pattern, language.locale))
+    }
+
     fun formatMonthDayYear(date: LocalDate): String {
         val formatter = DateTimeFormatter.ofPattern("MMMM d, yyyy", language.locale)
         return date.format(formatter)
@@ -386,6 +392,7 @@ class SanctuaryStrings(
         "reminders.manage.change" to "Change time",
         "detail.duration" to "Duration",
             "detail.days" to "days",
+            "detail.feastDate" to "Feast date",
             "detail.startDate" to "Start",
             "detail.endDate" to "End",
             "notifications.title" to "Notifications",
@@ -778,6 +785,7 @@ class SanctuaryStrings(
         "reminders.manage.change" to "Cambiar hora",
         "detail.duration" to "Duración",
             "detail.days" to "días",
+            "detail.feastDate" to "Fecha de la fiesta",
             "detail.startDate" to "Inicio",
             "detail.endDate" to "Fin",
             "notifications.title" to "Notificaciones",
@@ -1170,6 +1178,7 @@ class SanctuaryStrings(
         "reminders.manage.change" to "Zmień godzinę",
         "detail.duration" to "Czas trwania",
             "detail.days" to "dni",
+            "detail.feastDate" to "Data wspomnienia",
             "detail.startDate" to "Początek",
             "detail.endDate" to "Koniec",
             "notifications.title" to "Powiadomienia",

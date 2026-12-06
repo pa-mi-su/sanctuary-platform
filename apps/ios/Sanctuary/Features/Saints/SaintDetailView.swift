@@ -53,11 +53,6 @@ struct SaintDetailView: View {
         currentSaint.prayersByLocale[locale] ?? currentSaint.prayersByLocale[.en] ?? []
     }
 
-    private var feastLabel: String {
-        currentSaint.feastLabelByLocale[locale]
-            ?? currentSaint.feastLabelByLocale[.en]
-            ?? ""
-    }
 
     private var feastDateString: String {
         let year = displayYear ?? Calendar.current.component(.year, from: Date())
@@ -99,22 +94,15 @@ struct SaintDetailView: View {
                                     isShowingAccountRequired = true
                                 }
                             } label: {
-                                HStack(spacing: 10) {
-                                    Image(systemName: isFavorite ? "heart.fill" : "heart")
-                                    Text(isFavorite ? localization.t("detail.savedFavorites") : localization.t("detail.addFavorites"))
-                                }
-                                .font(AppTheme.rounded(16, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 12)
-                                .background(isFavorite ? AnyShapeStyle(AppTheme.primaryButtonGradient) : AnyShapeStyle(AppTheme.cardBackgroundSoft))
-                                .overlay(
-                                    Capsule()
-                                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                                )
-                                .clipShape(Capsule())
+                                Image(systemName: isFavorite ? "heart.fill" : "heart")
+                                    .font(.title3)
+                                    .foregroundStyle(.white)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(localization.t(isFavorite ? "detail.savedFavorites" : "detail.addFavorites"))
+                            .accessibilityAddTraits(isFavorite ? .isSelected : [])
                             .animation(.spring(response: 0.32, dampingFraction: 0.82), value: isFavorite)
 
                             Spacer()
@@ -138,12 +126,7 @@ struct SaintDetailView: View {
                         }
                         .buttonStyle(.plain)
 
-                        VStack(alignment: .leading, spacing: 10) {
-                            detailMetaChip(icon: "calendar", text: "\(localization.t("detail.feastDate")): \(feastDateString)")
-                            if !feastLabel.isEmpty {
-                                detailMetaChip(icon: "sparkles", text: feastLabel)
-                            }
-                        }
+                        detailMetaChip(icon: "calendar", text: "\(localization.t("detail.feastDate")): \(feastDateString)")
                     }
                     .padding(20)
                     .appGlassCard(cornerRadius: 28)

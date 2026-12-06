@@ -502,6 +502,38 @@ struct PrayerDetailView: View {
         ["rosary_joyful_mysteries", "rosary_sorrowful_mysteries", "rosary_glorious_mysteries", "rosary_luminous_mysteries"].contains(currentPrayer.slug)
     }
 
+    @ViewBuilder
+    private func readerMenus(_ sections: [RosarySection], contents: String, jump: @escaping (Int) -> Void) -> some View {
+        if let track=currentPrayer.narration,track.language==locale.rawValue {
+            let title=track.language=="pl" ? "Prędkość" : track.language=="es" ? "Velocidad" : "Playback speed"
+            let numberLocale=Locale(identifier:track.language)
+            Menu {
+                Section(title) { Picker(title,selection:$speed) {
+                    ForEach([Float(0.75),1,1.25,1.5,2],id:\.self) { rate in
+                        Text(rate.formatted(.number.locale(numberLocale))+"×").tag(rate)
+                    }
+                } }
+            } label: {
+                HStack(spacing:7) { Image(systemName:"speedometer").font(.title2.weight(.semibold)).foregroundStyle(AppTheme.tabActive)
+                    Text(speed.formatted(.number.locale(numberLocale))+"×").monospacedDigit()
+                }.font(.title3.weight(.semibold)).frame(minWidth:60,minHeight:48)
+            }.accessibilityIdentifier("rosary-speed").accessibilityLabel(title).accessibilityValue(speed.formatted(.number.locale(numberLocale))+"×")
+        }
+        if !sections.isEmpty {
+            Menu {
+                ForEach(sections.indices, id: \.self) { index in
+                    Button(sections[index].title) {
+                        jump(index)
+                    }
+                }
+            } label: {
+                Label { Text(contents).font(.title3.weight(.semibold)) } icon: {
+                    Image(systemName:"list.bullet").font(.title2.weight(.semibold))
+                }.frame(minWidth:44,minHeight:48)
+            }.accessibilityLabel(contents).accessibilityIdentifier("rosary-contents")
+        }
+    }
+
     private var guidedReader: some View {
         let raw = currentPrayer.bodyByLocale[locale] ?? currentPrayer.bodyByLocale[.en] ?? ""
         let candidates = currentPrayer.readingSections ?? []
@@ -514,37 +546,18 @@ struct PrayerDetailView: View {
         let followedCue = followMode.displayedCue(activeCue)
         let scrollCue = draggingTranscript || browseToken != nil ? nil : followedCue
         return ScrollViewReader { proxy in
-            VStack(spacing: 0) {
-                HStack {
+            let jump: (Int) -> Void = { index in
+                browseToken = UUID()
+                if rows.isEmpty { proxy.scrollTo(index, anchor: .top) }
+                else if let i = rows.firstIndex(where: { $0.section == index }) { proxy.scrollTo(i, anchor: .top) }
+            }
+            return VStack(spacing: 0) {
+                HStack(alignment: .top) {
                     FloatingBackButton(action: handleBack)
-                    Spacer()
-                    if let track=currentPrayer.narration,track.language==locale.rawValue {
-                        let title=track.language=="pl" ? "Prędkość" : track.language=="es" ? "Velocidad" : "Playback speed"
-                        let numberLocale=Locale(identifier:track.language)
-                        Menu {
-                            Section(title) { Picker(title,selection:$speed) {
-                                ForEach([Float(0.75),1,1.25,1.5,2],id:\.self) { rate in
-                                    Text(rate.formatted(.number.locale(numberLocale))+"×").tag(rate)
-                                }
-                            } }
-                        } label: {
-                            HStack(spacing:5) { Image(systemName:"speedometer").foregroundStyle(AppTheme.tabActive)
-                                Text(speed.formatted(.number.locale(numberLocale))+"×").monospacedDigit()
-                            }.font(.subheadline.bold()).frame(minWidth:52,minHeight:44)
-                        }.accessibilityLabel(title).accessibilityValue(speed.formatted(.number.locale(numberLocale))+"×")
-                    }
-                    if !sections.isEmpty {
-                        Menu {
-                            ForEach(sections.indices, id: \.self) { index in
-                                Button(sections[index].title) {
-                                    browseToken=UUID()
-                                    if rows.isEmpty { proxy.scrollTo(index, anchor: .top) }
-                                    else if let i=rows.firstIndex(where: { $0.section==index }) { proxy.scrollTo(i,anchor:.top) }
-                                }
-                            }
-                        } label: {
-                            Label(contents, systemImage: "list.bullet").font(.subheadline.bold()).frame(minHeight: 44)
-                        }
+                    Spacer(minLength: 4)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) { readerMenus(sections, contents: contents, jump: jump) }.fixedSize(horizontal: true, vertical: false)
+                        VStack(alignment: .trailing, spacing: 0) { readerMenus(sections, contents: contents, jump: jump) }
                     }
                 }.padding(.horizontal, 18)
                 ScrollView {
