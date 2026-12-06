@@ -405,6 +405,25 @@
                 <p class="muted">{{ parentNovena['title'] }} · {{ editorTitle() }}</p>
               }
               <form #contentForm="ngForm" (ngSubmit)="reviewPublish()" class="editor">
+                <!-- Shared by Stories and guided Rosaries: identical order, player and removal affordance. -->
+                <ng-template #narrationControls let-lang>
+                  <label>Upload or replace narration (MP3/M4A, up to 64 MB)<input
+                    type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,.mp3,.m4a"
+                    [disabled]="uploading() || busy()" (change)="uploadSleepMedia($event, 'audio', lang)" /></label>
+                  @if (uploading()) { <p role="status">Uploading private media…</p> }
+                  @if (values[lang ? 'audio_media_id_' + lang : 'audio_media_id']) {
+                    @if (lang) { <strong>Recording attached · {{ lang.toUpperCase() }}</strong> }
+                    @if ((lang ? rosaryPreviewUrl() : sleepPreview()?.audioUrl); as url) {
+                      <audio controls preload="metadata" [src]="url" aria-label="Narration preview" (error)="lang && rosaryPreviewFailed.set(true)"></audio>
+                    }
+                    @if (lang && rosaryPreviewFailed()) {
+                      <button type="button" class="subtle" (click)="previewRosaryAudio()">Retry recording preview</button>
+                    }
+                    <button type="button" class="subtle" (click)="lang ? removeRosaryAudio() : removeSleepAudio()">Remove recording</button>
+                  } @else {
+                    <p>{{lang ? 'Audio not attached · ' + lang.toUpperCase() : 'Audio not attached. Everything else can be saved as a members-only Coming soon preview.'}}</p>
+                  }
+                </ng-template>
                 @if (entity === 'sleep-stories') {
                   <section class="panel sleep-admin-media">
                     <h2>Cover & recording</h2>
@@ -454,30 +473,7 @@
                         [disabled]="uploading() || busy()"
                         (change)="uploadSleepMedia($event, 'cover')"
                     /></label>
-                    <label
-                      >Upload or replace narration (MP3/M4A, up to 64 MB)<input
-                        type="file"
-                        accept="audio/mpeg,audio/mp4,audio/x-m4a,.mp3,.m4a"
-                        [disabled]="uploading() || busy()"
-                        (change)="uploadSleepMedia($event, 'audio')"
-                    /></label>
-                    @if (uploading()) {
-                      <p role="status">Uploading private media…</p>
-                    }
-                    @if (sleepPreview()?.audioUrl) {
-                      <audio controls preload="metadata" [src]="sleepPreview()!.audioUrl"></audio>
-                    }
-                    @if (values['audio_media_id']) {
-                      <button type="button" class="subtle" (click)="removeSleepAudio()">
-                        Remove recording
-                      </button>
-                    }
-                    @if (!values['audio_media_id']) {
-                      <p>
-                        Audio not attached. Everything else can be saved as a members-only Coming
-                        soon preview.
-                      </p>
-                    }
+                    <ng-container [ngTemplateOutlet]="narrationControls"></ng-container>
                     <details>
                       <summary>Preview description & transcript</summary>
                       <h3>{{ editorTitle() }}</h3>
@@ -618,7 +614,7 @@
                           type="button"
                           [class.selected]="language === lang[0]"
                           [attr.aria-pressed]="language === lang[0]"
-                          (click)="language = lang[0]"
+                          (click)="changeEditorLanguage(lang[0])"
                         >
                           {{ lang[1] }}
                         </button>
@@ -673,7 +669,7 @@
                     }
                   </div>
                   @if (isGuidedRosary()) {
-                    <section class="panel" aria-label="Rosary narration">
+                    <section class="panel sleep-admin-media" aria-label="Rosary narration">
                       <h3>Narration · {{ language.toUpperCase() }}</h3>
                       @if (rosaryEditions; as editions) {
                         <label>Availability · {{ language.toUpperCase() }}
@@ -690,69 +686,17 @@
                           @if (editions[language].pending) { A private draft is saved. }
                         </p>
                       }
-                      <p>The transcript above is the text readers see. Record the spoken prayers through the final Sign of the Cross;
-                        the Scripture references at the end are for readers. If the words change, check the recording before saving.</p>
-                      <label>{{ values['audio_media_id_' + language] ? 'Replace narration' : 'Upload narration' }} (MP3/M4A, up to 64 MB)
-                        <input type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,.mp3,.m4a"
-                          (change)="uploadSleepMedia($event, 'audio', language)" [disabled]="busy() || uploading()" />
-                      </label>
-                      @if (values['audio_media_id_' + language]) {
-                        <div class="button-row">
-                          <button type="button" (click)="previewRosaryAudio()" [disabled]="busy()">Preview recording</button>
-                          <button type="button" (click)="removeRosaryAudio()" [disabled]="busy()">Remove recording for {{ language.toUpperCase() }}</button>
-                        </div>
-                        @if (!rosaryEditions) {
-                          <label><input type="checkbox" #published [checked]="rosaryPublished()" (change)="toggleRosaryPublication(published.checked)">
-                            Publish this recording to listeners when saved</label>
-                        }
-                        @if (rosaryPreviewUrl(); as url) {
-                          <audio #preview controls preload="metadata" [src]="url"></audio>
-                          @if (rosaryEditions) {
-                            <details><summary>Sync the transcript to this recording</summary>
-                              <p>Keep the written prayers. Match their phrases to the recording, then check uncertain matches. Scripture references at the end remain read-only.</p>
-                              @if (timingReview()?.state === 'processing') {
-                                <p>Processing. You can return later; the same recording and language reuse the same job.</p>
-                                <button type="button" (click)="suggestTimings(false)" [disabled]="busy()">Check progress</button>
-                              } @else {
-                                <button type="button" (click)="suggestTimings(true)" [disabled]="busy()">Generate timings with Amazon Transcribe (AWS charges apply)</button>
-                                <label>Or import local word timestamps (JSON, no transcription charge)
-                                  <input type="file" accept=".json" #wordFile (change)="wordFile.files?.[0] && suggestTimings(false,wordFile.files![0])">
-                                </label>
-                              }
-                              @if (timingReview(); as result) { @if (result.state==='ready') {
-                                <label><input type="checkbox" [checked]="showAllTimings" (change)="showAllTimings=!showAllTimings"> Show all phrases, including confident matches</label>
-                                @for (s of result.suggestions; track $index) { @if(s.review || showAllTimings) {
-                                  <p>{{ $index+1 }} · {{ s.heading }} {{s.bead}} — {{s.text}}</p>
-                                  <label>Start (seconds) <input type="number" min="0" step=".001" [value]="s.startMs===null?'':s.startMs/1000" #stamp (change)="s.startMs=stamp.value===''?null:Math.round(stamp.valueAsNumber*1000);s.review=true"></label>
-                                  <button type="button" [disabled]="s.startMs===null" (click)="preview.currentTime=s.startMs!/1000;preview.play()">Listen here</button>
-                                  <button type="button" (click)="s.startMs=Math.round(preview.currentTime*1000);s.review=true">Use playhead</button>
-                                  <button type="button" [disabled]="s.startMs===null" (click)="s.review=false">Confirm phrase</button>
-                                } }
-                                <button type="button" [disabled]="!canApplySuggestions(preview)" (click)="useSuggestions(preview)">Attach reviewed timings</button>
-                                <p>Starts must be in order and within the recording. Attaching does not publish.</p>
-                              } }
-                            </details>
-                          }
-                          <details><summary>Mark paragraphs manually (optional)</summary>
-                            <p>Play the preview. Mark the start of each spoken paragraph as you hear it, including each repeated Hail Mary. The Scripture reference list is not spoken.</p>
-                            <p>{{ timingStarts().length }} / {{ spokenParagraphs().length }} marked.
-                              {{ spokenParagraphs()[timingStarts().length] }}</p>
-                            <button type="button" (click)="markTime(preview)">Mark at playhead</button>
-                            <button type="button" (click)="undoMark()" [disabled]="!timingStarts().length">Undo last mark</button>
-                            <button type="button" (click)="applyRosaryTimings()" [disabled]="!timingStarts().length || timingStarts().length !== spokenParagraphs().length">Verify timings and enable playback</button>
-                          </details>
-                        }
-                        @if (rosaryPublished() && values['playback_' + language]?.includes('|')) {
-                          <p>Follow-along timings attached. Editing the transcript invalidates them.</p>
-                        }
-                      } @else { <p>No recording attached for this language.
-                        @if (rosaryEditions) { Choose Coming soon to share just the transcript. }
-                      </p> }
-                      @if (rosaryEditions) {
-                        <p>Save using the button at the bottom. Timings are optional.</p>
-                      } @else {
-                        <p>Save the entry to apply changes for this language. Without verified timings, listeners can play the recording and read at their own pace.</p>
+                      <ng-container [ngTemplateOutlet]="narrationControls" [ngTemplateOutletContext]="{$implicit: language}"></ng-container>
+                      @if (!rosaryEditions && values['audio_media_id_'+language]) {
+                        <label><input type="checkbox" #published [checked]="rosaryPublished()" (change)="toggleRosaryPublication(published.checked)">
+                          Publish this recording to listeners when saved</label>
                       }
+                      <details>
+                        <summary>Preview description & transcript</summary>
+                        <h3>{{ values['title_' + language] }}</h3>
+                        <p>{{ values['note_' + language] }}</p>
+                        <div class="sleep-admin-transcript">{{ values['body_' + language] }}</div>
+                      </details>
                     </section>
                   }
                   @if (creating && entity === 'novenas') {

@@ -308,6 +308,7 @@ describe('Admin workspace behavior', () => {
     const upload=component.uploadSleepMedia({target:{files:[new File(['ID3test'],'voz.mp3')],value:'selected'}} as unknown as Event,'audio','es');
     await Promise.resolve();
     http.expectOne(base+'/rosary-media/audio').flush({id:asset}); await upload;
+    http.expectOne(base+'/rosary-editions/'+slug+'/es/preview').flush({audioUrl:'https://example.org/spanish'});
     component.values!['body_pl']='Unsaved Polish edit';
     component.tags='rosary, mary';
     for(const action of ['draft','coming_soon','published','archived'] as const) {
@@ -336,6 +337,29 @@ describe('Admin workspace behavior', () => {
     http.expectNone(base+'/content/prayers/'+slug);
   });
 
+  it('opens the saved recording without a preview click, and ignores tickets from the previous language', async () => {
+    const slug='rosary_glorious_mysteries', empty={version:'',draft:null,pending:false,hasLive:false};
+    const edition=(id:string)=>({...empty,status:'published',hasLive:true,draft:{asset:id,body:'Amen.',playback:id+'|approved-timings'}});
+    component.entity='prayers';
+    const opening=component.edit({id:slug}); await Promise.resolve();
+    http.expectOne(base+'/content/prayers/'+slug).flush({values:{id:slug,slug,category:'rosary'},version:'v',links:{tags:[]},
+      rosaryEditions:{en:edition('en-id'),es:edition('es-id'),pl:empty}});
+    await opening;
+    expect(component.rosaryStatus()).toBe('published');
+    const en=http.expectOne(base+'/rosary-editions/'+slug+'/en/preview');
+    component.changeEditorLanguage('es');
+    const es=http.expectOne(base+'/rosary-editions/'+slug+'/es/preview');
+    es.flush({audioUrl:'https://example.org/es.mp3'}); en.flush({audioUrl:'https://example.org/en.mp3'});
+    await new Promise(resolve=>setTimeout(resolve,0));
+    expect(component.rosaryPreviewUrl()).toBe('https://example.org/es.mp3');
+    expect(component.isDirty()).toBe(false);
+    component.removeRosaryAudio();
+    expect(component.rosaryPreviewUrl()).toBe('');
+    expect(component.rosaryStatus()).toBe('coming_soon');
+    expect(component.values!['playback_en']).toBe('en-id|approved-timings');
+    component.changeEditorLanguage('pl'); expect(component.rosaryPreviewUrl()).toBe('');
+  });
+
   it('edits a Rosary transcript and attaches, previews, or removes audio in only the selected language', async () => {
     component.entity = 'prayers';
     component.values = {category: 'rosary', slug: 'rosary_joyful_mysteries', audio_media_id_en: 'original', body_es: 'Recemos.'};
@@ -362,18 +386,6 @@ describe('Admin workspace behavior', () => {
     expect(component.rosaryPublished()).toBe(false);
     component.toggleRosaryPublication(true);
     expect(component.rosaryPublished()).toBe(true);
-    component.values['body_es'] = 'Uno.\n\nDos.\n\nPasajes bíblicos para meditar:\nLc 1';
-    const audio = { duration: 6, currentTime: 0 } as HTMLAudioElement;
-    component.markTime(audio);
-    component.markTime(audio); // no duplicate starts
-    expect(component.timingStarts()).toEqual([0]);
-    audio.currentTime = 2;
-    component.markTime(audio);
-    expect(component.timingStarts()).toEqual([0,2000]);
-    await component.applyRosaryTimings();
-    expect(component.values['playback_es']).toMatch(/\|[a-f0-9]{64}\|0,2000$/);
-    component.values['body_es'] = 'Recemos.';
-    expect(component.timingStarts()).toEqual([]);
     component.language = 'en'; expect(component.rosaryPreviewUrl()).toBe('');
     component.language = 'es'; component.removeRosaryAudio();
     expect(component.values['audio_media_id_en']).toBe('original');

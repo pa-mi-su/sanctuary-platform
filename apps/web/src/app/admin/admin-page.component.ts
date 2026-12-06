@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { AdminMessagesComponent } from './admin-messages.component';
 import { FormsModule } from '@angular/forms';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpBackend, HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { SANCTUARY_API_BASE_URL } from '../core/api/sanctuary-api.config';
@@ -29,12 +29,11 @@ export const ADMIN_IDLE_MS = 8 * 60 * 60_000;
 @Component({
   selector: 'app-admin-page',
   standalone: true,
-  imports: [FormsModule, DatePipe, AdminInputComponent, AdminMessagesComponent],
+  imports: [FormsModule, DatePipe, NgTemplateOutlet, AdminInputComponent, AdminMessagesComponent],
   templateUrl: './admin-page.component.html',
   styleUrl: './admin-page.component.scss',
 })
 export class AdminPageComponent implements OnInit, OnDestroy {
-  readonly Math = Math;
   // Admin session credentials are HttpOnly, scoped to /admin-api, never in browser storage/URLs.
   private readonly http = new HttpClient(inject(HttpBackend));
   private readonly origin = inject(SANCTUARY_API_BASE_URL);
@@ -55,44 +54,6 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     return this.entity === 'prayers' && this.values?.['category'] === 'rosary' &&
       /^rosary_(joyful|sorrowful|glorious|luminous)_mysteries$/.test(this.values['slug']);
   }
-  // Timing marks belong to the exact row, language, recording and transcript being previewed.
-  private marks: {row: Row; lang: string; asset: string; body: string; starts: number[]} | null = null;
-  private alignment: {row:Row;lang:string;asset:string;body:string;state:string;
-    suggestions:{text:string;heading:string;bead:string;startMs:number|null;review:boolean}[]} | null=null;
-  showAllTimings=false;
-  timingReview() {
-    const a=this.alignment;
-    return a && a.row===this.values && a.lang===this.language && a.asset===a.row['audio_media_id_'+a.lang] && a.body===a.row['body_'+a.lang] ? a : null;
-  }
-  async suggestTimings(start:boolean,file?:File) {
-    const row=this.values,lang=this.language; if(!row || !this.rosaryEditions) return;
-    const asset=row['audio_media_id_'+lang],body=row['body_'+lang];
-    await this.run(async()=>{
-      let payload:any={audioId:asset,body,start};
-      if(file) {
-        if(file.size>4000000) throw new Error('Word timing file is too large.');
-        payload={audioId:asset,body,words:JSON.parse(await file.text())};
-      }
-      const result=await this.api('POST','/rosary-editions/'+encodeURIComponent(row['slug'])+'/'+lang+(file?'/align':'/timings'),payload);
-      if(this.values!==row || this.language!==lang || row['body_'+lang]!==body || row['audio_media_id_'+lang]!==asset) return;
-      this.alignment={row,lang,asset,body,state:result.state,suggestions:result.suggestions??[]};
-      this.showAllTimings=false;
-    });
-  }
-  canApplySuggestions(audio:HTMLAudioElement) {
-    const a=this.timingReview(); let prev=-1;
-    return !!a?.suggestions.length && Number.isFinite(audio.duration) && a.suggestions.every(s=>{
-      if(s.review || s.startMs===null || !Number.isSafeInteger(s.startMs) || s.startMs<=prev || s.startMs>=audio.duration*1000) return false;
-      prev=s.startMs;return true;
-    });
-  }
-  async useSuggestions(audio:HTMLAudioElement) {
-    const a=this.timingReview(); if(!a || !this.canApplySuggestions(audio)) return;
-    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(a.body))),b=>b.toString(16).padStart(2,'0')).join('');
-    if(a!==this.timingReview() || !this.canApplySuggestions(audio))return;
-    a.row['playback_'+a.lang]=a.asset+'|'+hash+'|p:'+a.suggestions.map(s=>s.startMs).join(',');
-    this.message.set('Follow-along timings attached. Choose availability and save below.');
-  }
   rosaryPublished() {
     const row = this.values, lang = this.language;
     return !!row?.['audio_media_id_' + lang] && String(row['playback_' + lang] || '').split('|')[0] === row['audio_media_id_' + lang];
@@ -100,55 +61,41 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   toggleRosaryPublication(enabled: boolean) {
     if (this.values) this.values['playback_' + this.language] = enabled ? this.values['audio_media_id_' + this.language] : null;
   }
-  spokenParagraphs() {
-    const text = String(this.values?.['body_' + this.language] ?? '').replace(/\r\n/g,'\n').trim();
-    const result: string[] = [];
-    for (const part of text.split(/\n[ \t]*\n+/).map(p => p.trim()).filter(Boolean)) {
-      if (/^(Scripture for meditation:|Pasajes bíblicos para meditar:|Pismo Święte do rozważania:)/.test(part)) break;
-      result.push(part);
-    }
-    return result;
-  }
-  timingStarts() {
-    const m = this.marks, r = this.values, l = this.language;
-    return m && m.row === r && m.lang === l && m.body === r?.['body_' + l] && m.asset === r?.['audio_media_id_' + l] ? m.starts : [];
-  }
-  markTime(audio: HTMLAudioElement) {
-    if (!this.values || !Number.isFinite(audio.duration) || audio.currentTime >= audio.duration) return;
-    const starts = this.timingStarts(), ms = Math.round(audio.currentTime * 1000);
-    if (starts.length >= this.spokenParagraphs().length || (starts.length && ms <= starts[starts.length-1])) return;
-    this.marks = { row: this.values, lang: this.language, asset: this.values['audio_media_id_' + this.language],
-      body: this.values['body_' + this.language], starts: [...starts,ms] };
-  }
-  undoMark() { this.timingStarts().pop(); }
-  async applyRosaryTimings() {
-    const marks = this.marks, starts = [...this.timingStarts()];
-    if (!marks || !starts.length || starts.length !== this.spokenParagraphs().length) return;
-    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(marks.body))),
-      b => b.toString(16).padStart(2,'0')).join('');
-    if (this.marks !== marks || this.timingStarts().length !== starts.length) return;
-    marks.row['playback_' + marks.lang] = [marks.asset,hash,starts.join(',')].join('|');
-    this.message.set('Verified timings attached. Save the entry to publish them.');
-  }
   rosaryPreviewUrl() {
     const p = this.rosaryPreview();
     return p && p.row === this.values && p.lang === this.language && p.id === this.values?.['audio_media_id_' + p.lang] ? p.url : '';
   }
+  private previewRequest = 0;
+  readonly rosaryPreviewFailed = signal(false);
+  changeEditorLanguage(lang: string) {
+    if (this.language === lang) return;
+    this.language = lang;
+    if (this.isGuidedRosary()) void this.previewRosaryAudio();
+  }
   async previewRosaryAudio() {
+    const request = ++this.previewRequest;
+    this.rosaryPreview.set(null);
+    this.rosaryPreviewFailed.set(false);
     if (!this.values || !this.isGuidedRosary()) return;
     const row = this.values, lang = this.language, id = row['audio_media_id_' + lang];
     if (!id) return;
-    await this.run(async () => {
+    const current = () => request === this.previewRequest && row === this.values && lang === this.language && row['audio_media_id_' + lang] === id;
+    try {
       const path = this.rosaryEditions ? '/rosary-editions/'+encodeURIComponent(row['slug'])+'/'+lang+'/preview' : '/sleep-media/preview';
       const result = await this.api('POST', path, { audioId: id });
-      if (row === this.values && lang === this.language && row['audio_media_id_' + lang] === id)
+      if (current()) {
         this.rosaryPreview.set({ row, lang, id, url: result.audioUrl });
-    });
+        this.rosaryPreviewFailed.set(!result.audioUrl);
+      }
+    } catch {
+      if (current()) this.rosaryPreviewFailed.set(true);
+    }
   }
   removeRosaryAudio() {
     if (!this.values || !this.isGuidedRosary()) return;
     this.toggleRosaryPublication(false);
     this.values['audio_media_id_' + this.language] = null;
+    if (this.rosaryEditions && this.rosaryStatus() === 'published') this.values['rosary_status_'+this.language] = 'coming_soon';
     this.rosaryPreview.set(null);
   }
   rosaryEditions: Record<string,RosaryEditor> | null = null;
@@ -197,7 +144,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     editors[lang]=result;
     this.applyEdition(row,lang,result.draft);
     this.applyEdition(saved.values,lang,result.draft);
-    row['rosary_status_'+lang]=saved.values['rosary_status_'+lang]=action==='archived'?'archived':'draft';
+    row['rosary_status_'+lang]=saved.values['rosary_status_'+lang]=result.status ?? action;
     for(const other of Object.keys(editors).filter(l=>l!==lang)) {
       for(const prefix of ['body_','audio_media_id_','playback_','rosary_status_']) {
         const key=prefix+other;
@@ -882,7 +829,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     }
     for(const [lang, editor] of Object.entries(this.rosaryEditions ?? {})) {
       if(editor.draft) this.applyEdition(this.values!,lang,editor.draft);
-      this.values!['rosary_status_'+lang]=editor.status==='archived'?'archived':'draft';
+      this.values!['rosary_status_'+lang]=editor.status ?? 'draft';
     }
     this.version = result['version'];
     this.editingId = String(this.values!['id']);
@@ -892,6 +839,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     this.newDays = [];
     this.language = 'en';
     this.capture();
+    if (this.isGuidedRosary()) void this.previewRosaryAudio();
     if (this.entity === 'sleep-stories')
       setTimeout(() => {
         void this.refreshSleepPreview();
@@ -1219,7 +1167,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       if (rosaryLanguage) {
         values['playback_' + rosaryLanguage] = null;
         values['audio_media_id_' + rosaryLanguage] = result.id;
-        this.rosaryPreview.set(null);
+        if (this.language === rosaryLanguage) void this.previewRosaryAudio();
         this.message.set('Recording uploaded for ' + rosaryLanguage.toUpperCase() + '. Preview it, then save the entry to attach it.');
         return;
       }
