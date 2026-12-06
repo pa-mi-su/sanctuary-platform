@@ -15,6 +15,13 @@ it('renders only transfer notes in the dated previews and keeps feast labels in 
     noSaintsCopy: '', selectedSameAsTodayCopy: '' };
   for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
   fixture.detectChanges();
+  fixture.componentRef.setInput('selectedSaintHeadline', epiphany);
+  fixture.detectChanges();
+  const feature = fixture.nativeElement.querySelector('.devotional-feature') as HTMLButtonElement;
+  const open = vi.spyOn(fixture.componentInstance.openSaint, 'emit');
+  feature.click();
+  expect(open).toHaveBeenCalledWith(epiphany);
+  expect(feature.textContent).toContain(epiphany.name);
   const previews = fixture.nativeElement.querySelectorAll('.preview-item__body');
   expect(previews[0].textContent).toContain(andrew.name);
   expect(previews[0].textContent).not.toContain(andrew.feastLabel);

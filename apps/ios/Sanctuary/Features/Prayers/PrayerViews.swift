@@ -571,7 +571,7 @@ struct PrayerDetailView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 24) {
                         if let imageURL {
-                            PrayerHeroImage(url: imageURL).accessibilityHidden(true)
+                            DevotionalArtwork(url: imageURL)
                         }
                         Text(title).font(.largeTitle.bold())
                             .multilineTextAlignment(.center)

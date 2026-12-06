@@ -1,3 +1,22 @@
+.detail-modal.reading-page {
+  inset: 0; transform: none; width: auto; max-height: none; border: 0;
+  border-radius: 0; box-shadow: none; backdrop-filter: none; box-sizing: border-box;
+  background: linear-gradient(158deg, #204454, #102c3b 42%, #071b26);
+  padding: max(3.5rem, env(safe-area-inset-top)) max(1.25rem, calc((100% - 68ch) / 2)) max(2rem, env(safe-area-inset-bottom));
+  .about-header { justify-content: center; text-align: center; margin: 1rem 0; }
+  .about-header h2 { font-size: clamp(1.75rem, 5vw, 2.75rem); overflow-wrap: anywhere; }
+  .close-button { position: absolute; inset-block-start: max(.5rem, env(safe-area-inset-top)); inset-inline-end: 1rem; }
+  .detail-stack { gap: 1.5rem; }
+  .detail-hero { grid-template-columns: 1fr; }
+  .detail-actions { justify-content: center; }
+  .detail-meta .content-tag, .observance-note {
+    padding: 0; min-height: 0; background: transparent; color: #bfd2dc; justify-self: start;
+  }
+  .detail-info-card, .progress-card, .complete-note { background: none; box-shadow: none; border: 0; padding: 0; }
+  .detail-section h3 { font-size: 1.25rem; }
+  .detail-section p { white-space: pre-line; color: #e3edf2; line-height: 1.65; }
+}
+
 .modal-backdrop {
   position: fixed;
   inset: 0;

@@ -62,7 +62,6 @@ struct NovenasCalendarView: View {
                     month: selectedMonth,
                     daysInMonth: maxDay,
                     selectedDay: selectedDay,
-                    borderColorForDay: { _ in AppTheme.purpleOutline.opacity(0.45) },
                     labelForDay: novenaLabel(for:)
                 ) { day in
                     selectedDay = day
@@ -74,7 +73,6 @@ struct NovenasCalendarView: View {
                     month: selectedMonth,
                     daysInMonth: maxDay,
                     selectedDay: selectedDay,
-                    borderColorForDay: { _ in AppTheme.purpleOutline.opacity(0.45) },
                     labelForDay: novenaLabel(for:)
                 ) { day in
                     selectedDay = day
@@ -82,10 +80,8 @@ struct NovenasCalendarView: View {
                 }
             } else {
                 DayCard(
-                    title: "\(selectedDay)",
                     subtitle: selectedNovenaTitleForDay(),
                     imageURL: selectedNovenaImageURLForDay(),
-                    borderColor: nil,
                     showsAction: novenaIDForSelectedDay() != nil,
                     onTap: {
                         guard Date() >= suppressDayTapUntil else { return }
@@ -274,10 +270,8 @@ struct SaintsCalendarView: View {
         ) {
             if mode == .day {
                 DayCard(
-                    title: "\(selectedDay)",
                     subtitle: selectedSaintNameForDay(),
                     imageURL: selectedSaintImageURLForDay(),
-                    borderColor: nil,
                     onTap: {
                         guard Date() >= suppressDayTapUntil else { return }
                         let next = saintIDForSelectedDay()
@@ -297,7 +291,6 @@ struct SaintsCalendarView: View {
                     month: selectedMonth,
                     daysInMonth: maxDay,
                     selectedDay: selectedDay,
-                    borderColorForDay: { _ in AppTheme.purpleOutline.opacity(0.45) },
                     labelForDay: saintLabel(for:)
                 ) { day in
                     selectedDay = day
@@ -309,7 +302,6 @@ struct SaintsCalendarView: View {
                     month: selectedMonth,
                     daysInMonth: maxDay,
                     selectedDay: selectedDay,
-                    borderColorForDay: { _ in AppTheme.purpleOutline.opacity(0.45) },
                     labelForDay: saintLabel(for:)
                 ) { day in
                     selectedDay = day
@@ -525,11 +517,6 @@ private struct CalendarScaffold<Content: View>: View {
                                 .foregroundStyle(AppTheme.subtitleText)
                         }
                         .padding(.bottom, 12 * scale)
-                        .appGlassCard(cornerRadius: 28 * scale)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 28 * scale, style: .continuous)
-                                .strokeBorder(AppTheme.tabInactive.opacity(0.45), lineWidth: 1.5)
-                        }
 
                         HStack(spacing: 8 * scale) {
                             pillModeButton(localization.t("calendar.today"), isActive: false, action: onToday)
@@ -549,11 +536,6 @@ private struct CalendarScaffold<Content: View>: View {
                         }
                         .padding(.horizontal, 12 * scale)
                         .padding(.vertical, 8 * scale)
-                        .appGlassCard(cornerRadius: 26 * scale)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 26 * scale, style: .continuous)
-                                .strokeBorder(AppTheme.tabInactive.opacity(0.45), lineWidth: 1.5)
-                        }
 
                         content
                             .padding(.horizontal, 12 * scale)
@@ -639,212 +621,47 @@ private struct CalendarSearchActionButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 10 * scale) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 16 * scale, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 34 * scale, height: 34 * scale)
-                    .background(
-                        Circle()
-                            .fill(Color.white.opacity(0.14))
-                            .overlay(Circle().stroke(Color.white.opacity(0.1), lineWidth: 1))
-                    )
-                    .clipShape(Circle())
-
-                Text(title)
-                    .font(AppTheme.rounded(15 * scale, weight: .bold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.82)
-
-                Spacer(minLength: 0)
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12 * scale, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.78))
-            }
-            .padding(.horizontal, 16 * scale)
-            .frame(maxWidth: .infinity)
-            .frame(height: 54 * scale)
-            .background(
-                LinearGradient(
-                    colors: [
-                        tint.opacity(0.92),
-                        AppTheme.glowBlue.opacity(0.56),
-                        AppTheme.cardBackgroundSoft.opacity(0.96)
-                    ],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            )
-            .overlay(
-                LinearGradient(
-                    colors: [Color.white.opacity(0.18), Color.clear],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 22 * scale, style: .continuous))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 22 * scale, style: .continuous)
-                    .strokeBorder(AppTheme.tabInactive.opacity(0.6), lineWidth: 1.5)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 22 * scale, style: .continuous))
-            .shadow(color: tint.opacity(0.22), radius: 18 * scale, x: 0, y: 10 * scale)
-            .shadow(color: Color.black.opacity(0.22), radius: 12 * scale, x: 0, y: 8 * scale)
+            Label(title, systemImage: systemImage)
+                .font(.headline)
+                .foregroundStyle(tint)
+                .frame(maxWidth: .infinity, minHeight: max(44, 50 * scale))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(title)
     }
 }
 
 private struct DayCard: View {
     @EnvironmentObject private var localization: LocalizationManager
-    let title: String
     let subtitle: String
     let imageURL: URL?
-    var borderColor: Color? = AppTheme.lent
-    var actionLabel: String? = nil
     var showsAction = true
     let onTap: () -> Void
-    // Leave room for a two-line title, the date, and the details action inside the border.
-    private let cardHeight: CGFloat = 180
 
-    var body: some View {
-        let outerShape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-        let innerShape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-        let borderWidth: CGFloat = 5
-        let outline = borderColor ?? AppTheme.tabInactive.opacity(0.55)
-
-        let card = ZStack {
-            outerShape
-                .fill(AppTheme.cardBackground)
-                .overlay {
-                    if let imageURL {
-                        GeometryReader { geo in
-                            AsyncImage(url: imageURL) { phase in
-                                switch phase {
-                                case .success(let image):
-                                    image
-                                        .resizable()
-                                        .scaledToFill()
-                                        .frame(width: geo.size.width, height: geo.size.height)
-                                        .blur(radius: 30)
-                                        .saturation(0.78)
-                                        .opacity(0.5)
-                                case .empty:
-                                    Color.clear
-                                case .failure:
-                                    Color.clear
-                                @unknown default:
-                                    Color.clear
-                                }
-                            }
-                        }
-                        .clipShape(outerShape)
-                    }
-                }
-
-            innerShape
-                .fill(AppTheme.cardBackground)
-                .overlay {
-                    ZStack {
-                        if let imageURL {
-                            GeometryReader { geo in
-                                AsyncImage(url: imageURL) { phase in
-                                    switch phase {
-                                    case .success(let image):
-                                        image
-                                            .resizable()
-                                            .scaledToFit()
-                                            .frame(width: geo.size.width, height: geo.size.height)
-                                    case .empty:
-                                        Color.white.opacity(0.08)
-                                    case .failure:
-                                        Color.white.opacity(0.08)
-                                    @unknown default:
-                                        Color.white.opacity(0.08)
-                                    }
-                                }
-                            }
-                        }
-
-                        LinearGradient(
-                            colors: [Color.black.opacity(0.04), Color.black.opacity(0.24)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack(alignment: .top) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(title)
-                                        .font(AppTheme.rounded(34, weight: .bold))
-                                        .foregroundStyle(.white)
-                                    Text(subtitle)
-                                        .font(AppTheme.rounded(17, weight: .semibold))
-                                        .foregroundStyle(.white.opacity(0.92))
-                                        .multilineTextAlignment(.leading)
-                                        .lineLimit(showsAction ? 2 : nil)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-
-                                if showsAction {
-                                    Image(systemName: "arrow.up.right")
-                                        .font(.system(size: 14, weight: .bold))
-                                        .foregroundStyle(.white.opacity(0.74))
-                                        .padding(10)
-                                        .background(Color.white.opacity(0.10))
-                                        .clipShape(Circle())
-                                }
-                            }
-
-                            Spacer()
-
-                            if showsAction {
-                                Text(actionLabel ?? localization.t("calendar.openDetails"))
-                                    .font(AppTheme.rounded(13, weight: .semibold))
-                                    .foregroundStyle(.white.opacity(0.92))
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 8)
-                                    .background(Color.white.opacity(0.12))
-                                    .clipShape(Capsule())
-                            }
-                        }
-                        .padding(18)
-                    }
-                    .clipShape(innerShape)
-                }
-                .overlay {
-                    innerShape
-                        .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
-                }
-                .padding(borderWidth)
-
-            outerShape
-                .strokeBorder(outline, lineWidth: 4)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: cardHeight)
-        .clipShape(outerShape)
-        .shadow(color: Color.black.opacity(0.2), radius: 18, x: 0, y: 10)
-
-        Group {
+    private var feature: some View {
+        VStack(spacing: 12) {
+            if let imageURL { DevotionalArtwork(url: imageURL, height: 176) }
+            Text(subtitle)
+                .font(.title2.bold())
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.white)
             if showsAction {
-                Button(action: onTap) {
-                    card
-                }
-                .contentShape(outerShape)
-                .buttonStyle(.plain)
-            } else {
-                card
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isStaticText)
+                Label(localization.t("calendar.openDetails"), systemImage: "arrow.up.right")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.tabActive)
             }
         }
+        .padding(.vertical, 10)
         .frame(maxWidth: .infinity)
-        .frame(height: cardHeight)
+        .contentShape(Rectangle())
+    }
+
+    var body: some View {
+        if showsAction {
+            Button(action: onTap) { feature }.buttonStyle(.plain)
+        } else {
+            feature.accessibilityElement(children: .combine)
+        }
     }
 }
 
@@ -854,7 +671,6 @@ private struct MonthGrid: View {
     let month: Int
     let daysInMonth: Int
     let selectedDay: Int
-    var borderColorForDay: (Int) -> Color = { _ in AppTheme.lent }
     let labelForDay: (Int) -> String
     let onDayTap: (Int) -> Void
 
@@ -903,10 +719,11 @@ private struct MonthGrid: View {
             onDayTap(day)
         } label: {
             ZStack {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(AppTheme.cardBackgroundSoft)
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(isToday ? AppTheme.todayHighlight : borderColorForDay(day), lineWidth: isToday ? 3 : 1.6)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(day == selectedDay ? AppTheme.tabActive.opacity(0.16) : .clear)
+                    .overlay(alignment: .bottom) {
+                        if isToday { Capsule().fill(AppTheme.todayHighlight).frame(width: 18, height: 3) }
+                    }
 
                 VStack(spacing: 6) {
                     Text("\(day)")
@@ -945,7 +762,6 @@ private struct WeekGrid: View {
     let month: Int
     let daysInMonth: Int
     let selectedDay: Int
-    var borderColorForDay: (Int) -> Color = { _ in AppTheme.lent }
     let labelForDay: (Int) -> String
     let onDayTap: (Int) -> Void
 
@@ -976,10 +792,11 @@ private struct WeekGrid: View {
                             onDayTap(day)
                         } label: {
                             ZStack {
-                                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                    .fill(AppTheme.cardBackgroundSoft)
-                                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                    .stroke(isToday ? AppTheme.todayHighlight : borderColorForDay(day), lineWidth: isToday ? 3 : 1.6)
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(day == selectedDay ? AppTheme.tabActive.opacity(0.16) : .clear)
+                                    .overlay(alignment: .bottom) {
+                                        if isToday { Capsule().fill(AppTheme.todayHighlight).frame(width: 18, height: 3) }
+                                    }
 
                                 VStack(spacing: 6) {
                                     Text("\(day)")

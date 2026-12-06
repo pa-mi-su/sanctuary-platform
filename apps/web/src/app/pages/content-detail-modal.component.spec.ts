@@ -66,6 +66,23 @@ describe('ContentDetailModalComponent', () => {
     audio.dispatchEvent(new Event('ended'));f.detectChanges();
     expect(el.querySelector('.spoken-line')).toBeNull();
   });
+  it('places artwork before the reader title and drops a failed image without hiding the text', () => {
+    const fixture = TestBed.createComponent(ContentDetailModalComponent);
+    fixture.componentRef.setInput('saintDetail', { ...saint, imageUrl: '/portrait.jpg' });
+    fixture.detectChanges();
+    const page = fixture.nativeElement.querySelector('.reading-page') as HTMLElement;
+    const image = page.querySelector('img')!;
+    const heading = page.querySelector('h2')!;
+    expect(image.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    image.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(page.querySelector('img')).toBeNull();
+    expect(heading.textContent).toContain(saint.name);
+    fixture.componentRef.setInput('saintDetail', { ...saint, imageUrl: '/replacement.jpg' });
+    fixture.detectChanges();
+    expect(page.querySelector('img')?.getAttribute('src')).toBe('/replacement.jpg');
+  });
+
   it('shows the favorite action and requests an account when signed out', () => {
     const fixture = TestBed.createComponent(ContentDetailModalComponent);
     fixture.componentRef.setInput('saintDetail', saint);

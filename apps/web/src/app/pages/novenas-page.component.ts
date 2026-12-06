@@ -1,4 +1,5 @@
 import { Component, input, output } from '@angular/core';
+import { DevotionalArtworkComponent } from './devotional-artwork.component';
 import { NovenaSummary } from '../core/api/sanctuary-api.service';
 
 type CalendarView = 'day' | 'week' | 'month';
@@ -8,6 +9,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
 @Component({
   selector: 'app-novenas-page',
   standalone: true,
+  imports: [DevotionalArtworkComponent],
   styleUrl: './novenas-page.component.scss',
   template: `
     <section class="screen-card glass-card">
@@ -109,13 +111,10 @@ type AppLanguage = 'en' | 'es' | 'pl';
         }
       } @else {
         @if (selectedNovenaHeadline()) {
-          <button class="saint-highlight novena-highlight glass-subtle content-button" type="button" (click)="openNovena.emit(selectedNovenaHeadline()!)">
-            <div class="saint-date">
-              <strong>{{ selectedDateDayNumber() }}</strong>
-              <span>{{ selectedNovenaHeadline()!.title }}</span>
-            </div>
-            <div class="saint-photo" [style.background-image]="selectedNovenaImageStyle()"></div>
-            <div class="saint-action">↗</div>
+          <button class="devotional-feature" type="button" (click)="openNovena.emit(selectedNovenaHeadline()!)">
+            <app-devotional-artwork [src]="selectedNovenaHeadline()!.imageUrl" />
+            <strong>{{ selectedNovenaHeadline()!.title }}</strong>
+            <span>{{ t('Open details', 'Ver detalles', 'Zobacz szczegóły') }} ↗</span>
           </button>
         } @else {
           <article class="saint-highlight novena-highlight novena-empty-highlight glass-subtle">
@@ -219,7 +218,6 @@ export class NovenasPageComponent {
   readonly todayPrimaryNovenaInput = input<NovenaSummary | null>(null, { alias: 'todayPrimaryNovena' });
   readonly selectedPrimaryNovenaInput = input<NovenaSummary | null>(null, { alias: 'selectedPrimaryNovena' });
   readonly selectedNovenaHeadline = input<NovenaSummary | null>(null);
-  readonly selectedNovenaImageStyle = input<string | null>(null);
 
   readonly goHome = output<void>();
   readonly shiftDate = output<-1 | 1>();

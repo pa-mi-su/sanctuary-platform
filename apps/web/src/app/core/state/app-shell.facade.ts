@@ -849,15 +849,6 @@ export class AppShellFacade {
     return this.todayDateValue();
   }
 
-  selectedSaintImageStyle(): string | null {
-    const imageUrl = this.selectedSaintHeadline()?.imageUrl;
-    return imageUrl ? `linear-gradient(180deg, rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.24)), url(${imageUrl})` : null;
-  }
-
-  selectedNovenaImageStyle(): string | null {
-    const imageUrl = this.selectedNovenaHeadline()?.imageUrl;
-    return imageUrl ? `linear-gradient(180deg, rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.24)), url(${imageUrl})` : null;
-  }
 
   cardImageStyle(imageUrl: string | null | undefined): string | null {
     return imageUrl ? `linear-gradient(180deg, rgba(6, 12, 18, 0.05), rgba(6, 12, 18, 0.28)), url(${imageUrl})` : null;

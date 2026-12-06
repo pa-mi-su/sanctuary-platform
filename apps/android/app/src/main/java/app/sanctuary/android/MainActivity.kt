@@ -2520,74 +2520,11 @@ private fun NavigationCardAction(title: String, icon: ImageVector, onClick: () -
 }
 
 @Composable
-private fun CalendarSearchButton(
-    label: String,
-    onClick: () -> Unit
-) {
-    val shape = RoundedCornerShape(26.dp)
-    Button(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(58.dp)
-            .shadow(22.dp, shape, clip = false),
-        contentPadding = PaddingValues(0.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-        shape = shape
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(shape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            Color(0xFF55C0E1),
-                            Color(0xFF2B8DAA),
-                            SanctuaryCardSoft
-                        )
-                    )
-                )
-                .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
-                .padding(horizontal = 18.dp),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .background(Color.White.copy(alpha = 0.14f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Search,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Text(
-                    label,
-                    modifier = Modifier.weight(1f),
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Icon(
-                    imageVector = Icons.Filled.ChevronRight,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.78f),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
+private fun CalendarSearchButton(label: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Icon(Icons.Filled.Search, contentDescription = null, tint = SanctuaryTabActive)
+        Spacer(Modifier.width(10.dp))
+        Text(label, color = SanctuaryTabActive, style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -3615,8 +3552,8 @@ private fun SaintDetailSheet(
         title = detail.name,
         showHeading = false
     ) {
-        if (!detail.imageUrl.isNullOrBlank()) ContentHeroImage(detail.imageUrl, detail.name)
-        DetailSectionCard(title = detail.name, prominentTitle = true, centerTitle = true) {
+        if (!detail.imageUrl.isNullOrBlank()) DevotionalArtwork(detail.imageUrl)
+        ReadingSection(title = detail.name, prominentTitle = true, centerTitle = true) {
             val destination = sharedContentUrl(SharedContentKind.Saint, detail.slug)
             DetailActionRow(favorite = isFavorite,
                 onFavorite = {
@@ -3627,7 +3564,7 @@ private fun SaintDetailSheet(
                 onShare = { shareContent(context, detail.name, "Look at this saint in Sanctuary: " + detail.name, destination) })
         }
         if (detail.patronages.isNotEmpty()) {
-            DetailSectionCard(title = l10n.t("detail.patronages")) {
+            ReadingSection(title = l10n.t("detail.patronages")) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     detail.patronages.forEach { patronage ->
                         Text("• $patronage", color = Color(0xFFD0DFEA), lineHeight = 20.sp)
@@ -3636,12 +3573,12 @@ private fun SaintDetailSheet(
             }
         }
         detail.summary?.takeIf { it.isNotBlank() }?.let { summary ->
-            DetailSectionCard(title = l10n.t("detail.summary")) {
+            ReadingSection(title = l10n.t("detail.summary")) {
                 Text(summary, color = Color(0xFFD0DFEA), lineHeight = 22.sp)
             }
         }
         detail.biography?.takeIf { it.isNotBlank() }?.let { biography ->
-            DetailSectionCard(title = l10n.t("detail.biography")) {
+            ReadingSection(title = l10n.t("detail.biography")) {
                 Text(biography, color = Color(0xFFD0DFEA), lineHeight = 22.sp)
             }
         }
@@ -3719,8 +3656,8 @@ private fun NovenaDetailSheet(
         subtitle = "${detail.durationDays}-day novena",
         showHeading = false
     ) {
-        if (!detail.imageUrl.isNullOrBlank()) ContentHeroImage(detail.imageUrl, detail.title)
-        DetailSectionCard(title = detail.title, prominentTitle = true, centerTitle = true) {
+        if (!detail.imageUrl.isNullOrBlank()) DevotionalArtwork(detail.imageUrl)
+        ReadingSection(title = detail.title, prominentTitle = true, centerTitle = true) {
             progress.error?.let { Banner(it, true) }
             val destination = sharedContentUrl(SharedContentKind.Novena, detail.slug)
             DetailActionRow(favorite = isFavorite,
@@ -3739,7 +3676,7 @@ private fun NovenaDetailSheet(
             }
         }
         if (detail.intentions.isNotEmpty()) {
-            DetailSectionCard(title = l10n.t("detail.intentions")) {
+            ReadingSection(title = l10n.t("detail.intentions")) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     detail.intentions.forEach { intention ->
                         Text("• $intention", color = Color(0xFFD0DFEA), lineHeight = 20.sp)
@@ -3748,7 +3685,7 @@ private fun NovenaDetailSheet(
             }
         }
 
-        DetailSectionCard(title = l10n.t("calendar.chooseDay")) {
+        ReadingSection(title = l10n.t("calendar.chooseDay")) {
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
             columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 92.dp),
             modifier = Modifier
@@ -3803,7 +3740,7 @@ private fun NovenaDetailSheet(
             Text("$completedDays / $total", color = Color.White)
             LinearProgressIndicator(progress = { displayedProgress }, modifier = Modifier.fillMaxWidth())
         }
-        DetailSectionCard(title = l10n.t("detail.dayOfTotal").format(l10n.language.locale, selectedDay, total)) {
+        ReadingSection(title = l10n.t("detail.dayOfTotal").format(l10n.language.locale, selectedDay, total)) {
             if (selectedDayDetail == null) {
                 Text(l10n.t("detail.noDayContent"), color = Color(0xFFD0DFEA), lineHeight = 22.sp)
             } else if (!selectedDayDetail.hasVisibleDayContent()) {
@@ -4026,7 +3963,7 @@ internal fun GuidedRosaryReader(detail: PrayerDetail, signedIn: Boolean, favorit
             item {
                 Column(Modifier.widthIn(max = 680.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (!detail.imageUrl.isNullOrBlank()) {
-                        ContentHeroImage(detail.imageUrl, detail.title)
+                        DevotionalArtwork(detail.imageUrl)
                     }
                     Text(detail.title, Modifier.fillMaxWidth().semantics { heading() }, textAlign = TextAlign.Center,
                         color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
@@ -4143,6 +4080,20 @@ private fun ExpandedPrayerImageDialog(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ReadingSection(
+    title: String, prominentTitle: Boolean = false, centerTitle: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(title, Modifier.fillMaxWidth().semantics { heading() },
+            textAlign = if (centerTitle) TextAlign.Center else TextAlign.Start, color = Color.White,
+            style = if (prominentTitle) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold)
+        content()
     }
 }
 
@@ -4600,11 +4551,9 @@ internal fun SaintsCalendarScreen(
                         val preview = saintByDate[previewDate]
                         if (preview != null) {
                             DayPreviewCard(
-                                date = previewDate,
                                 title = preview.name,
                                 imageUrl = preview.imageUrl,
                                 buttonLabel = l10n.t("common.openDetails"),
-                                borderColor = SanctuaryCardBorder,
                                 onClick = { onOpenSaint(preview.slug) }
                             )
                             preview.observanceNote?.takeIf { it.isNotBlank() }?.let { note ->
@@ -4620,7 +4569,6 @@ internal fun SaintsCalendarScreen(
                             month = month,
                             selectedDay = selectedDay,
                             labelForDay = { day -> saintByDate[month.atDay(day)]?.let { shortLabel(sanitizedSaintName(it.name)) } ?: "·" },
-                            borderColorForDay = { day -> SanctuaryCardBorder },
                             onDaySelected = {
                                 selectedDay = it
                                 onModeChange(CalendarMode.Day)
@@ -4632,7 +4580,6 @@ internal fun SaintsCalendarScreen(
                             month = month,
                             selectedDay = selectedDay,
                             labelForDay = { day -> saintByDate[month.atDay(day)]?.let { shortLabel(sanitizedSaintName(it.name)) } ?: "·" },
-                            borderColorForDay = { day -> SanctuaryCardBorder },
                             onDaySelected = {
                                 selectedDay = it
                                 onModeChange(CalendarMode.Day)
@@ -4741,22 +4688,17 @@ internal fun NovenasCalendarScreen(
                         val preview = novenaByDate[previewDate]
                         if (preview != null) {
                             DayPreviewCard(
-                                date = previewDate,
                                 title = preview.title,
                                 imageUrl = preview.imageUrl,
                                 buttonLabel = l10n.t("common.openDetails"),
-                                borderColor = SanctuaryCardBorder,
                                 onClick = { onOpenNovena(preview.slug) }
                             )
                         } else {
                             DayPreviewCard(
-                                date = previewDate,
                                 title = l10n.t("calendar.noNovenaStarting"),
                                 imageUrl = null,
                                 buttonLabel = null,
                                 enabled = false,
-                                showImage = false,
-                                borderColor = SanctuaryCardBorder,
                                 onClick = {}
                             )
                         }
@@ -4766,7 +4708,6 @@ internal fun NovenasCalendarScreen(
                             month = month,
                             selectedDay = selectedDay,
                             labelForDay = { day -> novenaByDate[month.atDay(day)]?.let { shortLabel(it.title) } ?: "·" },
-                            borderColorForDay = { day -> SanctuaryCardBorder },
                             onDaySelected = {
                                 selectedDay = it
                                 onModeChange(CalendarMode.Day)
@@ -4778,7 +4719,6 @@ internal fun NovenasCalendarScreen(
                             month = month,
                             selectedDay = selectedDay,
                             labelForDay = { day -> novenaByDate[month.atDay(day)]?.let { shortLabel(it.title) } ?: "·" },
-                            borderColorForDay = { day -> SanctuaryCardBorder },
                             onDaySelected = {
                                 selectedDay = it
                                 onModeChange(CalendarMode.Day)
@@ -4895,38 +4835,29 @@ private fun CalendarSurface(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-            colors = CardDefaults.cardColors(containerColor = SanctuaryCard),
-            shape = RoundedCornerShape(28.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            CalendarNavButton(symbol = "‹", onClick = onPrev)
+            Column(
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable {
+                    draftEpochDay = selectedDate.toEpochDay()
+                },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                CalendarNavButton(symbol = "‹", onClick = onPrev)
-                Column(
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable {
-                        draftEpochDay = selectedDate.toEpochDay()
-                    },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        Icon(Icons.Filled.ExpandMore, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                    }
-                    Text(subtitle, color = Color(0xFFD0DFEA))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Icon(Icons.Filled.ExpandMore, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                 }
-                CalendarNavButton(symbol = "›", onClick = onNext)
+                Text(subtitle, color = Color(0xFFD0DFEA))
             }
+            CalendarNavButton(symbol = "›", onClick = onNext)
         }
-        Card(
-            border = BorderStroke(1.dp, SanctuaryCardBorder),
-            shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = SanctuaryCard)) {
         Row(modifier = Modifier.fillMaxWidth().padding(10.dp).then(if (LocalDensity.current.fontScale > 1.2f) Modifier.horizontalScroll(rememberScrollState()) else Modifier), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             FilterChipButton(title = l10n.t("common.today"), selected = false, onClick = onToday)
             CalendarMode.entries.forEach { entry ->
@@ -4936,7 +4867,6 @@ private fun CalendarSurface(
                     onClick = { onModeChange(entry) }
                 )
             }
-        }
         }
         Box(
             modifier = Modifier
@@ -4950,7 +4880,7 @@ private fun CalendarSurface(
             contentAlignment = Alignment.TopCenter
         ) {
             Column(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(if (mode == CalendarMode.Day) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 content()
@@ -5010,39 +4940,17 @@ private fun FilterChipButton(
 
 @Composable
 private fun DayPreviewCard(
-    date: LocalDate,
-    title: String,
-    imageUrl: String?,
-    buttonLabel: String?,
-    enabled: Boolean = true,
-    showImage: Boolean = true,
-    borderColor: Color = Color(0xFF3C9B5F),
-    onClick: () -> Unit
+    title: String, imageUrl: String?, buttonLabel: String?, enabled: Boolean = true, onClick: () -> Unit
 ) {
-    val cardShape = RoundedCornerShape(28.dp)
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCard), shape = cardShape,
-        border = BorderStroke(5.dp, borderColor), enabled = enabled, onClick = onClick
-    ) {
-        val largeText = LocalDensity.current.fontScale > 1.2f
-        Box(Modifier.fillMaxWidth().height(if (largeText) 178.dp else 142.dp)) {
-            if (showImage && !imageUrl.isNullOrBlank()) ThumbnailImage(imageUrl, title, Modifier.fillMaxSize(), RoundedCornerShape(23.dp))
-            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color(0xDD102738), Color(0x44102738), Color(0xAA102738)))))
-            Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
-                        Text(date.dayOfMonth.toString(), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                        Text(title, color = Color.White, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (enabled) Box(Modifier.size(30.dp).background(Color.White.copy(alpha = .12f), CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.NorthEast, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                    }
-                }
-                if (buttonLabel != null) Text(buttonLabel, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = .14f)).padding(horizontal = 12.dp, vertical = 5.dp))
-            }
-        }
+    Column(Modifier.fillMaxWidth()
+        .then(if (enabled) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+        .padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!imageUrl.isNullOrBlank()) DevotionalArtwork(imageUrl, 176.dp)
+        Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        if (buttonLabel != null) Text("$buttonLabel ↗", color = Color(0xFF97E3F0),
+            style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -5051,7 +4959,6 @@ private fun CalendarWeekGrid(
     month: YearMonth,
     selectedDay: Int,
     labelForDay: (Int) -> String,
-    borderColorForDay: (Int) -> Color,
     onDaySelected: (Int) -> Unit
 ) {
     val clamped = selectedDay.coerceIn(1, month.lengthOfMonth())
@@ -5067,7 +4974,6 @@ private fun CalendarWeekGrid(
                     CalendarEntryCell(
                         day = date.dayOfMonth,
                         label = labelForDay(date.dayOfMonth),
-                        borderColor = borderColorForDay(date.dayOfMonth),
                         selected = date.dayOfMonth == clamped,
                         isToday = date == today,
                         height = 80.dp,
@@ -5087,7 +4993,6 @@ private fun CalendarMonthGrid(
     month: YearMonth,
     selectedDay: Int,
     labelForDay: (Int) -> String,
-    borderColorForDay: (Int) -> Color,
     onDaySelected: (Int) -> Unit
 ) {
     val first = month.atDay(1)
@@ -5115,7 +5020,6 @@ private fun CalendarMonthGrid(
                             CalendarEntryCell(
                                 day = currentDay,
                                 label = labelForDay(currentDay),
-                                borderColor = borderColorForDay(currentDay),
                                 selected = currentDay == selectedDay,
                                 isToday = month.atDay(currentDay) == today,
                                 height = cellHeight,
@@ -5135,36 +5039,29 @@ private fun CalendarMonthGrid(
 private fun CalendarEntryCell(
     day: Int,
     label: String,
-    borderColor: Color,
     selected: Boolean,
     isToday: Boolean,
     height: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val scale = if (selected) 1f else 0.985f
     Button(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
         onClick = onClick,
-        modifier = modifier
-            .height(height)
-            .scale(scale),
+        modifier = modifier.height(height),
         contentPadding = PaddingValues(0.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color(0xFF2A4153),
+            containerColor = if (selected) SanctuaryTabActive.copy(alpha = .16f) else Color.Transparent,
             contentColor = Color.White
         ),
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(10.dp)
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .border(
-                    if (isToday) 3.dp else 1.6.dp,
-                    if (isToday) Color(0xFFEFD572) else borderColor,
-                    RoundedCornerShape(20.dp)
-                )
-                .padding(horizontal = 4.dp, vertical = 6.dp)
+            modifier = Modifier.fillMaxSize().drawWithContent {
+                drawContent()
+                if (isToday) drawLine(Color(0xFFEFD572),
+                    androidx.compose.ui.geometry.Offset(size.width / 2 - 9.dp.toPx(), size.height - 2.dp.toPx()),
+                    androidx.compose.ui.geometry.Offset(size.width / 2 + 9.dp.toPx(), size.height - 2.dp.toPx()), 3.dp.toPx())
+            }.padding(horizontal = 4.dp, vertical = 6.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -5641,11 +5538,27 @@ private fun ScheduledRemindersCard(onOpenNovena: (String) -> Unit, onOpenPrayer:
 
 
 @Composable
-private fun ContentHeroImage(url: String?, title: String) {
-    Card(modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, SanctuaryCardBorder), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = SanctuaryCardSoft)) {
-        Box(Modifier.fillMaxWidth().padding(8.dp)) {
-            ThumbnailImage(url, title, Modifier.fillMaxWidth().aspectRatio(1.4f), RoundedCornerShape(18.dp))
-        }
+private fun DevotionalArtwork(url: String?, height: androidx.compose.ui.unit.Dp = 240.dp) {
+    val model = resolveImageUrl(url) ?: return
+    var aspect by remember(model) { mutableStateOf(1f) }
+    var failed by remember(model) { mutableStateOf(false) }
+    if (failed) return
+    BoxWithConstraints(Modifier.fillMaxWidth().height(height), contentAlignment = Alignment.Center) {
+        val width = minOf(maxWidth, height * aspect)
+        AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Fit,
+            onSuccess = { state ->
+                val art = state.result.image
+                if (art.width > 0 && art.height > 0) aspect = art.width.toFloat() / art.height
+            }, onError = { failed = true },
+            modifier = Modifier.size(width, width / aspect).graphicsLayer {
+                compositingStrategy = CompositingStrategy.Offscreen
+            }.drawWithContent {
+                drawContent()
+                val edges = arrayOf(0f to Color.Transparent, .075f to Color.White,
+                    .925f to Color.White, 1f to Color.Transparent)
+                drawRect(Brush.horizontalGradient(*edges), blendMode = BlendMode.DstIn)
+                drawRect(Brush.verticalGradient(*edges), blendMode = BlendMode.DstIn)
+            })
     }
 }
 
