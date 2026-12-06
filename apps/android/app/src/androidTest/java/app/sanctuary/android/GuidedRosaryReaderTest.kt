@@ -44,6 +44,36 @@ class GuidedRosaryReaderTest {
         compose.onNodeWithText(opening).assertIsDisplayed()
         compose.onNodeWithText("Contents").assertDoesNotExist()
     }
+
+    @Test fun playbackDockPlaysPausesRewindsAndTogglesFollow() {
+        val cache = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        val file = java.io.File.createTempFile("rosary-dock", ".wav", cache)
+        try {
+            // Silent local PCM: exercise the real player without a network, account or paid recording.
+            val pcm = ByteArray(16000 * 20)
+            val header = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            header.put("RIFF".toByteArray()).putInt(36 + pcm.size).put("WAVEfmt ".toByteArray())
+                .putInt(16).putShort(1).putShort(1).putInt(8000).putInt(16000)
+                .putShort(2).putShort(16).put("data".toByteArray()).putInt(pcm.size)
+            file.outputStream().use { it.write(header.array()); it.write(pcm) }
+            val cues = listOf(0L, 500L).map { app.sanctuary.android.data.RosaryCue(it, "Amen.", "", "") }
+            val track = app.sanctuary.android.data.RosaryNarration(file.absolutePath, "en", cues)
+            val follow = androidx.compose.runtime.mutableStateOf(true)
+            val active = androidx.compose.runtime.mutableIntStateOf(-1)
+            compose.setContent { MaterialTheme { RosaryPlayerBar(track, follow.value, { follow.value = !follow.value }, { active.intValue = it }) } }
+            compose.onNodeWithContentDescription("Back 15 seconds").assertIsNotEnabled()
+            compose.onNodeWithText("Play Rosary").performClick()
+            compose.waitUntil(10000) { active.intValue == 1 }
+            compose.onNodeWithText("Following").performClick()
+            compose.onNodeWithText("Follow audio").assertIsEnabled().performClick()
+            compose.onNodeWithText("Pause").performClick()
+            compose.onNodeWithText("Resume").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Back 15 seconds").performClick()
+            compose.waitUntil(3000) { active.intValue == 0 }
+            compose.onNodeWithText("Resume").performClick()
+            compose.onNodeWithText("Pause").assertIsDisplayed()
+        } finally { file.delete() }
+    }
     @Test fun followingMovesToTheRightOccurrenceAndLeavesReferencesUnspoken() {
         val count=60
         val body="Amen.\n".repeat(count)+"John 2"

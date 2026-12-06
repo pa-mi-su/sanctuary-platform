@@ -1,6 +1,19 @@
 package app.sanctuary.android
 
 import android.media.MediaPlayer
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
+import app.sanctuary.android.ui.theme.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -62,26 +75,52 @@ internal fun RosaryPlayerBar(track: RosaryNarration, follow: Boolean, onFollow: 
     LaunchedEffect(playing) { while (playing) { ms = player?.currentPosition?.toLong() ?: 0L; delay(250) } }
     val index = if (player == null || loading) -1 else track.cues.indexOfLast { it.startMs <= ms }
     LaunchedEffect(index) { onCue(index) }
-    Surface(tonalElevation = 6.dp) {
-        Column(Modifier.fillMaxWidth().padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = ::toggle, enabled = !loading) {
-                    Text(when {
-                        failed -> label("Retry audio","Reintentar audio","Spróbuj ponownie")
-                        loading -> label("Loading…","Cargando…","Wczytywanie…")
-                        playing -> label("Pause","Pausar","Wstrzymaj")
-                        else -> label("Play Rosary","Escuchar el rosario","Odtwórz różaniec")
-                    })
-                }
-                if (track.cues.isNotEmpty()) {
-                    TextButton(onClick = onFollow) {
-                        Text(if (follow) label("Following audio","Siguiendo el audio","Śledzenie nagrania") else label("Follow audio","Seguir el audio","Śledź nagranie"))
+    val ready = player != null && !loading && !failed
+    val playLabel = when {
+        failed -> label("Retry","Reintentar","Ponów")
+        loading -> label("Loading…","Cargando…","Wczytywanie…")
+        playing -> label("Pause","Pausar","Pauza")
+        ready -> label("Resume","Continuar","Wznów")
+        else -> label("Play Rosary","Rezar","Odtwórz")
+    }
+    Box(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=6.dp), contentAlignment=Alignment.Center) {
+        Surface(modifier=Modifier.widthIn(max=440.dp).fillMaxWidth(), shape=RoundedCornerShape(30.dp),
+            color=SanctuaryGradientTop, contentColor=SanctuaryText, border=BorderStroke(1.dp,SanctuaryTabBorder),shadowElevation=4.dp) {
+            Column(Modifier.padding(horizontal=8.dp,vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth()) {
+                    val back = label("Back 15 seconds","Retroceder 15 segundos","Cofnij o 15 sekund")
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
+                        .clickable(enabled=ready,role=Role.Button) {
+                            player?.let { val t=(it.currentPosition-15000).coerceAtLeast(0); it.seekTo(t); ms=t.toLong() }
+                        }.heightIn(min=48.dp).semantics { contentDescription=back },
+                        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                        Icon(Icons.Filled.Replay,null,tint=if(ready) SanctuaryTabInactive else SanctuaryTabBorder)
+                        Text("15 s",color=if(ready) SanctuaryTabInactive else SanctuaryTabBorder,style=MaterialTheme.typography.labelMedium)
+                    }
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable(enabled=!loading,role=Role.Button,onClick=::toggle)
+                        .heightIn(min=48.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                        Box(Modifier.size(48.dp).background(SanctuaryTabActive,CircleShape),contentAlignment=Alignment.Center) {
+                            if(loading) CircularProgressIndicator(Modifier.size(20.dp),color=SanctuaryGradientTop,strokeWidth=2.dp)
+                            else Icon(if(playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,null,tint=SanctuaryGradientTop,modifier=Modifier.size(28.dp))
+                        }
+                        Text(playLabel,color=SanctuaryText,style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center)
+                    }
+                    Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
+                        if(track.cues.isNotEmpty()) {
+                            val selected=follow && ready
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(enabled=ready,role=Role.Button,onClick=onFollow)
+                                .heightIn(min=48.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                                Icon(if(selected) Icons.Filled.CheckCircle else Icons.Filled.Subject,null,tint=if(selected) SanctuaryTabActive else SanctuaryTabInactive)
+                                Text(if(selected) label("Following","Siguiendo","Śledzenie") else label("Follow audio","Seguir audio","Śledź nagranie"),
+                                    color=if(selected) SanctuaryTabActive else SanctuaryTabInactive,style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center)
+                            }
+                        }
                     }
                 }
-            }
-            track.cues.getOrNull(index)?.bead?.takeIf { it.isNotBlank() }?.let { Text(it,style=MaterialTheme.typography.labelLarge) }
-            if(follow && track.lines.isNullOrEmpty()) track.cues.getOrNull(index)?.let {
-                Text(it.text,Modifier.heightIn(max=120.dp).verticalScroll(rememberScrollState()))
+                track.cues.getOrNull(index)?.bead?.takeIf { it.isNotBlank() }?.let { Text(it,color=SanctuaryTabInactive,style=MaterialTheme.typography.labelMedium) }
+                if(follow && track.lines.isNullOrEmpty()) track.cues.getOrNull(index)?.let {
+                    Text(it.text,Modifier.heightIn(max=120.dp).verticalScroll(rememberScrollState()))
+                }
             }
         }
     }

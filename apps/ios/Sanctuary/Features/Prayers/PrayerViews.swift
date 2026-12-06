@@ -14,42 +14,81 @@ private struct RosaryPlayerBar: View {
     private func label(_ en: String, _ es: String, _ pl: String) -> String {
         track.language == "pl" ? pl : track.language == "es" ? es : en
     }
-    private func pause() { player?.pause(); playing = false; session.deactivate() }
+    @State private var loading = false
+    private func pause() { player?.pause(); playing = false; loading = false; session.deactivate() }
     private func toggle() {
         if playing { pause(); return }
         do {
             try session.activate()
             if player == nil || failed { player = AVPlayer(url: track.audioUrl); activeCue = nil }
-            failed = false; player?.play(); playing = true
+            failed = false; player?.play(); playing = true; loading = player?.currentItem?.status != .readyToPlay
         } catch { pause(); failed = true }
     }
+    private var ready: Bool { player != nil && !failed && !loading }
+    private var playLabel: String {
+        if failed { return label("Retry","Reintentar","Ponów") }
+        if loading { return label("Loading…","Cargando…","Wczytywanie…") }
+        if playing { return label("Pause","Pausar","Pauza") }
+        return ready ? label("Resume","Continuar","Wznów") : label("Play Rosary","Rezar","Odtwórz")
+    }
+    private func backFifteen() {
+        guard ready, let player, player.currentTime().seconds.isFinite else { return }
+        let t=max(0,player.currentTime().seconds-15)
+        player.seek(to:CMTime(seconds:t,preferredTimescale:600), toleranceBefore:.zero,toleranceAfter:.zero)
+        activeCue=track.cues.lastIndex { $0.startMs <= Int(t*1000) }
+    }
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
+        VStack(spacing: 4) {
+            HStack(spacing: 0) {
+                Button(action: backFifteen) {
+                    VStack(spacing: 3) {
+                        Image(systemName: "gobackward.15").font(.title3)
+                        Text("15 s").font(.caption.weight(.medium))
+                    }.frame(maxWidth:.infinity,minHeight:48).contentShape(Rectangle())
+                }.disabled(!ready).foregroundStyle(ready ? AppTheme.tabInactive : AppTheme.tabBorder)
+                    .accessibilityLabel(label("Back 15 seconds","Retroceder 15 segundos","Cofnij o 15 sekund"))
                 Button(action: toggle) {
-                    Label(playing ? label("Pause","Pausar","Wstrzymaj") : failed ? label("Retry audio","Reintentar audio","Spróbuj ponownie") :
-                          label("Play Rosary","Escuchar el rosario","Odtwórz różaniec"), systemImage: playing ? "pause.fill" : "play.fill")
-                }.buttonStyle(.borderedProminent)
-                Spacer()
-                if !track.cues.isEmpty {
-                    Button(follow ? label("Following audio","Siguiendo el audio","Śledzenie nagrania") : label("Follow audio","Seguir el audio","Śledź nagranie")) { follow.toggle() }
-                }
+                    VStack(spacing:3) {
+                        ZStack {
+                            Circle().fill(AppTheme.tabActive)
+                            if loading { ProgressView().tint(AppTheme.gradientTop) }
+                            else { Image(systemName: playing ? "pause.fill" : "play.fill").font(.title3.bold()).foregroundStyle(AppTheme.gradientTop) }
+                        }.frame(width:48,height:48)
+                        Text(playLabel).font(.caption.weight(.semibold)).foregroundStyle(.white)
+                    }.frame(maxWidth:.infinity,minHeight:48).contentShape(Rectangle())
+                }.disabled(loading).accessibilityLabel(playLabel)
+                Group {
+                    if !track.cues.isEmpty {
+                        Button { follow.toggle() } label: {
+                            VStack(spacing:3) {
+                                Image(systemName: follow && ready ? "checkmark.circle.fill" : "text.alignleft").font(.title3)
+                                Text(follow && ready ? label("Following","Siguiendo","Śledzenie") : label("Follow audio","Seguir audio","Śledź nagranie")).font(.caption.weight(.medium))
+                            }.frame(maxWidth:.infinity,minHeight:48).contentShape(Rectangle())
+                        }.foregroundStyle(follow && ready ? AppTheme.tabActive : AppTheme.tabInactive).disabled(!ready)
+                    } else { Color.clear.frame(height:1).accessibilityHidden(true) }
+                }.frame(maxWidth:.infinity)
+            }.buttonStyle(.plain)
+            if let i=activeCue,track.cues.indices.contains(i),!track.cues[i].bead.isEmpty {
+                Text(track.cues[i].bead).font(.caption).foregroundStyle(AppTheme.tabInactive)
             }
-            if let i=activeCue,track.cues.indices.contains(i),!track.cues[i].bead.isEmpty { Text(track.cues[i].bead).font(.caption) }
             if follow,(track.lines ?? []).isEmpty,let i=activeCue,track.cues.indices.contains(i) {
-                ScrollView { Text(track.cues[i].text) }.frame(maxHeight:120)
+                ScrollView { Text(track.cues[i].text).foregroundStyle(.white) }.frame(maxHeight:120)
             }
-        }
-        .padding().background(.regularMaterial)
+        }.padding(.horizontal,8).padding(.vertical,6).frame(maxWidth:440)
+        .background(AppTheme.gradientTop,in: RoundedRectangle(cornerRadius:30,style:.continuous))
+        .overlay(RoundedRectangle(cornerRadius:30,style:.continuous).strokeBorder(AppTheme.tabBorder,lineWidth:1))
+        .shadow(color:.black.opacity(0.2),radius:4,y:2).padding(.horizontal,16).padding(.vertical,6)
+        .frame(maxWidth:.infinity)
         .onReceive(Timer.publish(every: 0.3, on: .main, in: .common).autoconnect()) { _ in
             guard playing, let player else { return }
             if player.currentItem?.status == .failed { pause(); failed = true; return }
+            loading = player.currentItem?.status != .readyToPlay
             let seconds = player.currentTime().seconds
             if seconds.isFinite { activeCue = track.cues.lastIndex { $0.startMs <= Int(seconds * 1000) } }
         }
         .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { notification in
             guard let item = notification.object as? AVPlayerItem, item === player?.currentItem else { return }
-            pause(); player?.seek(to: .zero); activeCue = nil
+            pause(); player = nil; activeCue = nil
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { note in
             if note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue { pause() }
