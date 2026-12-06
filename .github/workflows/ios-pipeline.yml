@@ -172,6 +172,8 @@ jobs:
           "${RUNNER_TEMP}/verify-reminder-clock"
           xcrun swiftc apps/ios/Sanctuary/Core/Domain/Entities.swift apps/ios/Sanctuary/Core/Domain/RepositoryProtocols.swift apps/ios/Sanctuary/Core/Application/UserProgressStore.swift apps/ios/Scripts/verify-progress-feedback.swift -o "${RUNNER_TEMP}/verify-progress-feedback"
           "${RUNNER_TEMP}/verify-progress-feedback"
+          xcrun swiftc apps/ios/Sanctuary/Features/Prayers/RosaryFollowMode.swift apps/ios/Scripts/verify-rosary-follow.swift -o "${RUNNER_TEMP}/verify-rosary-follow"
+          "${RUNNER_TEMP}/verify-rosary-follow"
           xcrun swiftc apps/ios/Sanctuary/UI/EdgeBackPolicy.swift apps/ios/Scripts/verify-edge-back.swift -o "${RUNNER_TEMP}/verify-edge-back"
           "${RUNNER_TEMP}/verify-edge-back"
 

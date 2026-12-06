@@ -62,10 +62,12 @@ class GuidedRosaryReaderTest {
             val active = androidx.compose.runtime.mutableIntStateOf(-1)
             compose.setContent { MaterialTheme { RosaryPlayerBar(track, follow.value, { follow.value = !follow.value }, { active.intValue = it }) } }
             compose.onNodeWithContentDescription("Back 15 seconds").assertIsNotEnabled()
+            compose.onNodeWithText("Follow on").assertIsOn().performClick()
+            compose.onNodeWithText("Follow off").assertIsOff()
             compose.onNodeWithText("Play Rosary").performClick()
             compose.waitUntil(10000) { active.intValue == 1 }
-            compose.onNodeWithText("Following").performClick()
-            compose.onNodeWithText("Follow audio").assertIsEnabled().performClick()
+            compose.onNodeWithText("Follow off").assertIsOff().performClick()
+            compose.onNodeWithText("Follow on").assertIsOn()
             compose.onNodeWithText("Pause").performClick()
             compose.onNodeWithText("Resume").assertIsDisplayed()
             compose.onNodeWithContentDescription("Back 15 seconds").performClick()
@@ -87,5 +89,33 @@ class GuidedRosaryReaderTest {
         compose.runOnIdle { cue.intValue=count-1 }
         compose.waitForIdle()
         compose.onNodeWithText("John 2").assertIsDisplayed()
+    }
+
+    @Test fun manualModeDoesNotHighlightOrMoveAndRejoiningUsesTheLatestCue() {
+        val phrases = (0..79).map { "Prayer line $it." }
+        var start = 0
+        val lines = phrases.mapIndexed { index, text ->
+            app.sanctuary.android.data.RosaryLine(start, start + text.length, index, null, null)
+                .also { start += text.length + 1 }
+        }
+        val track = app.sanctuary.android.data.RosaryNarration("local", "en", emptyList(), lines)
+        val detail = prayer.copy(body=phrases.joinToString("\n"), narration=track, readingSections=emptyList())
+        val cue = androidx.compose.runtime.mutableIntStateOf(-1)
+        val follow = androidx.compose.runtime.mutableStateOf(true)
+        compose.setContent { MaterialTheme {
+            GuidedRosaryReader(detail,false,false,{},{},false,{},{},cue.intValue,follow.value,{ follow.value=false })
+        } }
+        compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+        compose.runOnIdle { org.junit.Assert.assertTrue(follow.value); cue.intValue=50 }
+        compose.onNodeWithText(phrases[50]).assertIsSelected().assertIsDisplayed()
+        compose.onNode(hasScrollAction()).performTouchInput { swipeDown() }
+        compose.runOnIdle { org.junit.Assert.assertFalse(follow.value); cue.intValue=79 }
+        compose.onAllNodes(isSelected()).assertCountEquals(0)
+        compose.onNodeWithText(phrases[79]).assertDoesNotExist()
+        compose.runOnIdle { follow.value=true }
+        compose.onNodeWithText(phrases[79]).assertIsDisplayed().assertIsSelected()
+        compose.runOnIdle { follow.value=false }
+        compose.onNodeWithText(phrases[79]).assertIsDisplayed()
+        compose.onAllNodes(isSelected()).assertCountEquals(0)
     }
 }
