@@ -57,6 +57,25 @@ class SharedRosaryLibraryTest {
         assertThrows(ResponseStatusException.class,()->audio.audio(SLUG,"en",replacement,null));verifyNoInteractions(db,media);
         assertTrue(bucket.keySet().stream().allMatch(k->k.startsWith("sleep/rosary/")));
     }
+    @Test void availabilitySeparatesPrivateAssetsFromPublicAudioAndArchiveSuppressesLegacyFallback() {
+        var ready=dev.save(SLUG,"en",edit("","published","First",original),"editor");
+        assertThrows(AuthFlowException.class,()->dev.save(SLUG,"en",edit(ready.version(),"published","Missing",null),"editor"));
+        var preview=dev.save(SLUG,"en",edit(ready.version(),"coming_soon","Preview",replacement),"editor");
+        assertNull(prod.live(SLUG,"en").asset());
+        assertEquals("Preview",prod.live(SLUG,"en").body());
+        assertEquals(replacement,prod.editor(SLUG,"en").draft().asset());
+        var draft=dev.save(SLUG,"en",edit(preview.version(),"draft","Private",replacement),"editor");
+        assertEquals("Preview",prod.live(SLUG,"en").body());
+        var archive=dev.save(SLUG,"en",edit(draft.version(),"archived","Private",replacement),"editor");
+        var next=dev.save(SLUG,"en",edit(archive.version(),"draft","Restore later",replacement),"editor");
+        assertEquals("archived",prod.editor(SLUG,"en").liveStatus());
+        assertNull(prod.live(SLUG,"en").body());
+        var db=mock(JdbcTemplate.class);var media=mock(SleepMedia.class);
+        var audio=new RosaryAudioController(db,media);ReflectionTestUtils.setField(audio,"rosaries",prod);
+        assertThrows(ResponseStatusException.class,()->audio.audio(SLUG,"en",original,null)); verifyNoInteractions(db,media);
+        dev.save(SLUG,"en",edit(next.version(),"published","Restored",replacement),"editor");
+        assertEquals(replacement,prod.live(SLUG,"en").asset());
+    }
     @Test void timingsTravelWithExactTranscriptAndUnreachableStorageNeverReadsAnotherEdition() {
         String text="Uno.\n\nDos.", config=original+"|"+RosaryNarration.digest(text)+"|0,1500";
         var v=new SharedRosaryLibrary.Edition(text,original,config);

@@ -69,7 +69,8 @@ class SleepMigrationUpgradeTest {
         at("latest").migrate(); verify();
     }
     void verify() {
-        assertEquals("42", at("latest").info().current().getVersion().getVersion());
+        assertEquals("43", at("latest").info().current().getVersion().getVersion());
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM " + schema + ".admin_rosary_card_drafts", Integer.class));
         assertEquals(0, db.queryForObject("SELECT count(*) FROM " + schema + ".admin_content_releases", Integer.class));
         assertEquals(0, db.queryForObject("SELECT count(*) FROM " + schema + ".admin_release_media", Integer.class));
         for (String table : java.util.List.of("sleep_stories", "sleep_media_assets", "sleep_media_tickets")) {

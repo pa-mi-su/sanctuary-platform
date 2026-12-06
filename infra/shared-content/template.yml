@@ -71,6 +71,19 @@ Resources:
           - Effect: Allow
             Action: ['s3:GetObject', 's3:GetObjectVersion', 's3:PutObject']
             Resource: !Sub '${Library.Arn}/sleep/*'
+          - Effect: Allow
+            Action: ['transcribe:GetTranscriptionJob']
+            Resource: !Sub 'arn:${AWS::Partition}:transcribe:${AWS::Region}:${AWS::AccountId}:transcription-job/sanctuary-rosary-*'
+          # StartTranscriptionJob has no resource-level ARN. Restrict its region and result destination instead.
+          - Effect: Allow
+            Action: ['transcribe:StartTranscriptionJob']
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:RequestedRegion: !Ref AWS::Region
+                transcribe:OutputBucketName: !Ref Library
+              StringLike:
+                transcribe:OutputKey: 'sleep/rosary/timings/sanctuary-rosary-*.json'
 Outputs:
   SharedContentBucket:
     Value: !Ref Library

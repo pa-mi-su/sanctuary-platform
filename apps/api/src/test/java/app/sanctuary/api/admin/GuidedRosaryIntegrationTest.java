@@ -123,6 +123,21 @@ class GuidedRosaryIntegrationTest {
             localValues.put("note_es","Card metadata only");
             service.save("editor","prayers",id,new AdminContentService.Save(localValues,local.get("version").toString(),"Metadata only"),false);
             assertEquals("Texto revisado.",db.queryForObject("SELECT body_es FROM prayers WHERE id=?",String.class,id));
+            db.execute("CREATE TEMP TABLE admin_rosary_card_drafts (LIKE public.admin_rosary_card_drafts INCLUDING ALL) ON COMMIT DROP");
+            db.execute("CREATE TEMP TABLE prayer_tags (LIKE public.prayer_tags INCLUDING ALL) ON COMMIT DROP");
+            String base=service.detail("prayers",id).get("version").toString();
+            var fields=Map.<String,Object>of("note_es","Preview description");
+            var edit=new AdminContentService.CardEdit(base,"",fields,List.of("rosary"));
+            var draft=service.prepareRosaryCard("editor",id,edit,"draft","Prepare recording");
+            assertEquals("Card metadata only",content.findBySlug(id,spanish).orElseThrow().note());
+            assertTrue(content.findBySlug(id,spanish).orElseThrow().tags().isEmpty());
+            assertTrue(service.detail("prayers",id).containsKey("rosaryCardDraft"));
+            assertThrows(AuthFlowException.class,()->service.prepareRosaryCard("editor",id,edit,"published","Stale draft"));
+            var publish=new AdminContentService.CardEdit(base,draft.draftVersion(),fields,List.of("rosary"));
+            service.prepareRosaryCard("editor",id,publish,"coming_soon","Release preview");
+            assertEquals("Preview description",content.findBySlug(id,spanish).orElseThrow().note());
+            assertEquals(List.of("rosary"),content.findBySlug(id,spanish).orElseThrow().tags());
+            assertFalse(service.detail("prayers",id).containsKey("rosaryCardDraft"));
         });
     }
 }

@@ -1,5 +1,8 @@
 package app.sanctuary.android
 
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.runtime.mutableIntStateOf
+
 import app.sanctuary.android.data.SleepStory
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.pager.HorizontalPager
@@ -1690,13 +1693,26 @@ private fun AuthenticatedShell(
 
         if (requestedAuthStep == null && (prayerDetail.isLoading || prayerDetail.item != null || prayerDetail.error != null)) {
             val track = prayerDetail.item?.narration?.takeIf { it.language == l10n.language.code }
-            SanctuaryModalSheet(onDismissRequest = onClosePrayerDetail, heroContent = prayerDetail.item != null, scrollContent = track == null) {
+            val guided = prayerDetail.item?.slug in guidedRosarySlugs
+            var following by remember(track?.audioUrl) { mutableStateOf(true) }
+            var activeCue by remember(track?.audioUrl) { mutableIntStateOf(-1) }
+            SanctuaryModalSheet(onDismissRequest = onClosePrayerDetail, heroContent = prayerDetail.item != null, scrollContent = !guided && track == null, showBackControl = !guided) {
                 when {
                     prayerDetail.isLoading -> DetailLoadingSheet(l10n.t("common.loading"))
                     prayerDetail.error != null -> DetailErrorSheet(prayerDetail.error, onClosePrayerDetail)
                     prayerDetail.item != null -> {
-                        Column(if (track == null) Modifier else Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
-                            PrayerDetailSheet(
+                        Column(if (guided) Modifier.weight(1f) else if (track == null) Modifier else Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
+                            if (guided) key(prayerDetail.item.slug, l10n.language) {
+                                val prayer = prayerDetail.item
+                                val destination = sharedContentUrl(SharedContentKind.Prayer, prayer.slug)
+                                val authenticated = session.status == SessionStatus.Authenticated
+                                GuidedRosaryReader(prayer, authenticated, novenaProgress.favorites.any { it.itemType == FavoriteItemType.Prayer && it.itemId == prayer.id },
+                                    onFavorite = {
+                                        if (authenticated) onToggleFavorite(FavoriteItemType.Prayer,prayer.id,prayer.title,prayer.slug,null)
+                                        else requireAccount(DeferredAccountAction.Favorite(FavoriteItemType.Prayer,prayer.id,prayer.title,prayer.slug,null))
+                                    }, requireReminder = { requireAccount(DeferredAccountAction.Reminder(destination)) },
+                                    resumeReminder == destination, { resumeReminder = null }, onClosePrayerDetail,activeCue,following,{following=false})
+                            } else PrayerDetailSheet(
                                 detail = prayerDetail.item,
                                 session = session,
                                 progress = novenaProgress,
@@ -1707,7 +1723,7 @@ private fun AuthenticatedShell(
                                 onDismiss = onClosePrayerDetail
                             )
                         }
-                        if (track != null) key(track.audioUrl) { RosaryPlayerBar(track) }
+                        if (track != null) key(track.audioUrl) { RosaryPlayerBar(track,following,{following=!following},{activeCue=it}) }
                     }
                 }
             }
@@ -4100,6 +4116,97 @@ private fun PrayerDetailSheet(
     }
 }
 
+private val guidedRosarySlugs = setOf("rosary_joyful_mysteries","rosary_sorrowful_mysteries","rosary_glorious_mysteries","rosary_luminous_mysteries")
+
+@Composable
+internal fun GuidedRosaryReader(detail: PrayerDetail, signedIn: Boolean, favorite: Boolean,
+    onFavorite: () -> Unit, requireReminder: () -> Unit, resumeReminder: Boolean, onResumed: () -> Unit, onBack: () -> Unit,
+    activeCue: Int = -1, following: Boolean = false, onBrowse: () -> Unit = {}) {
+    val l10n = sanctuaryStrings()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val lines = remember(detail,l10n.language) { detail.narration?.takeIf { it.language==l10n.language.code }?.lines.orEmpty().takeIf { rows ->
+        rows.all { it.start in 0..it.end && it.end<=detail.body.length }
+    }.orEmpty() }
+    val dragged by list.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(dragged) { if(dragged) onBrowse() }
+    LaunchedEffect(activeCue,following,lines) {
+        if(following && activeCue>=0) {
+            val i=lines.indexOfFirst { it.cue==activeCue }
+            if(i>=0 && list.layoutInfo.visibleItemsInfo.none { it.index==i+1 && it.offset>=list.layoutInfo.viewportStartOffset && it.offset+it.size<=list.layoutInfo.viewportEndOffset })
+                list.animateScrollToItem(i+1)
+        }
+    }
+    val sections = detail.readingSections.orEmpty().takeIf { parts ->
+        parts.all { it.start in 0..it.end && it.end <= detail.body.length }
+    }.orEmpty()
+    var showContents by remember { mutableStateOf(false) }
+    val destination = sharedContentUrl(SharedContentKind.Prayer, detail.slug)
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, l10n.t("common.back"), tint = Color.White) }
+            if (sections.isNotEmpty()) Box {
+                TextButton(onClick = { showContents = true }) {
+                    Icon(Icons.Filled.Menu, null, tint = Color.White)
+                    Spacer(Modifier.width(8.dp))
+                    Text(l10n.t("rosary.contents"), color = Color.White)
+                }
+                DropdownMenu(expanded = showContents, onDismissRequest = { showContents = false }) {
+                    sections.forEachIndexed { index, section ->
+                        DropdownMenuItem(text = { Text(section.title) }, onClick = {
+                            showContents = false
+                            onBrowse()
+                            val row=if(lines.isEmpty()) index else lines.indexOfFirst { it.section==index }
+                            if(row>=0) scope.launch { list.scrollToItem(row + 1) }
+                        })
+                    }
+                }
+            }
+        }
+        LazyColumn(state = list, modifier = Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            item {
+                Column(Modifier.widthIn(max = 680.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        resolveImageUrl(detail.imageUrl)?.let { url ->
+                            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(76.dp,104.dp))
+                        }
+                        Text(detail.title, Modifier.semantics { heading() }, color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                    }
+                    detail.note?.takeIf { it.isNotBlank() }?.let { Text(it,color = Color.White,style = MaterialTheme.typography.bodyLarge) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onFavorite) { Icon(if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, l10n.t(if (favorite) "detail.favorite.saved" else "detail.favorite.add"), tint = Color.White) }
+                        ContentReminderControl(destination,detail.title,signedIn,requireReminder,resumeReminder,onResumed, readerIcon = true)
+                        IconButton(onClick = { shareContent(context,detail.title,"Pray this with me in Sanctuary: "+detail.title,destination) }) {
+                            Icon(Icons.Filled.Share,l10n.t("rosary.share"),tint = Color.White)
+                        }
+                    }
+                    HorizontalDivider(color = SanctuaryCardBorder)
+                }
+            }
+            if(lines.isNotEmpty()) items(lines.size) { i ->
+                val line=lines[i]
+                val active=line.cue==activeCue
+                Text(line.title ?: detail.body.substring(line.start,line.end).trim(),
+                    Modifier.widthIn(max=680.dp).fillMaxWidth().background(if(active) Color.White.copy(alpha=.17f) else Color.Transparent)
+                        .then(if(line.title!=null) Modifier.semantics { heading() } else Modifier).padding(6.dp),
+                    color=Color.White,style=if(line.title!=null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyLarge,
+                    fontWeight=if(active || line.title!=null) FontWeight.SemiBold else FontWeight.Normal)
+            } else if (sections.isEmpty()) item {
+                Text(displayPrayerBody(detail),Modifier.widthIn(max = 680.dp).fillMaxWidth(),color = Color.White,style = MaterialTheme.typography.bodyLarge)
+            } else items(sections.size) { i ->
+                val section = sections[i]
+                Column(Modifier.widthIn(max = 680.dp).fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(section.title,Modifier.semantics { heading() },color = Color.White,style = MaterialTheme.typography.headlineSmall,fontWeight = FontWeight.SemiBold)
+                    Text(detail.body.substring(section.start,section.end).trim(),color = Color.White,style = MaterialTheme.typography.bodyLarge,lineHeight = 26.sp)
+                }
+            }
+            detail.sourceTitle?.takeIf { it.isNotBlank() }?.let { source -> item { Text(source,color = Color.White,style = MaterialTheme.typography.labelLarge) } }
+        }
+    }
+}
+
 private fun displayPrayerBody(detail: PrayerDetail): String {
     if (!detail.category.equals("rosary", ignoreCase = true)) {
         return detail.body
@@ -5415,7 +5522,7 @@ private fun NotificationActionCard(title: String, subtitle: String, icon: ImageV
 }
 
 @Composable
-private fun ContentReminderControl(destination: String, title: String, authenticated: Boolean, onRequireAccount: () -> Unit, resume: Boolean, onResumed: () -> Unit) {
+private fun ContentReminderControl(destination: String, title: String, authenticated: Boolean, onRequireAccount: () -> Unit, resume: Boolean, onResumed: () -> Unit, readerIcon: Boolean = false) {
     val context = LocalContext.current
     val l10n = sanctuaryStrings()
     val scope = rememberCoroutineScope()
@@ -5473,14 +5580,18 @@ private fun ContentReminderControl(destination: String, title: String, authentic
             else chooseTime()
         }
     }
-    OutlinedButton(onClick = {
+    val openReminder: () -> Unit = {
         if (!currentAuthenticated) onRequireAccount()
         else if (time != null) showOptions = true
         else if (!scheduler.notificationsAllowed()) {
             if (Build.VERSION.SDK_INT >= 33 && !AndroidPushNotifications.runtimePermissionGranted(context)) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
             else problem = "itemReminder.permission"
         } else chooseTime()
-    }, enabled = !busy, modifier = Modifier.wrapContentWidth(Alignment.Start), shape = RoundedCornerShape(99.dp)) {
+    }
+    if (readerIcon) IconButton(onClick = openReminder, enabled = !busy) {
+        Icon(if (time == null) Icons.Filled.NotificationsNone else Icons.Filled.NotificationsActive,
+            l10n.t(if (time == null) "itemReminder.add" else "itemReminder.edit"),tint = Color.White)
+    } else OutlinedButton(onClick = openReminder, enabled = !busy, modifier = Modifier.wrapContentWidth(Alignment.Start), shape = RoundedCornerShape(99.dp)) {
         Icon(if (time == null) Icons.Filled.NotificationsNone else Icons.Filled.NotificationsActive, contentDescription = null, tint = Color.White)
         Spacer(Modifier.width(8.dp))
         Text(l10n.t(if (time == null) "itemReminder.add" else "itemReminder.edit"), color = Color.White)

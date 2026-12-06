@@ -20,7 +20,8 @@ import { ADMIN_IMAGE_PREPARER, AdminFeedbackError } from './admin-images';
 
 type Row = Record<string, any>;
 type Edition = {body: string; asset: string | null; playback: string | null};
-type RosaryEditor = {version: string; draft: Edition | null; hasLive: boolean; pending: boolean};
+type Availability = 'draft' | 'coming_soon' | 'archived' | 'published';
+type RosaryEditor = {version: string; draft: Edition | null; hasLive: boolean; pending: boolean; status?: Availability; liveStatus?: string};
 type Field = { name: string; type: string; required: boolean; generated: boolean };
 type Dialog = 'discard' | 'publish' | 'terms' | null;
 export const ADMIN_IDLE_MS = 8 * 60 * 60_000;
@@ -33,6 +34,7 @@ export const ADMIN_IDLE_MS = 8 * 60 * 60_000;
   styleUrl: './admin-page.component.scss',
 })
 export class AdminPageComponent implements OnInit, OnDestroy {
+  readonly Math = Math;
   // Admin session credentials are HttpOnly, scoped to /admin-api, never in browser storage/URLs.
   private readonly http = new HttpClient(inject(HttpBackend));
   private readonly origin = inject(SANCTUARY_API_BASE_URL);
@@ -55,6 +57,42 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   }
   // Timing marks belong to the exact row, language, recording and transcript being previewed.
   private marks: {row: Row; lang: string; asset: string; body: string; starts: number[]} | null = null;
+  private alignment: {row:Row;lang:string;asset:string;body:string;state:string;
+    suggestions:{text:string;heading:string;bead:string;startMs:number|null;review:boolean}[]} | null=null;
+  showAllTimings=false;
+  timingReview() {
+    const a=this.alignment;
+    return a && a.row===this.values && a.lang===this.language && a.asset===a.row['audio_media_id_'+a.lang] && a.body===a.row['body_'+a.lang] ? a : null;
+  }
+  async suggestTimings(start:boolean,file?:File) {
+    const row=this.values,lang=this.language; if(!row || !this.rosaryEditions) return;
+    const asset=row['audio_media_id_'+lang],body=row['body_'+lang];
+    await this.run(async()=>{
+      let payload:any={audioId:asset,body,start};
+      if(file) {
+        if(file.size>4000000) throw new Error('Word timing file is too large.');
+        payload={audioId:asset,body,words:JSON.parse(await file.text())};
+      }
+      const result=await this.api('POST','/rosary-editions/'+encodeURIComponent(row['slug'])+'/'+lang+(file?'/align':'/timings'),payload);
+      if(this.values!==row || this.language!==lang || row['body_'+lang]!==body || row['audio_media_id_'+lang]!==asset) return;
+      this.alignment={row,lang,asset,body,state:result.state,suggestions:result.suggestions??[]};
+      this.showAllTimings=false;
+    });
+  }
+  canApplySuggestions(audio:HTMLAudioElement) {
+    const a=this.timingReview(); let prev=-1;
+    return !!a?.suggestions.length && Number.isFinite(audio.duration) && a.suggestions.every(s=>{
+      if(s.review || s.startMs===null || !Number.isSafeInteger(s.startMs) || s.startMs<=prev || s.startMs>=audio.duration*1000) return false;
+      prev=s.startMs;return true;
+    });
+  }
+  async useSuggestions(audio:HTMLAudioElement) {
+    const a=this.timingReview(); if(!a || !this.canApplySuggestions(audio)) return;
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(a.body))),b=>b.toString(16).padStart(2,'0')).join('');
+    if(a!==this.timingReview() || !this.canApplySuggestions(audio))return;
+    a.row['playback_'+a.lang]=a.asset+'|'+hash+'|p:'+a.suggestions.map(s=>s.startMs).join(',');
+    this.message.set('Follow-along timings attached. Choose availability and save below.');
+  }
   rosaryPublished() {
     const row = this.values, lang = this.language;
     return !!row?.['audio_media_id_' + lang] && String(row['playback_' + lang] || '').split('|')[0] === row['audio_media_id_' + lang];
@@ -114,39 +152,61 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     this.rosaryPreview.set(null);
   }
   rosaryEditions: Record<string,RosaryEditor> | null = null;
-  rosaryAction: 'draft' | 'publish' | null = null;
+  private rosaryCardVersion = '';
+  private readonly cardField = /^(image_url|source_title|source_type|(title|alternate_title|note)_(en|es|pl))$/;
+  rosaryStatus(): Availability { return this.values?.['rosary_status_'+this.language] ?? 'draft'; }
+  rosarySaveLabel() {
+    return {draft:'Save draft',coming_soon:'Save transcript preview',archived:'Archive recording',published:'Publish recording'}[this.rosaryStatus()];
+  }
+  rosaryEffect() {
+    return {
+      draft:'Only editors see these changes. The current public version stays as it is.',
+      coming_soon:'Readers will see the transcript without a Play button. The recording stays private.',
+      archived:'The shared guided edition is hidden. The original written Rosary remains available without playback.',
+      published:'Listeners will be able to read the transcript and play the recording.',
+    }[this.rosaryStatus()];
+  }
+  rosaryNeedsAudio() { return !!this.rosaryEditions && this.rosaryStatus()==='published' && !this.values?.['audio_media_id_'+this.language]; }
+  rosaryHasChanges() {
+    if (!this.rosaryEditions || !this.original) return false;
+    const before=JSON.parse(this.original), now=JSON.parse(this.snapshot()), lang=this.language;
+    return JSON.stringify(now.tags)!==JSON.stringify(before.tags) ||
+      Object.keys(now.values).some(key=>(this.cardField.test(key) || ['body_','playback_','audio_media_id_','rosary_status_'].some(prefix=>key===prefix+lang)) && before.values[key]!==now.values[key]);
+  }
   private editionValues(row: Row, lang: string): Edition {
     return {body: row['body_'+lang] ?? '', asset:row['audio_media_id_'+lang] || null, playback:row['playback_'+lang] || null};
   }
   private applyEdition(row: Row, lang: string, v: Edition) {
     row['body_'+lang]=v.body; row['audio_media_id_'+lang]=v.asset; row['playback_'+lang]=v.playback;
   }
-  unsavedSharedEdits() {
-    if (!this.rosaryEditions || !this.values || !this.original) return false;
-    const before=JSON.parse(this.original).values;
-    return Object.keys(this.rosaryEditions).some(lang=>JSON.stringify(this.editionValues(before,lang)) !== JSON.stringify(this.editionValues(this.values!,lang)));
-  }
-  reviewEdition(action: 'draft'|'publish') {
-    if (!this.rosaryEditions?.[this.language] || !this.values?.['body_'+this.language]?.trim()) return;
-    this.rosaryAction=action; this.reason=''; this.confirmPublish=false; this.openDialog('publish');
-  }
   private async saveEdition() {
-    const row=this.values, lang=this.language, action=this.rosaryAction, editors=this.rosaryEditions;
-    if (!row || !action || !editors?.[lang]) return;
+    const row=this.values, lang=this.language, action=this.rosaryStatus(), editors=this.rosaryEditions;
+    if (!row || !editors?.[lang]) return;
     const edition=this.editionValues(row,lang);
     edition.playback=edition.asset ? edition.playback || edition.asset : null;
-    const result: RosaryEditor = await this.api('PUT','/rosary-editions/'+encodeURIComponent(row['slug'])+'/'+lang,
-      { action, edition, reason:this.reason, version:editors[lang].version });
+    const before=JSON.parse(this.original), saved=JSON.parse(this.snapshot());
+    const response=await this.api('PUT','/rosary-editions/'+encodeURIComponent(row['slug'])+'/'+lang+'/review',{
+      edit:{action,edition,reason:this.reason,version:editors[lang].version},
+      card:{version:this.version,draftVersion:this.rosaryCardVersion,tags:saved.tags,
+        values:Object.fromEntries(Object.entries(row).filter(([key])=>this.cardField.test(key)))}
+    });
+    const result: RosaryEditor=response.editor;
     if (row!==this.values || editors!==this.rosaryEditions || !result.draft) return;
+    this.version=response.card.version;
+    this.rosaryCardVersion=response.card.draftVersion;
     editors[lang]=result;
     this.applyEdition(row,lang,result.draft);
-    // Only these three fields were saved. Keep dirty metadata and other languages intact.
-    const original=JSON.parse(this.original);
-    this.applyEdition(original.values, lang,result.draft);
-    this.original=JSON.stringify(this.canonical(original));
+    this.applyEdition(saved.values,lang,result.draft);
+    row['rosary_status_'+lang]=saved.values['rosary_status_'+lang]=action==='archived'?'archived':'draft';
+    for(const other of Object.keys(editors).filter(l=>l!==lang)) {
+      for(const prefix of ['body_','audio_media_id_','playback_','rosary_status_']) {
+        const key=prefix+other;
+        if(key in before.values) saved.values[key]=before.values[key]; else delete saved.values[key];
+      }
+    }
+    this.original=JSON.stringify(this.canonical(saved));
     this.closeDialog();
-    this.message.set(action==='draft'?'Shared draft saved. Listeners still see the previous published version.':
-      'Published '+lang.toUpperCase()+' to the shared Rosary library. No second upload is needed in environments using it.');
+    this.message.set(({draft:'Draft saved',coming_soon:'Transcript preview published',published:'Recording published',archived:'Recording archived'})[action]+' · '+lang.toUpperCase()+'.');
   }
   sharedSleep = false;
   sleepFilter = 'all';
@@ -612,7 +672,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     this.expiresAt = 0;
     this.resolveDiscard(false);
     this.dialog = null;
-    this.rosaryAction = null;
+    this.rosaryEditions = null;
     this.dialogError = '';
     this.pickerRows = [];
     this.pickerSelection = [];
@@ -815,8 +875,14 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       this.cacheTerms(kind, rows as Row[]);
     this.values = result['values'];
     this.rosaryEditions = this.isGuidedRosary() ? result['rosaryEditions'] ?? null : null;
+    this.rosaryCardVersion=result['rosaryCardVersion'] ?? '';
+    if(this.rosaryEditions && result['rosaryCardDraft']) {
+      Object.assign(this.values!,result['rosaryCardDraft'].values);
+      if(result['rosaryCardDraft'].tags) this.tags=result['rosaryCardDraft'].tags.join(', ');
+    }
     for(const [lang, editor] of Object.entries(this.rosaryEditions ?? {})) {
       if(editor.draft) this.applyEdition(this.values!,lang,editor.draft);
+      this.values!['rosary_status_'+lang]=editor.status==='archived'?'archived':'draft';
     }
     this.version = result['version'];
     this.editingId = String(this.values!['id']);
@@ -1026,9 +1092,8 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     return this.entity === 'sleep-stories' && this.values?.['status'] !== 'published';
   }
   reviewPublish() {
-    this.rosaryAction=null;
-    if (this.unsavedSharedEdits()) {
-      this.error.set(true); this.message.set('Save each changed shared edition before publishing local card details.'); return;
+    if (this.rosaryEditions && (!this.rosaryHasChanges() || this.rosaryNeedsAudio() || !this.values?.['body_'+this.language]?.trim())) {
+      this.error.set(true); this.message.set('Check the selected language, transcript and recording before saving.'); return;
     }
     const missing = this.sleepMissingFields();
     if (missing.length) {
@@ -1047,13 +1112,12 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   async publish() {
     if (!this.values || !this.confirmPublish || this.reason.trim().length < 3) return;
     await this.run(async () => {
-      if (this.rosaryAction) { await this.saveEdition(); return; }
-      if (this.unsavedSharedEdits()) throw new Error('Save changed shared editions first.');
+      if (this.rosaryEditions) { await this.saveEdition(); return; }
       this.ensureIdentifiers();
       const path =
         `/content/${this.entity}` + (this.creating ? '' : '/' + encodeURIComponent(this.editingId));
       const result = await this.api(this.creating ? 'POST' : 'PUT', path, {
-        values: this.rosaryEditions ? Object.fromEntries(Object.entries(this.values!).filter(([key]) => !/^(body|audio_media_id|playback)_(en|es|pl)$/.test(key))) : this.values,
+        values: this.values,
         ...(this.creating && this.entity === 'novenas' ? { days: this.newDays } : {}),
         links: {
           ...this.links,

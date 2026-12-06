@@ -51,6 +51,21 @@ describe('ContentDetailModalComponent', () => {
     expect(el.querySelector('audio')).toBeNull();
   });
 
+  it('highlights the correct occurrence of repeated text without hiding untimed references', () => {
+    const f=TestBed.createComponent(ContentDetailModalComponent);
+    const cue={text:'Amen.',heading:'Opening prayers',bead:''};
+    f.componentRef.setInput('prayerDetail',{title:'Rosary',slug:'rosary_glorious_mysteries',category:'rosary',tags:[],
+      body:'Amen. Amen. John 2',narration:{audioUrl:'https://example.org/test',language:'en',cues:[{...cue,startMs:100},{...cue,startMs:900}],
+      lines:[{start:0,end:5,cue:0},{start:6,end:11,cue:1},{start:12,end:18,cue:null}]}});
+    f.detectChanges();
+    const el=f.nativeElement,audio=el.querySelector('audio');
+    expect(el.querySelector('.spoken-line')).toBeNull();
+    audio.currentTime=1;audio.dispatchEvent(new Event('timeupdate'));f.detectChanges();
+    expect(el.querySelector('.spoken-line').getAttribute('data-rosary-cue')).toBe('1');
+    expect(el.textContent).toContain('John 2');
+    audio.dispatchEvent(new Event('ended'));f.detectChanges();
+    expect(el.querySelector('.spoken-line')).toBeNull();
+  });
   it('shows the favorite action and requests an account when signed out', () => {
     const fixture = TestBed.createComponent(ContentDetailModalComponent);
     fixture.componentRef.setInput('saintDetail', saint);

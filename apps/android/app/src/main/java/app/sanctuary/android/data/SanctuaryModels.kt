@@ -164,7 +164,8 @@ data class PrayerSummaryResponse(
 
 data class RosarySection(val title: String, val start: Int, val end: Int)
 data class RosaryCue(val startMs: Long, val text: String, val heading: String, val bead: String)
-data class RosaryNarration(val audioUrl: String, val language: String, val cues: List<RosaryCue>)
+data class RosaryLine(val start: Int, val end: Int, val cue: Int?, val section: Int?, val title: String?)
+data class RosaryNarration(val audioUrl: String, val language: String, val cues: List<RosaryCue>, val lines: List<RosaryLine>? = null)
 
 data class PrayerDetailResponse(
     val readingSections: List<RosarySection>? = null,

@@ -91,9 +91,11 @@ struct RosarySection: Codable, Hashable, Sendable {
 
 struct RosaryNarration: Codable, Hashable, Sendable {
     struct Cue: Codable, Hashable, Sendable { let startMs: Int; let text, heading, bead: String }
+    struct Line: Codable, Hashable, Sendable { let start, end: Int; let cue, section: Int?; let title: String? }
     let audioUrl: URL
     let language: String
     let cues: [Cue]
+    var lines: [Line]? = nil
 }
 
 struct Prayer: Codable, Identifiable, Hashable, Sendable {

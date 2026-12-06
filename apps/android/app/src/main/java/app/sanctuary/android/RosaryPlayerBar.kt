@@ -16,13 +16,12 @@ import app.sanctuary.android.data.RosaryNarration
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun RosaryPlayerBar(track: RosaryNarration) {
+internal fun RosaryPlayerBar(track: RosaryNarration, follow: Boolean, onFollow: () -> Unit, onCue: (Int) -> Unit) {
     val owner = LocalLifecycleOwner.current
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     var loading by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    var follow by remember { mutableStateOf(false) }
     var ms by remember { mutableLongStateOf(0L) }
     fun label(en: String, es: String, pl: String) = when(track.language) { "es" -> es; "pl" -> pl; else -> en }
     fun release() {
@@ -61,6 +60,8 @@ internal fun RosaryPlayerBar(track: RosaryNarration) {
         onDispose { owner.lifecycle.removeObserver(observer); release() }
     }
     LaunchedEffect(playing) { while (playing) { ms = player?.currentPosition?.toLong() ?: 0L; delay(250) } }
+    val index = if (player == null || loading) -1 else track.cues.indexOfLast { it.startMs <= ms }
+    LaunchedEffect(index) { onCue(index) }
     Surface(tonalElevation = 6.dp) {
         Column(Modifier.fillMaxWidth().padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -73,18 +74,14 @@ internal fun RosaryPlayerBar(track: RosaryNarration) {
                     })
                 }
                 if (track.cues.isNotEmpty()) {
-                    TextButton(onClick = { follow = !follow }) {
-                        Text(if (follow) label("Hide text","Ocultar texto","Ukryj tekst") else label("Follow along","Seguir la oración","Śledź modlitwę"))
+                    TextButton(onClick = onFollow) {
+                        Text(if (follow) label("Following audio","Siguiendo el audio","Śledzenie nagrania") else label("Follow audio","Seguir el audio","Śledź nagranie"))
                     }
                 }
             }
-            if (follow) track.cues.lastOrNull { it.startMs <= ms }?.let { cue ->
-                key(cue.startMs) {
-                    Column(Modifier.heightIn(max = 144.dp).verticalScroll(rememberScrollState())) {
-                        if (cue.heading.isNotEmpty() || cue.bead.isNotEmpty()) Text((cue.heading+" "+cue.bead).trim(),style=MaterialTheme.typography.labelLarge)
-                        Text(cue.text)
-                    }
-                }
+            track.cues.getOrNull(index)?.bead?.takeIf { it.isNotBlank() }?.let { Text(it,style=MaterialTheme.typography.labelLarge) }
+            if(follow && track.lines.isNullOrEmpty()) track.cues.getOrNull(index)?.let {
+                Text(it.text,Modifier.heightIn(max=120.dp).verticalScroll(rememberScrollState()))
             }
         }
     }

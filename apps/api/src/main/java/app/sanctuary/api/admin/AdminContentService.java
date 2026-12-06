@@ -98,8 +98,60 @@ public class AdminContentService {
             var editions=new LinkedHashMap<String,Object>();
             for(String lang:List.of("en","es","pl")) editions.put(lang,rosaries.editor(row.get("slug").toString(),lang));
             result.put("rosaryEditions",editions);
+            var drafts=db.queryForList("SELECT version::text, patch::text FROM admin_rosary_card_drafts WHERE prayer_id=?",id);
+            if(!drafts.isEmpty()) {
+                var draft=drafts.getFirst();
+                try { result.put("rosaryCardDraft",json.readTree((String)draft.get("patch"))); }
+                catch(java.io.IOException e) { throw new IllegalStateException("Invalid Rosary card draft",e); }
+                result.put("rosaryCardVersion",draft.get("version"));
+            }
         }
         return result;
+    }
+    public record CardEdit(String version,String draftVersion,Map<String,Object> values,List<String> tags) {}
+    public record CardResult(String version,String draftVersion) {}
+
+    /** Called inside the edition-save transaction. Stage private card changes locally; never write
+     * transcripts or audio into the environment's public prayer row. Lock before either store changes. */
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public CardResult prepareRosaryCard(String actor,String slug,CardEdit card,String status,String reason) {
+        if(!sharedRosary(slug) || card==null || card.values()==null || card.tags()==null) throw bad("Missing Rosary card.");
+        var rows=db.queryForList("SELECT id FROM prayers WHERE slug=? AND category='rosary' FOR UPDATE",slug);
+        if(rows.size()!=1) throw bad("Guided Rosary not found.");
+        String id=rows.getFirst().get("id").toString();
+        var current=detail("prayers",id);
+        String version=current.get("version").toString(), draftVersion=Objects.toString(current.get("rosaryCardVersion"),"");
+        if(!version.equals(card.version()) || !draftVersion.equals(card.draftVersion()))
+            throw new AuthFlowException(HttpStatus.CONFLICT,"The Rosary card changed. Reopen it before saving.");
+        var live=new LinkedHashMap<>((Map<String,Object>)current.get("values"));
+        live.keySet().removeIf(AdminContentService::editionField);
+        var changes=new LinkedHashMap<String,Object>();
+        for(var entry:card.values().entrySet()) {
+            String key=entry.getKey(); Object value=entry.getValue();
+            if(!live.containsKey(key) || !key.matches("image_url|source_title|source_type|(title|alternate_title|note)_(en|es|pl)")) throw bad("Unexpected Rosary card field.");
+            if(value==null ? !key.equals("image_url") : !(value instanceof String text) || text.length()>100000) throw bad("Invalid card field: "+key);
+            if(!Objects.equals(live.get(key),value)) changes.put(key,value);
+        }
+        var tags=card.tags();
+        if(tags.size()>200 || tags.stream().anyMatch(t->t==null || t.isBlank() || t.length()>200) || new HashSet<>(tags).size()!=tags.size()) throw bad("Invalid or duplicate tags.");
+        var oldTags=((Map<String,List<String>>)current.get("links")).get("tags");
+        boolean tagsChanged=!new HashSet<>(oldTags).equals(new HashSet<>(tags));
+        boolean makeLive="published".equals(status) || "coming_soon".equals(status);
+        if(makeLive && (!changes.isEmpty() || tagsChanged)) {
+            live.putAll(changes);
+            var saved=save(actor,"prayers",id,new Save(live,version,reason,Map.of("tags",tags)),false);
+            version=saved.get("version").toString();
+        }
+        if(makeLive || (changes.isEmpty() && !tagsChanged)) {
+            if(!draftVersion.isEmpty()) db.update("DELETE FROM admin_rosary_card_drafts WHERE prayer_id=?",id);
+            return new CardResult(version,"");
+        }
+        var patch=new LinkedHashMap<String,Object>(); patch.put("values",changes);
+        if(tagsChanged) patch.put("tags",tags);
+        var next=UUID.randomUUID();
+        db.update("INSERT INTO admin_rosary_card_drafts(prayer_id,version,patch) VALUES(?,?,?::jsonb) ON CONFLICT(prayer_id) DO UPDATE SET version=excluded.version,patch=excluded.patch",id,next,serialize(patch));
+        return new CardResult(version,next.toString());
     }
     @Transactional
     public Map<String, Object> save(String actor, String entity, String id, Save request, boolean create) {
