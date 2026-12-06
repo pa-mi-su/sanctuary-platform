@@ -111,7 +111,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
         }
       } @else {
         @if (selectedNovenaHeadline()) {
-          <button class="devotional-feature" type="button" (click)="openNovena.emit(selectedNovenaHeadline()!)">
+          <button class="devotional-feature" [class.day-feature]="novenasView() === 'day'" type="button" (click)="openNovena.emit(selectedNovenaHeadline()!)">
             <app-devotional-artwork [src]="selectedNovenaHeadline()!.imageUrl" />
             <strong>{{ selectedNovenaHeadline()!.title }}</strong>
             <span>{{ t('Open details', 'Ver detalles', 'Zobacz szczegóły') }} ↗</span>
