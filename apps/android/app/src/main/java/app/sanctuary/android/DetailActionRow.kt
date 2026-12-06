@@ -51,7 +51,7 @@ internal fun DetailAction(icon: ImageVector, caption: String, description: Strin
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(44.dp))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
         Text(caption, modifier = Modifier.clearAndSetSemantics {}, fontSize = 13.sp, lineHeight = 17.sp,
             color = tint, textAlign = TextAlign.Center)
     }

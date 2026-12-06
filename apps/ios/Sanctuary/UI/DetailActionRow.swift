@@ -8,8 +8,8 @@ struct DetailActionLabel: View {
     var body: some View {
         VStack(spacing: 5) {
             Image(systemName: symbol)
-                .font(.system(size: 44, weight: .regular))
-                .frame(height: 44)
+                .font(.system(size: 22, weight: .regular))
+                .frame(height: 22)
                 .accessibilityHidden(true)
             Text(caption)
                 .font(.footnote.weight(.medium))
