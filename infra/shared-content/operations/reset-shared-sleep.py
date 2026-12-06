@@ -31,6 +31,7 @@ if a.mode=='plan':
  print('Shared reset plan: entries='+str(len(c['entries']))+' activeObjects='+str(len(objects))+'; recovery versions retained')
 elif a.mode=='apply':
  s=json.loads(a.state.read_text());assert s['bucket']==BUCKET and not s.get('applied')
+ assert not aws('s3api','list-objects-v2',Bucket=BUCKET,Prefix='sleep/rosary/',MaxKeys=1).get('KeyCount',0),'Rosary content exists; this historical reset cannot be applied'
  c,meta=read();assert meta['ETag']==s['etag'],'Catalog changed since plan'
  now=datetime.datetime.now(datetime.timezone.utc).isoformat()
  empty={'format':1,'entries':[],'history':[{'id':'library-reset-'+str(uuid.uuid4()),'title':'Bible Stories for Sleep','action':'Library reset','reason':'User requested a fresh start; retired both old categories and all existing recordings.','actor':s['actor'],'revision':'','at':now}],'sourceFingerprint':c.get('sourceFingerprint')}

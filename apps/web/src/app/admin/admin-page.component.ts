@@ -19,6 +19,8 @@ import { ADMIN_QR_ENCODER, authenticatorUri } from './admin-qr';
 import { ADMIN_IMAGE_PREPARER, AdminFeedbackError } from './admin-images';
 
 type Row = Record<string, any>;
+type Edition = {body: string; asset: string | null; playback: string | null};
+type RosaryEditor = {version: string; draft: Edition | null; hasLive: boolean; pending: boolean};
 type Field = { name: string; type: string; required: boolean; generated: boolean };
 type Dialog = 'discard' | 'publish' | 'terms' | null;
 export const ADMIN_IDLE_MS = 8 * 60 * 60_000;
@@ -99,7 +101,8 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     const row = this.values, lang = this.language, id = row['audio_media_id_' + lang];
     if (!id) return;
     await this.run(async () => {
-      const result = await this.api('POST', '/sleep-media/preview', { audioId: id });
+      const path = this.rosaryEditions ? '/rosary-editions/'+encodeURIComponent(row['slug'])+'/'+lang+'/preview' : '/sleep-media/preview';
+      const result = await this.api('POST', path, { audioId: id });
       if (row === this.values && lang === this.language && row['audio_media_id_' + lang] === id)
         this.rosaryPreview.set({ row, lang, id, url: result.audioUrl });
     });
@@ -109,6 +112,41 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     this.toggleRosaryPublication(false);
     this.values['audio_media_id_' + this.language] = null;
     this.rosaryPreview.set(null);
+  }
+  rosaryEditions: Record<string,RosaryEditor> | null = null;
+  rosaryAction: 'draft' | 'publish' | null = null;
+  private editionValues(row: Row, lang: string): Edition {
+    return {body: row['body_'+lang] ?? '', asset:row['audio_media_id_'+lang] || null, playback:row['playback_'+lang] || null};
+  }
+  private applyEdition(row: Row, lang: string, v: Edition) {
+    row['body_'+lang]=v.body; row['audio_media_id_'+lang]=v.asset; row['playback_'+lang]=v.playback;
+  }
+  unsavedSharedEdits() {
+    if (!this.rosaryEditions || !this.values || !this.original) return false;
+    const before=JSON.parse(this.original).values;
+    return Object.keys(this.rosaryEditions).some(lang=>JSON.stringify(this.editionValues(before,lang)) !== JSON.stringify(this.editionValues(this.values!,lang)));
+  }
+  reviewEdition(action: 'draft'|'publish') {
+    if (!this.rosaryEditions?.[this.language] || !this.values?.['body_'+this.language]?.trim()) return;
+    this.rosaryAction=action; this.reason=''; this.confirmPublish=false; this.openDialog('publish');
+  }
+  private async saveEdition() {
+    const row=this.values, lang=this.language, action=this.rosaryAction, editors=this.rosaryEditions;
+    if (!row || !action || !editors?.[lang]) return;
+    const edition=this.editionValues(row,lang);
+    edition.playback=edition.asset ? edition.playback || edition.asset : null;
+    const result: RosaryEditor = await this.api('PUT','/rosary-editions/'+encodeURIComponent(row['slug'])+'/'+lang,
+      { action, edition, reason:this.reason, version:editors[lang].version });
+    if (row!==this.values || editors!==this.rosaryEditions || !result.draft) return;
+    editors[lang]=result;
+    this.applyEdition(row,lang,result.draft);
+    // Only these three fields were saved. Keep dirty metadata and other languages intact.
+    const original=JSON.parse(this.original);
+    this.applyEdition(original.values, lang,result.draft);
+    this.original=JSON.stringify(this.canonical(original));
+    this.closeDialog();
+    this.message.set(action==='draft'?'Shared draft saved. Listeners still see the previous published version.':
+      'Published '+lang.toUpperCase()+' to the shared Rosary library. No second upload is needed in environments using it.');
   }
   sharedSleep = false;
   sleepFilter = 'all';
@@ -574,6 +612,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     this.expiresAt = 0;
     this.resolveDiscard(false);
     this.dialog = null;
+    this.rosaryAction = null;
     this.dialogError = '';
     this.pickerRows = [];
     this.pickerSelection = [];
@@ -775,6 +814,10 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     for (const [kind, rows] of Object.entries(result['related'] || {}))
       this.cacheTerms(kind, rows as Row[]);
     this.values = result['values'];
+    this.rosaryEditions = this.isGuidedRosary() ? result['rosaryEditions'] ?? null : null;
+    for(const [lang, editor] of Object.entries(this.rosaryEditions ?? {})) {
+      if(editor.draft) this.applyEdition(this.values!,lang,editor.draft);
+    }
     this.version = result['version'];
     this.editingId = String(this.values!['id']);
     this.creating = false;
@@ -832,6 +875,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     this.tags = '';
     this.values = {};
     this.creating = true;
+    this.rosaryEditions = null;
     this.editingId = '';
     this.reason = '';
     this.confirmPublish = false;
@@ -982,6 +1026,10 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     return this.entity === 'sleep-stories' && this.values?.['status'] !== 'published';
   }
   reviewPublish() {
+    this.rosaryAction=null;
+    if (this.unsavedSharedEdits()) {
+      this.error.set(true); this.message.set('Save each changed shared edition before publishing local card details.'); return;
+    }
     const missing = this.sleepMissingFields();
     if (missing.length) {
       this.error.set(true);
@@ -999,11 +1047,13 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   async publish() {
     if (!this.values || !this.confirmPublish || this.reason.trim().length < 3) return;
     await this.run(async () => {
+      if (this.rosaryAction) { await this.saveEdition(); return; }
+      if (this.unsavedSharedEdits()) throw new Error('Save changed shared editions first.');
       this.ensureIdentifiers();
       const path =
         `/content/${this.entity}` + (this.creating ? '' : '/' + encodeURIComponent(this.editingId));
       const result = await this.api(this.creating ? 'POST' : 'PUT', path, {
-        values: this.values,
+        values: this.rosaryEditions ? Object.fromEntries(Object.entries(this.values!).filter(([key]) => !/^(body|audio_media_id|playback)_(en|es|pl)$/.test(key))) : this.values,
         ...(this.creating && this.entity === 'novenas' ? { days: this.newDays } : {}),
         links: {
           ...this.links,
@@ -1100,7 +1150,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     await this.run(async () => {
       const data = new FormData();
       data.append('file', file);
-      const result = await this.api('POST', '/sleep-media/' + kind, data);
+      const result = await this.api('POST', rosaryLanguage && this.rosaryEditions ? '/rosary-media/audio' : '/sleep-media/' + kind, data);
       if (generation !== this.generation || values !== this.values) return;
       if (rosaryLanguage) {
         values['playback_' + rosaryLanguage] = null;

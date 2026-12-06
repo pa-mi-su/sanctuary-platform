@@ -33,6 +33,9 @@ public class SharedContentObjects {
     void close() {if(s3!=null)s3.close();if(signer!=null)signer.close();}
     public boolean configured() {return !bucket.isBlank();}
     public boolean active() {return enabled;}
+    @Value("${sanctuary.shared-rosary.enabled:${sanctuary.shared-content.enabled:false}}")
+    private boolean rosaryEnabled;
+    public boolean rosaryActive() { if(rosaryEnabled) requireConfigured(); return rosaryEnabled; }
     public ObjectData get(String key) {
         requireConfigured();
         try {
@@ -59,12 +62,16 @@ public class SharedContentObjects {
         catch(software.amazon.awssdk.core.exception.SdkException e) {throw unavailable();}
     }
     public String audioUrl(UUID id) {
+        return signedAudio(id,"audio");
+    }
+    public String signedAudio(UUID id,String kind) {
         requireConfigured();
-        if(!mediaExists(id,"audio")) throw new AuthFlowException(HttpStatus.NOT_FOUND,"Recording unavailable.");
+        if(!Set.of("audio","rosary-audio").contains(kind) || !mediaExists(id,kind)) throw new AuthFlowException(HttpStatus.NOT_FOUND,"Recording unavailable.");
         return signer.presignGetObject(GetObjectPresignRequest.builder().signatureDuration(Duration.ofHours(2))
-            .getObjectRequest(GetObjectRequest.builder().bucket(bucket).key(mediaKey(id,"audio")).responseCacheControl("private, no-store").build()).build()).url().toExternalForm();
+            .getObjectRequest(GetObjectRequest.builder().bucket(bucket).key(mediaKey(id,kind)).responseCacheControl("private, no-store").build()).build()).url().toExternalForm();
     }
     public static String mediaKey(UUID id,String kind) {
+        if("rosary-audio".equals(kind)) return "sleep/rosary/media/"+id;
         if(!Set.of("cover","audio").contains(kind))throw new IllegalArgumentException("Invalid media kind");
         return "sleep/media/"+kind+"/"+id;
     }

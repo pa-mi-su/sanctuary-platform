@@ -99,6 +99,30 @@ class GuidedRosaryIntegrationTest {
             assertNull(db.queryForObject("SELECT audio_media_id_es FROM prayers WHERE id=?",UUID.class,id));
             assertEquals("Texto revisado.", db.queryForObject("SELECT body_es FROM prayers WHERE id=?",String.class,id));
             assertThrows(org.springframework.web.server.ResponseStatusException.class,()->controller.audio(id,"es",es,null));
+
+            var shared=org.mockito.Mockito.mock(app.sanctuary.api.content.shared.SharedRosaryLibrary.class);
+            org.mockito.Mockito.when(shared.active()).thenReturn(true);
+            var sharedEdition=new app.sanctuary.api.content.shared.SharedRosaryLibrary.Edition(text,es,
+                es+"|"+app.sanctuary.api.content.dto.RosaryNarration.digest(text)+"|0,1000,2000");
+            org.mockito.Mockito.when(shared.live(id,"es")).thenReturn(sharedEdition);
+            org.springframework.test.util.ReflectionTestUtils.setField(content,"rosaries",shared);
+            var published=content.findBySlug(id,spanish).orElseThrow();
+            assertEquals(text,published.body());
+            assertEquals(3,published.narration().cues().size());
+            assertTrue(published.narration().audioUrl().endsWith("/es/"+es));
+            assertEquals("Texto revisado.",db.queryForObject("SELECT body_es FROM prayers WHERE id=?",String.class,id));
+
+            org.springframework.test.util.ReflectionTestUtils.setField(service,"rosaries",shared);
+            var local=service.detail("prayers",id);
+            assertTrue(local.containsKey("rosaryEditions"));
+            @SuppressWarnings("unchecked") var localValues=new HashMap<>((Map<String,Object>)local.get("values"));
+            localValues.put("body_es","This must not be saved locally");
+            assertThrows(AuthFlowException.class,()->service.save("editor","prayers",id,
+                new AdminContentService.Save(localValues,local.get("version").toString(),"Wrong editor"),false));
+            localValues.keySet().removeIf(k->k.matches("(body|audio_media_id|playback)_(en|es|pl)"));
+            localValues.put("note_es","Card metadata only");
+            service.save("editor","prayers",id,new AdminContentService.Save(localValues,local.get("version").toString(),"Metadata only"),false);
+            assertEquals("Texto revisado.",db.queryForObject("SELECT body_es FROM prayers WHERE id=?",String.class,id));
         });
     }
 }
