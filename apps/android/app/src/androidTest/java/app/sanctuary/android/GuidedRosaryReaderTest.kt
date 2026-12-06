@@ -56,20 +56,40 @@ class GuidedRosaryReaderTest {
                 .putInt(16).putShort(1).putShort(1).putInt(8000).putInt(16000)
                 .putShort(2).putShort(16).put("data".toByteArray()).putInt(pcm.size)
             file.outputStream().use { it.write(header.array()); it.write(pcm) }
-            val cues = listOf(0L, 500L).map { app.sanctuary.android.data.RosaryCue(it, "Amen.", "", "") }
+            val cues = listOf(0L, 500L, 6000L, 12000L).map { app.sanctuary.android.data.RosaryCue(it, "Amen.", "", "") }
             val track = app.sanctuary.android.data.RosaryNarration(file.absolutePath, "en", cues)
             val follow = androidx.compose.runtime.mutableStateOf(true)
             val active = androidx.compose.runtime.mutableIntStateOf(-1)
-            compose.setContent { MaterialTheme { RosaryPlayerBar(track, follow.value, { follow.value = !follow.value }, { active.intValue = it }) } }
+            val seek = androidx.compose.runtime.mutableStateOf<RosarySeek?>(null)
+            val speed = androidx.compose.runtime.mutableFloatStateOf(1f)
+            compose.setContent { MaterialTheme { androidx.compose.foundation.layout.Column {
+                RosarySpeedMenu("en",speed.floatValue,{speed.floatValue=it})
+                RosaryPlayerBar(track, follow.value, { follow.value = !follow.value }, { active.intValue = it },seek.value,speed.floatValue)
+            } } }
             compose.onNodeWithContentDescription("Back 15 seconds").assertIsNotEnabled()
             compose.onNodeWithText("Follow on").assertIsOn().performClick()
             compose.onNodeWithText("Follow off").assertIsOff()
+            compose.runOnIdle { seek.value=RosarySeek(1); speed.floatValue=.75f }
+            compose.waitUntil(2000) { active.intValue == 1 }
+            compose.onNodeWithText("Play Rosary").assertIsDisplayed()
             compose.onNodeWithText("Play Rosary").performClick()
             compose.waitUntil(10000) { active.intValue == 1 }
             compose.onNodeWithText("Follow off").assertIsOff().performClick()
             compose.onNodeWithText("Follow on").assertIsOn()
             compose.onNodeWithText("Pause").performClick()
             compose.onNodeWithText("Resume").assertIsDisplayed()
+            compose.runOnIdle { seek.value=RosarySeek(2) }
+            compose.waitUntil(3000) { active.intValue == 2 }
+            compose.onNodeWithContentDescription("Playback speed: 0.75×").performClick()
+            compose.onNodeWithText("2×").performClick()
+            compose.onNodeWithText("Resume").assertIsDisplayed()
+            compose.onNodeWithText("Resume").performClick()
+            // 6 s of media must take roughly 3 s at 2×, not 6 s of wall time.
+            compose.waitUntil(5000) { active.intValue == 3 }
+            compose.runOnIdle { seek.value=RosarySeek(1) }
+            compose.waitUntil(3000) { active.intValue == 1 }
+            compose.onNodeWithText("Follow on").assertIsOn()
+            compose.onNodeWithText("Pause").performClick()
             compose.onNodeWithContentDescription("Back 15 seconds").performClick()
             compose.waitUntil(3000) { active.intValue == 0 }
             compose.onNodeWithText("Resume").performClick()
@@ -98,18 +118,23 @@ class GuidedRosaryReaderTest {
             app.sanctuary.android.data.RosaryLine(start, start + text.length, index, null, null)
                 .also { start += text.length + 1 }
         }
-        val track = app.sanctuary.android.data.RosaryNarration("local", "en", emptyList(), lines)
+        val track = app.sanctuary.android.data.RosaryNarration("local", "en", phrases.mapIndexed { i,t -> app.sanctuary.android.data.RosaryCue(i*1000L,t,"","") }, lines)
         val detail = prayer.copy(body=phrases.joinToString("\n"), narration=track, readingSections=emptyList())
         val cue = androidx.compose.runtime.mutableIntStateOf(-1)
         val follow = androidx.compose.runtime.mutableStateOf(true)
         compose.setContent { MaterialTheme {
-            GuidedRosaryReader(detail,false,false,{},{},false,{},{},cue.intValue,follow.value,{ follow.value=false })
+            GuidedRosaryReader(detail,false,false,{},{},false,{},{},cue.intValue,follow.value,{ cue.intValue=it })
         } }
-        compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
         compose.runOnIdle { org.junit.Assert.assertTrue(follow.value); cue.intValue=50 }
         compose.onNodeWithText(phrases[50]).assertIsSelected().assertIsDisplayed()
         compose.onNode(hasScrollAction()).performTouchInput { swipeDown() }
-        compose.runOnIdle { org.junit.Assert.assertFalse(follow.value); cue.intValue=79 }
+        compose.runOnIdle { org.junit.Assert.assertTrue(follow.value) }
+        val visiblePhrase=compose.onAllNodes(hasClickAction() and hasText("Prayer line",substring=true)).fetchSemanticsNodes().first {
+            it.boundsInRoot.height > 0 && it.boundsInRoot.top>=0
+        }.config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text
+        compose.onNodeWithText(visiblePhrase).performClick()
+        compose.onNodeWithText(visiblePhrase).assertIsSelected()
+        compose.runOnIdle { follow.value=false; cue.intValue=79 }
         compose.onAllNodes(isSelected()).assertCountEquals(0)
         compose.onNodeWithText(phrases[79]).assertDoesNotExist()
         compose.runOnIdle { follow.value=true }

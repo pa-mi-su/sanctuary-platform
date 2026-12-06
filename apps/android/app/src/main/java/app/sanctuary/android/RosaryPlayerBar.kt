@@ -29,31 +29,97 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.sanctuary.android.data.RosaryNarration
 import kotlinx.coroutines.delay
 
+internal class RosarySeek(val cue: Int)
+internal val rosarySpeeds = listOf(.75f, 1f, 1.25f, 1.5f, 2f)
+internal fun speedLabel(rate: Float, lang: String): String =
+    java.text.NumberFormat.getNumberInstance(java.util.Locale.forLanguageTag(lang)).format(rate) + "×"
+
 @Composable
-internal fun RosaryPlayerBar(track: RosaryNarration, follow: Boolean, onFollow: () -> Unit, onCue: (Int) -> Unit) {
+internal fun RosarySpeedMenu(lang: String, speed: Float, onSpeed: (Float) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val title = when(lang) { "es" -> "Velocidad"; "pl" -> "Prędkość"; else -> "Playback speed" }
+    Box {
+        TextButton(onClick={open=true}, modifier=Modifier.semantics { contentDescription="$title: ${speedLabel(speed,lang)}" }) {
+            Icon(Icons.Filled.Speed,null,tint=SanctuaryTabActive,modifier=Modifier.size(20.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(speedLabel(speed,lang),color=SanctuaryText)
+        }
+        DropdownMenu(expanded=open,onDismissRequest={open=false}) {
+            Text(title,Modifier.padding(horizontal=16.dp,vertical=8.dp),style=MaterialTheme.typography.labelMedium)
+            rosarySpeeds.forEach { rate ->
+                DropdownMenuItem(text={ Text(speedLabel(rate,lang)) },
+                    trailingIcon={ if(rate==speed) Icon(Icons.Filled.Check,null) },
+                    onClick={ open=false; onSpeed(rate) })
+            }
+        }
+    }
+}
+
+@Composable
+internal fun RosaryPlayerBar(track: RosaryNarration, follow: Boolean, onFollow: () -> Unit,
+                            onCue: (Int) -> Unit, seek: RosarySeek? = null, speed: Float = 1f) {
     val owner = LocalLifecycleOwner.current
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     var loading by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var ms by remember { mutableLongStateOf(0L) }
+    var queued by remember { mutableStateOf<Long?>(null) }
+    var seeking by remember { mutableStateOf(false) }
+    var startAfterSeek by remember { mutableStateOf(false) }
+    val currentSpeed by rememberUpdatedState(speed)
     fun label(en: String, es: String, pl: String) = when(track.language) { "es" -> es; "pl" -> pl; else -> en }
     fun release() {
         val old = player
-        player = null; loading = false; playing = false
+        player = null; loading = false; playing = false; seeking = false; queued = null; startAfterSeek = false
+        old?.setOnSeekCompleteListener(null)
         old?.setOnPreparedListener(null); old?.setOnCompletionListener(null); old?.setOnErrorListener(null); old?.release()
+    }
+    fun start(p: MediaPlayer) {
+        p.playbackParams = p.playbackParams.setSpeed(currentSpeed).setPitch(1f)
+        p.start(); playing = true
+    }
+    fun handleFailure() { release(); failed = true }
+    fun seekTo(target: Long) {
+        ms = target; queued = target
+        val p = player ?: return
+        if (!loading && !seeking) {
+            queued = null; seeking = true
+            p.seekTo(target, MediaPlayer.SEEK_CLOSEST)
+        }
+    }
+    LaunchedEffect(seek) {
+        seek?.let { request -> track.cues.getOrNull(request.cue)?.let { runCatching { seekTo(it.startMs) }.onFailure { handleFailure() } } }
+    }
+    LaunchedEffect(speed) {
+        // Setting PlaybackParams on a paused MediaPlayer can start it.
+        if (playing) player?.let { p -> runCatching { p.playbackParams = p.playbackParams.setSpeed(speed).setPitch(1f) }.onFailure { handleFailure() } }
     }
     fun toggle() {
         runCatching {
             val current = player
             if (current == null) {
                 val next = createSpokenMediaPlayer()
-                player = next; loading = true; failed = false; ms = 0
+                player = next; loading = true; failed = false; ms = queued ?: 0L
+                next.setOnSeekCompleteListener { p ->
+                    if (p === player) runCatching {
+                        seeking = false
+                        val latest = queued
+                        if (latest != null) seekTo(latest)
+                        else if (startAfterSeek) {
+                            startAfterSeek = false
+                            if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) start(p)
+                        }
+                    }.onFailure { handleFailure() }
+                }
                 next.setOnPreparedListener {
                     if (it === player) {
                         loading = false
                         if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                            runCatching { it.start(); playing = true }.onFailure { release(); failed = true }
+                            runCatching {
+                                val target = queued
+                                if (target != null) { startAfterSeek = true; seekTo(target) } else start(it)
+                            }.onFailure { release(); failed = true }
                         }
                     }
                 }
@@ -61,20 +127,20 @@ internal fun RosaryPlayerBar(track: RosaryNarration, follow: Boolean, onFollow: 
                 next.setOnErrorListener { it, _, _ -> if (it === player) { release(); failed = true }; true }
                 next.setDataSource(track.audioUrl); next.prepareAsync()
             } else if (playing) { current.pause(); playing = false }
-              else if (!loading) { current.start(); playing = true }
+              else if (!loading) { start(current) }
         }.onFailure { release(); failed = true }
     }
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
-                if (loading) release() else if (playing) { player?.pause(); playing = false }
+                if (loading || startAfterSeek) release() else if (playing) { player?.pause(); playing = false }
             }
         }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer); release() }
     }
-    LaunchedEffect(playing) { while (playing) { ms = player?.currentPosition?.toLong() ?: 0L; delay(250) } }
-    val index = if (player == null || loading) -1 else track.cues.indexOfLast { it.startMs <= ms }
+    LaunchedEffect(playing) { while (playing) { if (!seeking) ms = player?.currentPosition?.toLong() ?: 0L; delay(100) } }
+    val index = if ((player == null || loading) && queued == null) -1 else track.cues.indexOfLast { it.startMs <= ms }
     LaunchedEffect(index) { onCue(index) }
     val ready = player != null && !loading && !failed
     val playLabel = when {
@@ -92,7 +158,7 @@ internal fun RosaryPlayerBar(track: RosaryNarration, follow: Boolean, onFollow: 
                     val back = label("Back 15 seconds","Retroceder 15 segundos","Cofnij o 15 sekund")
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
                         .clickable(enabled=ready,role=Role.Button) {
-                            player?.let { val t=(it.currentPosition-15000).coerceAtLeast(0); it.seekTo(t); ms=t.toLong() }
+                            player?.let { seekTo((it.currentPosition-15000L).coerceAtLeast(0)) }
                         }.heightIn(min=48.dp).semantics { contentDescription=back },
                         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                         Icon(Icons.Filled.Replay,null,tint=if(ready) SanctuaryTabInactive else SanctuaryTabBorder)

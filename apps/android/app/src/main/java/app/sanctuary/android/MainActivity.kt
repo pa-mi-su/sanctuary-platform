@@ -2,6 +2,7 @@ package app.sanctuary.android
 
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 
 import app.sanctuary.android.data.SleepStory
 import androidx.compose.foundation.lazy.LazyRow
@@ -1696,6 +1697,8 @@ private fun AuthenticatedShell(
             val guided = prayerDetail.item?.slug in guidedRosarySlugs
             var following by remember(track?.audioUrl) { mutableStateOf(true) }
             var activeCue by remember(track?.audioUrl) { mutableIntStateOf(-1) }
+            var seek by remember(track?.audioUrl) { mutableStateOf<RosarySeek?>(null) }
+            var speed by remember(track?.audioUrl) { mutableFloatStateOf(1f) }
             SanctuaryModalSheet(onDismissRequest = onClosePrayerDetail, heroContent = prayerDetail.item != null, scrollContent = !guided && track == null, showBackControl = !guided) {
                 when {
                     prayerDetail.isLoading -> DetailLoadingSheet(l10n.t("common.loading"))
@@ -1711,7 +1714,8 @@ private fun AuthenticatedShell(
                                         if (authenticated) onToggleFavorite(FavoriteItemType.Prayer,prayer.id,prayer.title,prayer.slug,null)
                                         else requireAccount(DeferredAccountAction.Favorite(FavoriteItemType.Prayer,prayer.id,prayer.title,prayer.slug,null))
                                     }, requireReminder = { requireAccount(DeferredAccountAction.Reminder(destination)) },
-                                    resumeReminder == destination, { resumeReminder = null }, onClosePrayerDetail,activeCue,following,{following=false})
+                                    resumeReminder == destination, { resumeReminder = null }, onClosePrayerDetail,activeCue,following,
+                                    onSeek = { activeCue=it; seek=RosarySeek(it) }, speed=speed, onSpeed={ speed=it })
                             } else PrayerDetailSheet(
                                 detail = prayerDetail.item,
                                 session = session,
@@ -1723,7 +1727,7 @@ private fun AuthenticatedShell(
                                 onDismiss = onClosePrayerDetail
                             )
                         }
-                        if (track != null) key(track.audioUrl) { RosaryPlayerBar(track,following,{following=!following},{activeCue=it}) }
+                        if (track != null) key(track.audioUrl) { RosaryPlayerBar(track,following,{following=!following},{activeCue=it},seek,speed) }
                     }
                 }
             }
@@ -4121,7 +4125,8 @@ private val guidedRosarySlugs = setOf("rosary_joyful_mysteries","rosary_sorrowfu
 @Composable
 internal fun GuidedRosaryReader(detail: PrayerDetail, signedIn: Boolean, favorite: Boolean,
     onFavorite: () -> Unit, requireReminder: () -> Unit, resumeReminder: Boolean, onResumed: () -> Unit, onBack: () -> Unit,
-    activeCue: Int = -1, following: Boolean = false, onBrowse: () -> Unit = {}) {
+    activeCue: Int = -1, following: Boolean = false, onSeek: (Int) -> Unit = {},
+    speed: Float = 1f, onSpeed: (Float) -> Unit = {}) {
     val l10n = sanctuaryStrings()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -4130,11 +4135,15 @@ internal fun GuidedRosaryReader(detail: PrayerDetail, signedIn: Boolean, favorit
         rows.all { it.start in 0..it.end && it.end<=detail.body.length }
     }.orEmpty() }
     val dragged by list.interactionSource.collectIsDraggedAsState()
-    LaunchedEffect(dragged) { if(dragged && activeCue >= 0) onBrowse() }
+    var browseToken by remember { mutableStateOf<Any?>(null) }
+    LaunchedEffect(dragged, browseToken) {
+        if (dragged) browseToken=Unit
+        else if (browseToken != null) { delay(3000); browseToken=null }
+    }
     // Keep tracking the playhead in manual mode, but never use it to style or move the reader.
     val followedCue = activeCue.takeIf { following && it >= 0 }
-    LaunchedEffect(followedCue,lines) {
-        if(followedCue != null) {
+    LaunchedEffect(followedCue,lines,dragged,browseToken) {
+        if(followedCue != null && !dragged && browseToken==null) {
             val i=lines.indexOfFirst { it.cue==followedCue }
             if(i>=0 && list.layoutInfo.visibleItemsInfo.none { it.index==i+1 && it.offset>=list.layoutInfo.viewportStartOffset && it.offset+it.size<=list.layoutInfo.viewportEndOffset })
                 list.animateScrollToItem(i+1)
@@ -4148,6 +4157,10 @@ internal fun GuidedRosaryReader(detail: PrayerDetail, signedIn: Boolean, favorit
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, l10n.t("common.back"), tint = Color.White) }
+            Spacer(Modifier.weight(1f))
+            detail.narration?.takeIf { it.language==l10n.language.code }?.let {
+                RosarySpeedMenu(it.language,speed,onSpeed)
+            }
             if (sections.isNotEmpty()) Box {
                 TextButton(onClick = { showContents = true }) {
                     Icon(Icons.Filled.Menu, null, tint = Color.White)
@@ -4158,7 +4171,7 @@ internal fun GuidedRosaryReader(detail: PrayerDetail, signedIn: Boolean, favorit
                     sections.forEachIndexed { index, section ->
                         DropdownMenuItem(text = { Text(section.title) }, onClick = {
                             showContents = false
-                            if (activeCue >= 0) onBrowse()
+                            browseToken=Any()
                             val row=if(lines.isEmpty()) index else lines.indexOfFirst { it.section==index }
                             if(row>=0) scope.launch { list.scrollToItem(row + 1) }
                         })
@@ -4190,8 +4203,10 @@ internal fun GuidedRosaryReader(detail: PrayerDetail, signedIn: Boolean, favorit
             if(lines.isNotEmpty()) items(lines.size) { i ->
                 val line=lines[i]
                 val active=followedCue != null && line.cue==followedCue
+                val cue = line.cue?.takeIf { detail.narration?.cues?.getOrNull(it) != null }
                 Text(line.title ?: detail.body.substring(line.start,line.end).trim(),
                     Modifier.widthIn(max=680.dp).fillMaxWidth().background(if(active) Color.White.copy(alpha=.17f) else Color.Transparent)
+                        .then(if(cue != null) Modifier.clickable(role=Role.Button) { browseToken=null; onSeek(cue) } else Modifier)
                         .then(if(active) Modifier.semantics { selected = true } else Modifier)
                         .then(if(line.title!=null) Modifier.semantics { heading() } else Modifier).padding(6.dp),
                     color=Color.White,style=if(line.title!=null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyLarge,
