@@ -1,6 +1,5 @@
 package app.sanctuary.android
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -39,8 +38,7 @@ internal fun ScheduledReminderRow(
     var confirmingRemoval by remember { mutableStateOf(false) }
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("reminder:${reminder.destination}"),
-        shape = RoundedCornerShape(20.dp), color = SanctuaryCard,
-        border = BorderStroke(1.dp, SanctuaryCardBorder)
+        color = Color.Transparent
     ) {
         Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {

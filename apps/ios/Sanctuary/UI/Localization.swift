@@ -282,6 +282,7 @@ final class LocalizationManager: ObservableObject {
         "home.chooseLanguage": "Choose language",
         "common.back": "Back",
         "common.close": "Close",
+        "prayer.enlargeImage": "Enlarge prayer image",
 
         "accountRequired.body": "Sign in or register to save favorites, track novena progress, and set prayer reminders.",
 
@@ -608,6 +609,7 @@ final class LocalizationManager: ObservableObject {
         "home.chooseLanguage": "Elegir idioma",
         "common.back": "Volver",
         "common.close": "Cerrar",
+        "prayer.enlargeImage": "Ampliar la imagen de la oración",
 
         "accountRequired.body": "Inicia sesión o regístrate para guardar favoritos, seguir tus novenas y programar recordatorios.",
 
@@ -934,6 +936,7 @@ final class LocalizationManager: ObservableObject {
         "home.chooseLanguage": "Wybierz język",
         "common.back": "Wstecz",
         "common.close": "Zamknij",
+        "prayer.enlargeImage": "Powiększ ilustrację modlitwy",
 
         "accountRequired.body": "Zaloguj się lub zarejestruj, aby zapisywać ulubione, śledzić postępy nowenn i ustawiać przypomnienia.",
 

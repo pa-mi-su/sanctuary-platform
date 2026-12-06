@@ -66,6 +66,26 @@
 }
 
 @mixin calendar {
+  .calendar-search-action {
+    border: 0; border-radius: 0; background: none; box-shadow: none;
+    color: #97e3f0; justify-content: center;
+    strong { flex: none; }
+  }
+  .calendar-search-icon { background: none; }
+  .calendar-search-arrow { display: none; }
+  .preview-item { background: none; border-radius: 0; padding-inline: 0; }
+  .devotional-feature {
+    --art-height: clamp(130px, 22vh, 190px);
+    display: grid; justify-items: center; gap: .65rem; width: 100%;
+    padding: 1.25rem 0; border: 0; background: none; color: white;
+    text-align: center; font: inherit; cursor: pointer;
+  }
+  .devotional-feature strong { font-size: clamp(1.4rem, 4vw, 2rem); overflow-wrap: anywhere; }
+  .devotional-feature span { color: #97e3f0; }
+  .devotional-feature:hover span { text-decoration: underline; }
+  .devotional-feature:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  .novena-empty-highlight.glass-subtle { border: 0; box-shadow: none; background: none; }
+
   .calendar-day {
     border: 1px solid transparent;
     border-bottom-color: var(--glass-stroke);

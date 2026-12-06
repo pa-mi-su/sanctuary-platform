@@ -839,8 +839,6 @@ private struct SleepStoryPlayer: View {
                         }
                         SleepCoverImage(url: URL(string: story.imageUrl), contentMode: .fit)
                             .frame(width: max(0, min(viewport.size.width, 760) - 40), height: min(360, max(0, min(viewport.size.width, 760) - 40) / 1.5))
-                            .background(AppTheme.cardBackgroundSoft).clipShape(RoundedRectangle(cornerRadius: 20))
-                            .overlay(RoundedRectangle(cornerRadius: 20).stroke(AppTheme.glowGold.opacity(0.5), lineWidth: 1))
                         Text(localization.t("sleep.originalStory"))
                             .font(.caption.bold()).foregroundStyle(AppTheme.glowGold)
                         Text(current.title).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
@@ -957,14 +955,6 @@ private struct FeaturedSaintSlide: View {
                         image.resizable().scaledToFit()
                     } placeholder: { Color.clear }
                     .frame(width: side, height: side)
-                    .background {
-                        RoundedRectangle(cornerRadius: 14)
-                            .stroke(AppTheme.glowGold.opacity(0.65), lineWidth: 3).blur(radius: 9)
-                    }
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 14)
-                            .stroke(AppTheme.glowGold.opacity(0.55), lineWidth: 1)
-                    }
                     .mask {
                         RoundedRectangle(cornerRadius: 14).fill(.white).blur(radius: 5)
                     }

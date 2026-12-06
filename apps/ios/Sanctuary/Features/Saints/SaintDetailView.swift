@@ -63,7 +63,7 @@ struct SaintDetailView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 14) {
                     if let imageURL = imageURL {
-                        RemoteHeroImage(url: imageURL)
+                        DevotionalArtwork(url: imageURL)
                     }
 
                     VStack(alignment: .leading, spacing: 14) {
@@ -82,8 +82,7 @@ struct SaintDetailView: View {
                             }
                         }
                     }
-                    .padding(20)
-                    .appGlassCard(cornerRadius: 28)
+                    .padding(.vertical, 12)
 
                     if !currentSaint.patronages.isEmpty {
                         DetailCard(title: localization.t("detail.patronages")) {
@@ -174,75 +173,6 @@ private struct DetailCard<Content: View>: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .appGlassCard(cornerRadius: 24)
-    }
-}
-
-private struct RemoteHeroImage: View {
-    let url: URL
-
-    var body: some View {
-        GeometryReader { proxy in
-            let containerSize = proxy.size
-            let outerShape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-            let innerShape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-
-            ZStack {
-                outerShape
-                    .fill(AppTheme.cardBackground)
-
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .empty:
-                        ProgressView().tint(.white)
-                    case .success(let image):
-                        ZStack {
-                            image
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: containerSize.width, height: containerSize.height)
-                                .clipped()
-                                .blur(radius: 26)
-                                .saturation(0.7)
-                                .opacity(0.78)
-
-                            image
-                                .resizable()
-                                .aspectRatio(contentMode: .fit)
-                                .frame(
-                                    width: max(containerSize.width - 24, 0),
-                                    height: max(containerSize.height - 24, 0)
-                                )
-                                .frame(width: max(containerSize.width - 24, 0), height: max(containerSize.height - 24, 0))
-                                .clipped()
-                                .clipShape(innerShape)
-                                .overlay(
-                                    innerShape
-                                        .stroke(Color.white.opacity(0.34), lineWidth: 1)
-                                )
-                        }
-                        .frame(width: containerSize.width, height: containerSize.height)
-                        .clipped()
-                    case .failure:
-                        Color.gray.opacity(0.25)
-                    @unknown default:
-                        Color.gray.opacity(0.25)
-                    }
-                }
-                .frame(width: containerSize.width, height: containerSize.height)
-            }
-            .frame(width: containerSize.width, height: containerSize.height)
-            .clipShape(outerShape)
-            .overlay(
-                outerShape
-                    .stroke(Color.white.opacity(0.16), lineWidth: 1.5)
-            )
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 280)
-        .clipped()
-        .allowsHitTesting(false)
-        .shadow(color: Color.black.opacity(0.22), radius: 18, x: 0, y: 10)
     }
 }
 

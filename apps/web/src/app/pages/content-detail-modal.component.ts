@@ -1,3 +1,4 @@
+import { DevotionalArtworkComponent } from './devotional-artwork.component';
 import { EdgeBackDirective } from '../core/navigation/edge-back.directive';
 import { Component, ElementRef, inject, input, output } from '@angular/core';
 import type { ProtectedAccountAction } from '../core/state/app-shell.facade';
@@ -16,11 +17,12 @@ type AppLanguage = 'en' | 'es' | 'pl';
 @Component({
   selector: 'app-content-detail-modal',
   standalone: true,
-  imports: [EdgeBackDirective],
+  imports: [EdgeBackDirective, DevotionalArtworkComponent],
   styleUrl: './content-detail-modal.component.scss',
   template: `
     <div class="modal-backdrop" (click)="close.emit()"></div>
-    <section appEdgeBack (edgeBack)="close.emit()" class="detail-modal glass-card" aria-label="Content detail" (wheel)="followAlong=false" (touchmove)="followAlong=false">
+    <section appEdgeBack (edgeBack)="close.emit()" class="detail-modal reading-page" aria-label="Content detail" (wheel)="followAlong=false" (touchmove)="followAlong=false">
+      <app-devotional-artwork [src]="saintDetail()?.imageUrl || novenaDetail()?.imageUrl || prayerDetail()?.imageUrl" />
       <div class="about-header">
         <h2>
           @if (saintDetail()) {
@@ -31,7 +33,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
             {{ novenaDetail()!.title }}
           }
         </h2>
-        <button class="close-button" type="button" (click)="close.emit()">×</button>
+        <button class="close-button" type="button" [attr.aria-label]="t('Close', 'Cerrar', 'Zamknij')" (click)="close.emit()">×</button>
       </div>
 
       @if (saintDetail()) {
@@ -41,13 +43,9 @@ type AppLanguage = 'en' | 'es' | 'pl';
               {{ isSaintFavorite() ? t('Saved to Favorites', 'Guardado en favoritos', 'Zapisano w ulubionych') : t('Add to Favorites', 'Agregar a favoritos', 'Dodaj do ulubionych') }}
             </button>
           </div>
-          <div class="detail-hero">
-            <div class="detail-image" [style.background-image]="imageStyle(saintDetail()!.imageUrl)"></div>
-            <div class="detail-meta">
-              <span class="content-tag">{{ saintFeastDateLabel(saintDetail()!) }}</span>
-              <span class="content-tag">{{ saintDetail()!.feastLabel }}</span>
-            </div>
-          </div>
+          @if (saintDetail()!.observanceNote; as note) {
+            <p class="observance-note">{{ note }}</p>
+          }
           @if (saintDetail()!.patronages?.length) {
             <section class="detail-section">
               <h3>{{ t('Patronages', 'Patrocinios', 'Patronaty') }}</h3>
@@ -69,11 +67,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
 
       @if (prayerDetail()) {
         <div class="detail-stack">
-          <div class="detail-hero prayer-detail-hero">
-            <div class="detail-image prayer-image" [style.background-image]="imageStyle(prayerDetail()!.imageUrl)"></div>
-          </div>
           <section class="detail-section detail-info-card prayer-info-card">
-            <h3>{{ prayerDetail()!.title }}</h3>
             <div class="detail-actions">
               <button class="favorite-button" [class.active]="isPrayerFavorite()" type="button" (click)="requestProtectedAction('favorite-prayer', togglePrayerFavorite)">
                 {{ isPrayerFavorite() ? t('Saved to Favorites', 'Guardado en favoritos', 'Zapisano w ulubionych') : t('Add to Favorites', 'Agregar a favoritos', 'Dodaj do ulubionych') }}
@@ -146,7 +140,6 @@ type AppLanguage = 'en' | 'es' | 'pl';
           </div>
           @if (novenaSaveError()) { <p role="alert">{{ t('We couldn’t save your progress. Please try again.', 'No pudimos guardar tu progreso. Inténtalo de nuevo.', 'Nie udało się zapisać postępu. Spróbuj ponownie.') }}</p> }
           <div class="detail-hero">
-            <div class="detail-image" [style.background-image]="imageStyle(novenaDetail()!.imageUrl)"></div>
             <div class="detail-meta">
               <span class="content-tag">{{ novenaDayCountLabel(novenaDetail()!) }}</span>
               <p>{{ novenaDetail()!.description }}</p>
@@ -311,29 +304,11 @@ export class ContentDetailModalComponent {
     }
   }
 
-  protected imageStyle(imageUrl: string | null | undefined): string | null {
-    if (!imageUrl) {
-      return null;
-    }
-
-    return `linear-gradient(180deg, rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.24)), url(${imageUrl})`;
-  }
 
   protected novenaDayCountLabel(novena: NovenaDetail): string {
     return `${novena.days.length}-day novena`;
   }
 
-  protected saintFeastDateLabel(saint: SaintDetail): string {
-    const year = new Date().getFullYear();
-    const date = new Date(year, saint.feastMonth - 1, saint.feastDay);
-
-    const formatted = new Intl.DateTimeFormat(this.dateLocale(), {
-      month: 'short',
-      day: 'numeric',
-    }).format(date);
-
-    return `${this.t('Feast date', 'Fecha de fiesta', 'Data swieta')}: ${formatted}`;
-  }
 
   protected isDayCompleted(dayNumber: number): boolean {
     return this.novenaProgress()?.completedDays.includes(dayNumber) ?? false;
@@ -362,14 +337,4 @@ export class ContentDetailModalComponent {
     }
   }
 
-  private dateLocale(): string {
-    switch (this.currentLanguage()) {
-      case 'es':
-        return 'es-ES';
-      case 'pl':
-        return 'pl-PL';
-      default:
-        return 'en-US';
-    }
-  }
 }

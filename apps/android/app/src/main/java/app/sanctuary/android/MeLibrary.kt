@@ -76,8 +76,7 @@ internal fun MeLibrary(
                     ?: commitment.novenaId.replace("_", " ").replace("-", " ").replaceFirstChar { it.uppercase() }
                 Surface(
                     onClick = { onOpenNovena(commitment.novenaId) },
-                    color = SanctuaryCard, shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, SanctuaryCardBorder), modifier = Modifier.fillMaxWidth()
+                    color = Color.Transparent, modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -181,8 +180,7 @@ private fun libraryCategory(type: FavoriteItemType): String = sanctuaryStrings()
 @Composable
 private fun LibraryFavorite(entry: MeLibraryEntry, asRow: Boolean, onClick: () -> Unit) {
     if (asRow) {
-        Surface(onClick = onClick, color = SanctuaryCard, border = BorderStroke(1.dp, SanctuaryCardBorder),
-            shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+        Surface(onClick = onClick, color = Color.Transparent, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 LibraryArtwork(entry.imageUrl, entry.type, Modifier.width(56.dp).height(70.dp))

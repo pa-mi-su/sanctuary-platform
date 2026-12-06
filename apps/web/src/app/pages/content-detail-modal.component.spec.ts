@@ -66,6 +66,34 @@ describe('ContentDetailModalComponent', () => {
     audio.dispatchEvent(new Event('ended'));f.detectChanges();
     expect(el.querySelector('.spoken-line')).toBeNull();
   });
+  it('places artwork before the reader title and drops a failed image without hiding the text', () => {
+    const fixture = TestBed.createComponent(ContentDetailModalComponent);
+    fixture.componentRef.setInput('saintDetail', { ...saint, imageUrl: '/portrait.jpg' });
+    fixture.detectChanges();
+    const page = fixture.nativeElement.querySelector('.reading-page') as HTMLElement;
+    const image = page.querySelector('img')!;
+    const heading = page.querySelector('h2')!;
+    expect(image.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    image.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(page.querySelector('img')).toBeNull();
+    expect(heading.textContent).toContain(saint.name);
+    fixture.componentRef.setInput('saintDetail', { ...saint, imageUrl: '/replacement.jpg' });
+    fixture.detectChanges();
+    expect(page.querySelector('img')?.getAttribute('src')).toBe('/replacement.jpg');
+  });
+
+  it('keeps an ordinary prayer readable and actionable without artwork or a second title', () => {
+    const f = TestBed.createComponent(ContentDetailModalComponent);
+    f.componentRef.setInput('prayerDetail', { slug: 'morning-prayer', title: 'Morning Prayer', body: 'Let us pray.', category: '', tags: [], imageUrl: null });
+    f.detectChanges();
+    const page = f.nativeElement.querySelector('.reading-page') as HTMLElement;
+    expect(page.querySelector('img')).toBeNull();
+    expect([...page.querySelectorAll('h2, h3')].filter(h => h.textContent?.trim() === 'Morning Prayer')).toHaveLength(1);
+    expect(page.textContent).toContain('Let us pray.');
+    expect(page.querySelector('button.favorite-button')).not.toBeNull();
+  });
+
   it('shows the favorite action and requests an account when signed out', () => {
     const fixture = TestBed.createComponent(ContentDetailModalComponent);
     fixture.componentRef.setInput('saintDetail', saint);

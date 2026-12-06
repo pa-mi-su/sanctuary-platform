@@ -54,7 +54,6 @@ struct AccountUnlockPrompt: View {
         }
         .padding(20)
         .background(surface, in: shape)
-        .overlay { shape.strokeBorder(AppTheme.glowGold.opacity(0.65), lineWidth: 1) }
         .shadow(color: .black.opacity(0.3), radius: 20, y: 10)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(accessibilityID)

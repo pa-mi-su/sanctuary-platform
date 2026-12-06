@@ -1,4 +1,5 @@
 import { Component, input, output } from '@angular/core';
+import { DevotionalArtworkComponent } from './devotional-artwork.component';
 import { SaintSummary } from '../core/api/sanctuary-api.service';
 
 type CalendarView = 'day' | 'week' | 'month';
@@ -8,6 +9,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
 @Component({
   selector: 'app-saints-page',
   standalone: true,
+  imports: [DevotionalArtworkComponent],
   styleUrl: './saints-page.component.scss',
   template: `
     <section class="screen-card glass-card">
@@ -100,13 +102,10 @@ type AppLanguage = 'en' | 'es' | 'pl';
         }
 
         @if (selectedSaintHeadline()) {
-          <button class="saint-highlight glass-subtle content-button" type="button" (click)="openSaint.emit(selectedSaintHeadline()!)">
-            <div class="saint-date">
-              <strong>{{ selectedDateDayNumber() }}</strong>
-              <span>{{ selectedSaintHeadline()!.name }}</span>
-            </div>
-            <div class="saint-photo" [style.background-image]="selectedSaintImageStyle()"></div>
-            <div class="saint-action">↗</div>
+          <button class="devotional-feature" type="button" (click)="openSaint.emit(selectedSaintHeadline()!)">
+            <app-devotional-artwork [src]="selectedSaintHeadline()!.imageUrl" />
+            <strong>{{ selectedSaintHeadline()!.name }}</strong>
+            <span>{{ t('Open details', 'Ver detalles', 'Zobacz szczegóły') }} ↗</span>
           </button>
         }
 
@@ -200,7 +199,6 @@ export class SaintsPageComponent {
   readonly weekdayLabels = input.required<string[]>();
   readonly calendarDays = input.required<Array<{ date: string | null; dayNumber: number | null; label: string }>>();
   readonly selectedSaintHeadline = input<SaintSummary | null>(null);
-  readonly selectedSaintImageStyle = input<string | null>(null);
   readonly saintsLoadFailed = input<boolean>(false);
   readonly apiErrorCopy = input.required<string>();
   readonly todaySaints = input.required<SaintSummary[]>();

@@ -332,7 +332,6 @@ private struct SharedContentDestinationView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 22)
-                    .appGlassCard(cornerRadius: 24)
                     .padding(.horizontal, 24)
                 } else {
                     SanctuaryLoadingCard(

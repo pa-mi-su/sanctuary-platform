@@ -338,7 +338,6 @@
             [todayPrimaryNovena]="facade.previewPrimaryNovena(facade.todayDate())"
             [selectedPrimaryNovena]="facade.previewPrimaryNovena(facade.selectedDate())"
             [selectedNovenaHeadline]="facade.selectedNovenaHeadline()"
-            [selectedNovenaImageStyle]="facade.selectedNovenaImageStyle()"
             (goHome)="facade.setTab('home')"
             (shiftDate)="facade.shiftNovenasDate($event)"
             (resetDate)="facade.resetSelectedDate()"
@@ -371,7 +370,6 @@
               )
             "
             [selectedSaintHeadline]="facade.selectedSaintHeadline()"
-            [selectedSaintImageStyle]="facade.selectedSaintImageStyle()"
             [saintsLoadFailed]="facade.saintsLoadFailed()"
             [apiErrorCopy]="facade.localizedApiErrorCopy('saints')"
             [saintResults]="facade.saintResults()"
