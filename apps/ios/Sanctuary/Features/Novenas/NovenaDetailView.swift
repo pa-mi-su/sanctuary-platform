@@ -145,22 +145,15 @@ struct NovenaDetailView: View {
                                     isShowingAccountRequired = true
                                 }
                             } label: {
-                                HStack(spacing: 10) {
-                                    Image(systemName: isFavorite ? "heart.fill" : "heart")
-                                    Text(isFavorite ? localization.t("detail.savedFavorites") : localization.t("detail.addFavorites"))
-                                }
-                                .font(AppTheme.rounded(16, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 12)
-                                .background(isFavorite ? AnyShapeStyle(AppTheme.primaryButtonGradient) : AnyShapeStyle(AppTheme.cardBackgroundSoft))
-                                .overlay(
-                                    Capsule()
-                                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                                )
-                                .clipShape(Capsule())
+                                Image(systemName: isFavorite ? "heart.fill" : "heart")
+                                    .font(.title3)
+                                    .foregroundStyle(.white)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(localization.t(isFavorite ? "detail.savedFavorites" : "detail.addFavorites"))
+                            .accessibilityAddTraits(isFavorite ? .isSelected : [])
                             .animation(.spring(response: 0.32, dampingFraction: 0.82), value: isFavorite)
 
                             Spacer()

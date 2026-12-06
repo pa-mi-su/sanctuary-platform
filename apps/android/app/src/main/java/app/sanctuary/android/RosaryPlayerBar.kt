@@ -14,6 +14,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import app.sanctuary.android.ui.theme.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -40,9 +42,9 @@ internal fun RosarySpeedMenu(lang: String, speed: Float, onSpeed: (Float) -> Uni
     val title = when(lang) { "es" -> "Velocidad"; "pl" -> "Prędkość"; else -> "Playback speed" }
     Box {
         TextButton(onClick={open=true}, modifier=Modifier.semantics { contentDescription="$title: ${speedLabel(speed,lang)}" }) {
-            Icon(Icons.Filled.Speed,null,tint=SanctuaryTabActive,modifier=Modifier.size(20.dp))
-            Spacer(Modifier.width(5.dp))
-            Text(speedLabel(speed,lang),color=SanctuaryText)
+            Icon(Icons.Filled.Speed,null,tint=SanctuaryTabActive,modifier=Modifier.size(28.dp))
+            Spacer(Modifier.width(7.dp))
+            Text(speedLabel(speed,lang),color=SanctuaryText,fontSize=20.sp,fontWeight=FontWeight.SemiBold)
         }
         DropdownMenu(expanded=open,onDismissRequest={open=false}) {
             Text(title,Modifier.padding(horizontal=16.dp,vertical=8.dp),style=MaterialTheme.typography.labelMedium)

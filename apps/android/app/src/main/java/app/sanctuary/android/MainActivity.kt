@@ -78,6 +78,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -3602,6 +3603,18 @@ private fun DetailErrorSheet(message: String, onDismiss: () -> Unit) {
 }
 
 @Composable
+internal fun DetailFavoriteHeart(isFavorite: Boolean, onClick: () -> Unit) {
+    val strings = sanctuaryStrings()
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp).semantics { selected = isFavorite }) {
+        Icon(
+            if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+            contentDescription = strings.t(if (isFavorite) "detail.favorite.saved" else "detail.favorite.add"),
+            tint = Color.White
+        )
+    }
+}
+
+@Composable
 private fun SaintDetailSheet(
     detail: SaintDetail,
     session: SessionUiState,
@@ -3615,40 +3628,26 @@ private fun SaintDetailSheet(
     val isFavorite = progress.favorites.any { it.itemType == FavoriteItemType.Saint && it.itemId == detail.id }
     DetailSheetScaffold(
         title = detail.name,
-        subtitle = detail.feastLabel,
         showHeading = false
     ) {
         if (!detail.imageUrl.isNullOrBlank()) ContentHeroImage(detail.imageUrl, detail.name)
         DetailSectionCard(title = detail.name, prominentTitle = true) {
-            Text(detail.feastLabel, color = Color(0xFF8BD7EC), fontSize = 14.sp)
+            l10n.formatFeastDate(detail.feastMonth, detail.feastDay)?.let { DetailMetaChip(it) }
 
-        Button(
-            border = BorderStroke(1.dp, SanctuaryCardBorder),
-            onClick = {
-                if (session.status == SessionStatus.Authenticated) {
-                    onToggleFavorite(FavoriteItemType.Saint, detail.id, detail.name, detail.slug, null)
-                } else {
-                    onRequireAccount(
-                        DeferredAccountAction.Favorite(
-                            FavoriteItemType.Saint,
-                            detail.id,
-                            detail.name,
-                            detail.slug,
-                            null
-                        )
+        DetailFavoriteHeart(isFavorite) {
+            if (session.status == SessionStatus.Authenticated) {
+                onToggleFavorite(FavoriteItemType.Saint, detail.id, detail.name, detail.slug, null)
+            } else {
+                onRequireAccount(
+                    DeferredAccountAction.Favorite(
+                        FavoriteItemType.Saint,
+                        detail.id,
+                        detail.name,
+                        detail.slug,
+                        null
                     )
-                }
-            },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (isFavorite) Color(0xFF2B728D) else SanctuaryCardSoft,
-                contentColor = Color.White
-            ),
-            shape = RoundedCornerShape(99.dp),
-            modifier = Modifier.wrapContentWidth(Alignment.Start)
-        ) {
-            Icon(if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, contentDescription = null, tint = Color.White)
-            Spacer(Modifier.width(8.dp))
-            Text(if (isFavorite) l10n.t("detail.favorite.saved") else l10n.t("detail.favorite.add"))
+                )
+            }
         }
         Button(
             border = BorderStroke(1.dp, SanctuaryCardBorder),
@@ -3779,33 +3778,20 @@ private fun NovenaDetailSheet(
 
 
 
-        Button(
-            border = BorderStroke(1.dp, SanctuaryCardBorder),
-            onClick = {
-                if (session.status == SessionStatus.Authenticated) {
-                    onToggleFavorite(FavoriteItemType.Novena, detail.id, detail.title, detail.slug, detail.durationDays)
-                } else {
-                    onRequireAccount(
-                        DeferredAccountAction.Favorite(
-                            FavoriteItemType.Novena,
-                            detail.id,
-                            detail.title,
-                            detail.slug,
-                            detail.durationDays
-                        )
+        DetailFavoriteHeart(isFavorite) {
+            if (session.status == SessionStatus.Authenticated) {
+                onToggleFavorite(FavoriteItemType.Novena, detail.id, detail.title, detail.slug, detail.durationDays)
+            } else {
+                onRequireAccount(
+                    DeferredAccountAction.Favorite(
+                        FavoriteItemType.Novena,
+                        detail.id,
+                        detail.title,
+                        detail.slug,
+                        detail.durationDays
                     )
-                }
-            },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (isFavorite) Color(0xFF2B728D) else SanctuaryCardSoft,
-                contentColor = Color.White
-            ),
-            shape = RoundedCornerShape(99.dp),
-            modifier = Modifier.wrapContentWidth(Alignment.Start)
-        ) {
-            Icon(if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, contentDescription = null, tint = Color.White)
-            Spacer(Modifier.width(8.dp))
-            Text(if (isFavorite) l10n.t("detail.favorite.saved") else l10n.t("detail.favorite.add"))
+                )
+            }
         }
         ContentReminderControl(destination = sharedContentUrl(SharedContentKind.Novena, detail.slug), title = detail.title,
                 authenticated = session.status == SessionStatus.Authenticated,
@@ -4122,6 +4108,7 @@ private fun PrayerDetailSheet(
 
 private val guidedRosarySlugs = setOf("rosary_joyful_mysteries","rosary_sorrowful_mysteries","rosary_glorious_mysteries","rosary_luminous_mysteries")
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun GuidedRosaryReader(detail: PrayerDetail, signedIn: Boolean, favorite: Boolean,
     onFavorite: () -> Unit, requireReminder: () -> Unit, resumeReminder: Boolean, onResumed: () -> Unit, onBack: () -> Unit,
@@ -4155,26 +4142,27 @@ internal fun GuidedRosaryReader(detail: PrayerDetail, signedIn: Boolean, favorit
     var showContents by remember { mutableStateOf(false) }
     val destination = sharedContentUrl(SharedContentKind.Prayer, detail.slug)
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.Top) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, l10n.t("common.back"), tint = Color.White) }
-            Spacer(Modifier.weight(1f))
-            detail.narration?.takeIf { it.language==l10n.language.code }?.let {
-                RosarySpeedMenu(it.language,speed,onSpeed)
-            }
-            if (sections.isNotEmpty()) Box {
-                TextButton(onClick = { showContents = true }) {
-                    Icon(Icons.Filled.Menu, null, tint = Color.White)
-                    Spacer(Modifier.width(8.dp))
-                    Text(l10n.t("rosary.contents"), color = Color.White)
+            FlowRow(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                detail.narration?.takeIf { it.language==l10n.language.code }?.let {
+                    RosarySpeedMenu(it.language,speed,onSpeed)
                 }
-                DropdownMenu(expanded = showContents, onDismissRequest = { showContents = false }) {
-                    sections.forEachIndexed { index, section ->
-                        DropdownMenuItem(text = { Text(section.title) }, onClick = {
-                            showContents = false
-                            browseToken=Any()
-                            val row=if(lines.isEmpty()) index else lines.indexOfFirst { it.section==index }
-                            if(row>=0) scope.launch { list.scrollToItem(row + 1) }
-                        })
+                if (sections.isNotEmpty()) Box {
+                    TextButton(onClick = { showContents = true }) {
+                        Icon(Icons.Filled.Menu, null, tint = Color.White, modifier = Modifier.size(28.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(l10n.t("rosary.contents"), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    DropdownMenu(expanded = showContents, onDismissRequest = { showContents = false }) {
+                        sections.forEachIndexed { index, section ->
+                            DropdownMenuItem(text = { Text(section.title) }, onClick = {
+                                showContents = false
+                                browseToken=Any()
+                                val row=if(lines.isEmpty()) index else lines.indexOfFirst { it.section==index }
+                                if(row>=0) scope.launch { list.scrollToItem(row + 1) }
+                            })
+                        }
                     }
                 }
             }
