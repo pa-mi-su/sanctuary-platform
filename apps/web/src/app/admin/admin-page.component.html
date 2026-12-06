@@ -675,6 +675,12 @@
                   @if (isGuidedRosary()) {
                     <section class="panel" aria-label="Rosary narration">
                       <h3>Narration · {{ language.toUpperCase() }}</h3>
+                      @if (rosaryEditions; as editions) {
+                        <p class="notice">Shared Rosary library. A draft is private; publishing updates this language for listeners in every connected environment.
+                          Card metadata is saved separately.
+                          @if (editions[language].pending) { A saved draft is awaiting publication. }
+                        </p>
+                      }
                       <p>The transcript above is the text readers see. Record the spoken prayers through the final Sign of the Cross;
                         the Scripture references at the end are for readers. If the words change, check the recording before saving.</p>
                       <label>{{ values['audio_media_id_' + language] ? 'Replace narration' : 'Upload narration' }} (MP3/M4A, up to 64 MB)
@@ -686,8 +692,10 @@
                           <button type="button" (click)="previewRosaryAudio()" [disabled]="busy()">Preview recording</button>
                           <button type="button" (click)="removeRosaryAudio()" [disabled]="busy()">Remove recording for {{ language.toUpperCase() }}</button>
                         </div>
-                        <label><input type="checkbox" #published [checked]="rosaryPublished()" (change)="toggleRosaryPublication(published.checked)">
-                          Publish this recording to listeners when saved</label>
+                        @if (!rosaryEditions) {
+                          <label><input type="checkbox" #published [checked]="rosaryPublished()" (change)="toggleRosaryPublication(published.checked)">
+                            Publish this recording to listeners when saved</label>
+                        }
                         @if (rosaryPreviewUrl(); as url) {
                           <audio #preview controls preload="metadata" [src]="url"></audio>
                           <details><summary>Set follow-along timings (optional)</summary>
@@ -703,7 +711,16 @@
                           <p>Follow-along timings attached. Editing the transcript invalidates them.</p>
                         }
                       } @else { <p>No recording attached for this language. The transcript can be published on its own.</p> }
-                      <p>Save the entry to apply changes for this language. Without verified timings, listeners can play the recording and read at their own pace.</p>
+                      @if (rosaryEditions) {
+                        <p>Without a recording, publishing makes the transcript available without a Play button.
+                          Without timings, listeners can play the recording and read at their own pace.</p>
+                        <div class="button-row">
+                          <button type="button" (click)="reviewEdition('draft')" [disabled]="busy() || uploading()">Save shared draft</button>
+                          <button type="button" (click)="reviewEdition('publish')" [disabled]="busy() || uploading()">Publish {{ language.toUpperCase() }} edition</button>
+                        </div>
+                      } @else {
+                        <p>Save the entry to apply changes for this language. Without verified timings, listeners can play the recording and read at their own pace.</p>
+                      }
                     </section>
                   }
                   @if (creating && entity === 'novenas') {
@@ -1166,12 +1183,14 @@
     } @else if (dialog === 'publish') {
       <p class="eyebrow">READY TO SHARE</p>
       <h2 id="dialog-title">
-        {{ entity === 'sleep-stories' ? sleepSaveLabel() + ':' : 'Publish' }} {{ editorTitle() }}?
+        {{ rosaryAction ? (rosaryAction === 'draft' ? 'Save shared draft:' : 'Publish shared edition:') : entity === 'sleep-stories' ? sleepSaveLabel() + ':' : 'Publish' }} {{ editorTitle() }}{{ rosaryAction ? ' · ' + language.toUpperCase() : '' }}?
       </h2>
       <p>
         {{
           entity === 'sleep-stories'
             ? 'Save the selected availability. Draft and Archived entries stay hidden. Coming soon and Published entries are available only to registered users. All changes are recorded.'
+            : rosaryAction === 'draft' ? 'Only editors see this draft. The live edition will not change.'
+            : rosaryAction === 'publish' ? 'This replaces the published transcript, recording and timings for this language in every environment using the shared library.'
             : 'This updates the content available in Sanctuary. Changes are recorded in publishing history.'
         }}
       </p>
@@ -1188,13 +1207,13 @@
           ></textarea></label
         ><label class="check"
           ><input type="checkbox" name="confirm" [(ngModel)]="confirmPublish" required />I reviewed
-          this content and am ready to {{ isSleepDraft() ? 'save the draft' : 'publish' }}.</label
+          this content and am ready to {{ isSleepDraft() || rosaryAction === 'draft' ? 'save the draft' : 'publish' }}.</label
         >
         <div class="dialog-actions">
           <button type="button" (click)="closeDialog()" [disabled]="busy()">Keep editing</button
           ><button class="primary" [disabled]="busy() || publishForm.invalid || !confirmPublish">
             {{
-              busy() ? 'Saving…' : entity === 'sleep-stories' ? sleepSaveLabel() : 'Publish content'
+              busy() ? 'Saving…' : rosaryAction === 'draft' ? 'Save shared draft' : rosaryAction === 'publish' ? 'Publish shared edition' : entity === 'sleep-stories' ? sleepSaveLabel() : 'Publish content'
             }}
           </button>
         </div>

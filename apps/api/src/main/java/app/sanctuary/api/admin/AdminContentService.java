@@ -18,6 +18,14 @@ public class AdminContentService {
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final AdminRelations relations;
+    @org.springframework.beans.factory.annotation.Autowired
+    private app.sanctuary.api.content.shared.SharedRosaryLibrary rosaries;
+    private boolean sharedRosary(Object slug) {
+        return rosaries!=null && rosaries.active() && app.sanctuary.api.content.dto.RosaryNarration.guided(Objects.toString(slug,""));
+    }
+    private static boolean editionField(String name) {
+        return name.matches("(body|audio_media_id|playback)_(en|es|pl)");
+    }
     private final app.sanctuary.api.content.sleep.SleepMedia media;
     private final app.sanctuary.api.content.shared.SharedSleepLibrary shared;
     public record Field(String name, String type, boolean required, boolean generated) {}
@@ -85,7 +93,13 @@ public class AdminContentService {
         var links = relations.read(entity, id);
         String version = AdminCrypto.hash(serialize(Map.of("values", row, "links", links)));
         row.remove("created_at"); row.remove("updated_at");
-        return Map.of("values", row, "version", version, "links", links, "related", relations.selected(entity, id));
+        Map<String,Object> result=new LinkedHashMap<>(Map.of("values",row,"version",version,"links",links,"related",relations.selected(entity,id)));
+        if(entity.equals("prayers") && sharedRosary(row.get("slug"))) {
+            var editions=new LinkedHashMap<String,Object>();
+            for(String lang:List.of("en","es","pl")) editions.put(lang,rosaries.editor(row.get("slug").toString(),lang));
+            result.put("rosaryEditions",editions);
+        }
+        return result;
     }
     @Transactional
     public Map<String, Object> save(String actor, String entity, String id, Save request, boolean create) {
@@ -116,6 +130,8 @@ public class AdminContentService {
             if (!create && field.name().equals("id")) continue;
             // An older editor must not silently detach recordings it doesn't know about.
             if (!create && entity.equals("prayers") && (field.name().startsWith("audio_media_id_") || field.name().startsWith("playback_"))
+                && !request.values().containsKey(field.name())) continue;
+            if (!create && entity.equals("prayers") && sharedRosary(request.values().get("slug")) && editionField(field.name())
                 && !request.values().containsKey(field.name())) continue;
             if (value == null && field.required()) throw bad("Required: " + field.name());
             if (value != null && field.type().equals("text") && !(value instanceof String)) throw bad("Enter text: " + field.name());
@@ -189,6 +205,12 @@ public class AdminContentService {
             if (entity.equals("novenas") && !Objects.equals(((Number) before.get("duration_days")).longValue(), values.get("duration_days"))) throw bad("An existing novena’s duration cannot be changed.");
             if (values.containsKey("slug") && !Objects.equals(before.get("slug"), values.get("slug"))) throw bad("Existing share-link slugs cannot be changed.");
             if (entity.equals("novena-days") && (!Objects.equals(before.get("novena_id"), values.get("novena_id")) || !Objects.equals(((Number) before.get("day_number")).longValue(), values.get("day_number")))) throw bad("An existing novena day cannot be moved or renumbered.");
+            if(entity.equals("prayers") && sharedRosary(before.get("slug"))) {
+                for(String name:values.keySet().stream().filter(AdminContentService::editionField).toList()) {
+                    if(!Objects.equals(values.get(name),before.get(name))) throw bad("Use the shared Rosary editor for transcripts and recordings.");
+                    values.remove(name);
+                }
+            }
             String assignments = String.join(",", values.keySet().stream().map(key -> key + " = ?").toList());
             List<Object> parameters = new ArrayList<>(values.values()); parameters.add(id);
             db.update("UPDATE " + table + " SET " + assignments + ", updated_at = now() WHERE id::text = ?", parameters.toArray());

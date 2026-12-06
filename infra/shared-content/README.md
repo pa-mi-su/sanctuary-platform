@@ -3,7 +3,33 @@
 One private, encrypted, versioned S3 bucket holds the sleep catalog, immutable editorial
 revisions, covers, and narration. DEV and PROD APIs point to that same bucket. No user
 information or application database credentials are stored there. Other content types
-(saints, prayers, novenas) keep their existing storage in this change.
+(saints, ordinary prayers, novenas) keep their existing storage. The four guided
+Rosary narrations use the same shared-library publishing pattern, described below.
+
+## Guided Rosaries: upload once
+
+In Admin → Prayers & rosary, open a mystery set, select English, Spanish, or
+Polish, edit its transcript, and upload or preview an MP3/M4A. **Save shared
+draft** makes this edition visible to editors in both connected environments.
+**Publish [language] edition** changes what listeners in both see; uploading or
+saving a draft alone never replaces a live recording. Remove the recording and
+publish a text-only edition to withdraw playback. Other languages, card artwork,
+titles, tags, and unrelated prayers are unaffected.
+
+API/Admin must be deployed in each environment. Both API workflows pass the same
+`SHARED_SLEEP_CONTENT_BUCKET` and enable the Rosary library when it is configured;
+`SHARED_ROSARY_ENABLED=false` explicitly disables it for an environment. This does
+not enable the Sleep Stories catalog or move any user data. No mobile contract
+change, manual production import, or second upload is required for compatible clients.
+
+Each mystery/language has an ETag-protected draft/live pointer, immutable revisions
+with actor/reason/history, and private audio under `sleep/rosary/`, separate from
+member-only sleep recordings. Until the first shared publication, existing local
+editions stay visible. A previously attached recording can be adopted on explicit
+save; unavailable legacy assets must be reconciled first. A shared storage error
+fails the request instead of substituting stale local audio. Disabling sharing
+restores the local baseline, not the most recently published shared edition.
+
 
 `catalog.json` is a small shared index. Each item points to a draft revision and an
 optional approved live revision. Editing/saving a draft never changes the live pointer.

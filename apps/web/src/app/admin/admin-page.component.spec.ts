@@ -296,6 +296,36 @@ describe('Admin workspace behavior', () => {
     expect(component.sleepPublished(row)).toBe(true);
     expect(component.sleepAudioNeeded(row)).toBe(true);
   });
+  it('saves and publishes a shared Rosary edition without uploading twice or changing other languages', async () => {
+    const slug='rosary_joyful_mysteries', asset='22222222-2222-2222-2222-222222222222';
+    const empty={version:'',draft:null,hasLive:false,pending:false};
+    component.entity='prayers';
+    const opening=component.edit({id:slug}); await Promise.resolve();
+    http.expectOne(base+'/content/prayers/'+slug).flush({values:{id:slug,slug,category:'rosary',body_en:'English',body_es:'Español',body_pl:'Polski'},
+      version:'local',links:{tags:[]},related:{},rosaryEditions:{en:empty,es:empty,pl:empty}});
+    await opening;
+    component.language='es';
+    const upload=component.uploadSleepMedia({target:{files:[new File(['ID3test'],'voz.mp3')],value:'selected'}} as unknown as Event,'audio','es');
+    await Promise.resolve();
+    http.expectOne(base+'/rosary-media/audio').flush({id:asset}); await upload;
+    component.values!['body_pl']='Unsaved Polish edit';
+    for(const action of ['draft','publish'] as const) {
+      component.reviewEdition(action); component.reason='Reviewed audio'; component.confirmPublish=true;
+      const saving=component.publish();await Promise.resolve();
+      const call=http.expectOne(base+'/rosary-editions/'+slug+'/es');
+      expect(call.request.body.action).toBe(action);
+      expect(call.request.body.version).toBe(action==='draft'?'':'d1');
+      expect(call.request.body.edition).toEqual({body:'Español',asset,playback:asset});
+      call.flush({draft:call.request.body.edition,version:action==='draft'?'d1':'p1',hasLive:action==='publish',pending:action==='draft'});
+      await saving;
+    }
+    expect(component.unsavedSharedEdits()).toBe(true); // Polish changes survived both saves.
+    component.values!['body_pl']='Polski';
+    expect(component.unsavedSharedEdits()).toBe(false);
+    expect(component.isDirty()).toBe(false);
+    http.expectNone(base+'/content/prayers/'+slug);
+  });
+
   it('edits a Rosary transcript and attaches, previews, or removes audio in only the selected language', async () => {
     component.entity = 'prayers';
     component.values = {category: 'rosary', slug: 'rosary_joyful_mysteries', audio_media_id_en: 'original', body_es: 'Recemos.'};

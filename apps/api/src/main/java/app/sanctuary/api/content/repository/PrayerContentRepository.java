@@ -16,6 +16,8 @@ import app.sanctuary.api.content.support.SupportedLanguage;
 public class PrayerContentRepository {
 
     private final JdbcTemplate jdbcTemplate;
+    @org.springframework.beans.factory.annotation.Autowired
+    private app.sanctuary.api.content.shared.SharedRosaryLibrary rosaries;
     @org.springframework.beans.factory.annotation.Value("${sanctuary.media.public-base-url:https://api.mydailysanctuary.com}")
     private String mediaBase = "https://api.mydailysanctuary.com";
 
@@ -123,6 +125,13 @@ public class PrayerContentRepository {
         }
 
         PrayerDetailDto prayer = prayers.getFirst();
+        if(rosaries!=null && rosaries.active() && RosaryNarration.guided(slug)) {
+            var live=rosaries.live(slug,locale);
+            if(live!=null) prayer=new PrayerDetailDto(prayer.id(),slug,prayer.title(),prayer.alternateTitle(),live.body(),prayer.note(),
+                prayer.category(),prayer.imageUrl(),prayer.sourceTitle(),prayer.sourceType(),prayer.tags(),
+                RosaryNarration.resolve(mediaBase,slug,locale,java.util.Objects.toString(live.asset(),null),live.playback(),live.body()),
+                RosaryNarration.sections(slug,locale,live.body()));
+        }
         List<String> tags = jdbcTemplate.query(
             """
                 SELECT tag

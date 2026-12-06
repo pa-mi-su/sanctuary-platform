@@ -48,6 +48,14 @@ public class SleepMedia {
     }
     @Transactional
     public Map<String,Object> upload(String actor,String kind,MultipartFile file) {
+        return upload(actor,kind,file,false);
+    }
+    @Transactional
+    public Map<String,Object> uploadRosary(String actor,MultipartFile file) {
+        if(shared==null || !shared.rosaryActive()) throw bad("Shared Rosary storage is not enabled.");
+        return upload(actor,"audio",file,true);
+    }
+    private Map<String,Object> upload(String actor,String kind,MultipartFile file,boolean sharedRosary) {
         long max=kind.equals("cover")?5L*1024*1024:64L*1024*1024;
         if(!Set.of("cover","audio").contains(kind) || file.isEmpty() || file.getSize()>max) throw bad("Choose a cover up to 5 MB or MP3/M4A audio up to 64 MB.");
         try {
@@ -71,8 +79,8 @@ public class SleepMedia {
                 type=mp3?"audio/mpeg":"audio/mp4";
             }
             UUID id=UUID.randomUUID();
-            if(shared!=null && shared.active()) {
-                shared.put(app.sanctuary.api.content.shared.SharedContentObjects.mediaKey(id,kind),bytes,type,null);
+            if(sharedRosary || (shared!=null && shared.active())) {
+                shared.put(app.sanctuary.api.content.shared.SharedContentObjects.mediaKey(id,sharedRosary?"rosary-audio":kind),bytes,type,null);
                 return Map.of("id",id.toString(),"coverKey",kind.equals("cover")?"asset:"+id:"");
             }
             db.update("INSERT INTO sleep_media_assets(id,kind,content_type,data,created_by) VALUES(?,?,?,?,?)",id,kind,type,bytes,actor);

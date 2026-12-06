@@ -105,6 +105,7 @@ jobs:
       SANCTUARY_COGNITO_USER_POOL_ID: ${{ vars.API_DEV_COGNITO_USER_POOL_ID }}
       SANCTUARY_SHARED_CONTENT_BUCKET: ${{ vars.SHARED_SLEEP_CONTENT_BUCKET }}
       SANCTUARY_SHARED_CONTENT_ENABLED: ${{ vars.SHARED_SLEEP_CONTENT_ENABLED || 'false' }}
+      SANCTUARY_SHARED_ROSARY_ENABLED: ${{ vars.SHARED_ROSARY_ENABLED || (vars.SHARED_SLEEP_CONTENT_BUCKET != '' && 'true' || 'false') }}
       IMAGE_TAG: ${{ github.sha }}
 
     steps:
@@ -279,6 +280,7 @@ jobs:
             --arg image "${EXPECTED_API_IMAGE}" \
             --arg shared_bucket "${SANCTUARY_SHARED_CONTENT_BUCKET}" \
             --arg shared_enabled "${SANCTUARY_SHARED_CONTENT_ENABLED}" \
+            --arg shared_rosary_enabled "${SANCTUARY_SHARED_ROSARY_ENABLED}" \
             --arg db_url "${SANCTUARY_DB_URL}" \
             --arg db_username "${SANCTUARY_DB_USERNAME}" \
             --arg execution_role "${API_EXECUTION_ROLE_ARN}" \
@@ -313,6 +315,7 @@ jobs:
                   {"name": "SANCTUARY_API_PORT", "value": "8080"},
                   {"name": "SANCTUARY_SHARED_CONTENT_BUCKET", "value": $shared_bucket},
                   {"name": "SANCTUARY_SHARED_CONTENT_ENABLED", "value": $shared_enabled},
+                  {"name": "SANCTUARY_SHARED_ROSARY_ENABLED", "value": $shared_rosary_enabled},
                   {"name": "SANCTUARY_DB_URL", "value": $db_url},
                   {"name": "SANCTUARY_DB_USERNAME", "value": $db_username},
                   {"name": "SANCTUARY_ADMIN_ENABLED", "value": $admin_enabled},
