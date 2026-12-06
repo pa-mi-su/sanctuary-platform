@@ -668,7 +668,8 @@ struct PrayerDetailView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         Text(title)
                             .font(AppTheme.rounded(48, weight: .bold))
-                            .minimumScaleFactor(0.58)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
                             .foregroundStyle(.white)
 
                         detailActions
@@ -681,8 +682,7 @@ struct PrayerDetailView: View {
                             }
                         }
                     }
-                    .padding(20)
-                    .appGlassCard(cornerRadius: 28)
+                    .padding(.vertical, 12)
 
                     if let sections = currentPrayer.readingSections, !sections.isEmpty, let raw = currentPrayer.bodyByLocale[locale] {
                         VStack(alignment: .leading, spacing: 14) {
@@ -692,7 +692,7 @@ struct PrayerDetailView: View {
                                 }
                                 Divider()
                             }
-                        }.padding(16).appGlassCard(cornerRadius: 24)
+                        }.padding(.vertical, 12)
                     } else {
                         PrayerSectionCard(title: localization.t("novena.prayer"), bodyText: prayerText)
                     }
@@ -780,98 +780,34 @@ private struct PrayerSectionCard: View {
                 .font(AppTheme.rounded(18, weight: .medium))
                 .foregroundStyle(AppTheme.cardText.opacity(0.92))
         }
-        .padding(16)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .appGlassCard(cornerRadius: 24)
     }
 }
 
 private struct PrayerHeroImage: View {
+    @EnvironmentObject private var localization: LocalizationManager
     let url: URL
-    var isExpandable = false
-    var onTap: () -> Void = {}
+    let isExpandable: Bool
+    let onTap: () -> Void
 
     var body: some View {
-        GeometryReader { proxy in
-            let containerSize = proxy.size
-            let outerShape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-            let innerShape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-
-            ZStack {
-                outerShape
-                    .fill(AppTheme.cardBackground)
-
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .empty:
-                        ProgressView().tint(.white)
-                    case .success(let image):
-                        ZStack {
-                            image
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: containerSize.width, height: containerSize.height)
-                                .clipped()
-                                .blur(radius: 26)
-                                .saturation(0.7)
-                                .opacity(0.78)
-
-                            image
-                                .resizable()
-                                .aspectRatio(contentMode: .fit)
-                                .frame(
-                                    width: max(containerSize.width - 24, 0),
-                                    height: max(containerSize.height - 24, 0)
-                                )
-                                .frame(width: max(containerSize.width - 24, 0), height: max(containerSize.height - 24, 0))
-                                .clipped()
-                                .clipShape(innerShape)
-                                .overlay(
-                                    innerShape
-                                        .stroke(Color.white.opacity(0.34), lineWidth: 1)
-                                )
-                        }
-                        .frame(width: containerSize.width, height: containerSize.height)
-                        .clipped()
-                    case .failure:
-                        Image(systemName: "photo")
-                            .font(.system(size: 46))
-                            .foregroundStyle(.white.opacity(0.7))
-                    @unknown default:
-                        EmptyView()
+        if isExpandable {
+            Button(action: onTap) {
+                DevotionalArtwork(url: url)
+                    .overlay(alignment: .topTrailing) {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(AppTheme.cardBackgroundSoft, in: Circle())
                     }
-                }
-                .frame(width: containerSize.width, height: containerSize.height)
+                    .contentShape(Rectangle())
             }
-            .frame(width: containerSize.width, height: containerSize.height)
-            .clipShape(outerShape)
-            .overlay(
-                outerShape
-                    .stroke(Color.white.opacity(0.16), lineWidth: 1.5)
-            )
-            .overlay(alignment: .topTrailing) {
-                if isExpandable {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 36, height: 36)
-                        .background(AppTheme.cardBackgroundSoft)
-                        .clipShape(Circle())
-                        .padding(14)
-                }
-            }
-            .contentShape(outerShape)
-            .onTapGesture {
-                if isExpandable {
-                    onTap()
-                }
-            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(localization.t("prayer.enlargeImage"))
+        } else {
+            DevotionalArtwork(url: url)
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 280)
-        .clipped()
-        .accessibilityAddTraits(isExpandable ? .isButton : [])
-        .shadow(color: Color.black.opacity(0.22), radius: 18, x: 0, y: 10)
     }
 }
 

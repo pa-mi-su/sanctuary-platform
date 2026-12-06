@@ -379,7 +379,8 @@ struct MeView: View {
                             Image(systemName: "chevron.right").foregroundStyle(AppTheme.tabActive)
                         }
                         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                        .appGlassCard(cornerRadius: 20)
+                        .contentShape(Rectangle())
+                        .overlay(alignment: .bottom) { Divider().allowsHitTesting(false) }
                     }.buttonStyle(.plain)
                 }
             }
@@ -492,7 +493,8 @@ struct MeView: View {
                         Text(category).font(AppTheme.rounded(13, weight: .medium)).foregroundStyle(AppTheme.subtitleText)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.right").foregroundStyle(AppTheme.tabActive)
-                }.padding(12).appGlassCard(cornerRadius: 18)
+                }.padding(12).contentShape(Rectangle())
+                    .overlay(alignment: .bottom) { Divider().allowsHitTesting(false) }
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     MeLibraryArtwork(url: url, symbol: symbol).frame(height: 120)
@@ -1051,7 +1053,7 @@ private struct ScheduledReminderRow: View {
             .accessibilityLabel(localization.t("reminders.manage.actions") + ": " + record.title)
         }
         .padding(13).frame(maxWidth: .infinity, alignment: .leading)
-        .appGlassCard(cornerRadius: 20)
+        .overlay(alignment: .bottom) { Divider().allowsHitTesting(false) }
         .modifier(ContentReminderEditor(kind: record.kind, slug: record.slug, title: record.title,
                                        showing: $showingEditor, allowsRemoval: false))
         .confirmationDialog(localization.t("reminders.manage.removeConfirm"),

@@ -52,7 +52,6 @@ import { Component, input, output } from '@angular/core';
         padding: 24px;
         border-radius: 20px;
         background: #0d3345;
-        border: 1px solid #e5c66aa6;
         color: white;
         box-shadow: 0 16px 40px #0005;
         text-align: left;

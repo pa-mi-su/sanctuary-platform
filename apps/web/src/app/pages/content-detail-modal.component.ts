@@ -21,10 +21,8 @@ type AppLanguage = 'en' | 'es' | 'pl';
   styleUrl: './content-detail-modal.component.scss',
   template: `
     <div class="modal-backdrop" (click)="close.emit()"></div>
-    <section appEdgeBack (edgeBack)="close.emit()" class="detail-modal glass-card" [class.reading-page]="readingPage" aria-label="Content detail" (wheel)="followAlong=false" (touchmove)="followAlong=false">
-      @if (readingPage) {
-        <app-devotional-artwork [src]="saintDetail()?.imageUrl || novenaDetail()?.imageUrl || prayerDetail()?.imageUrl" />
-      }
+    <section appEdgeBack (edgeBack)="close.emit()" class="detail-modal reading-page" aria-label="Content detail" (wheel)="followAlong=false" (touchmove)="followAlong=false">
+      <app-devotional-artwork [src]="saintDetail()?.imageUrl || novenaDetail()?.imageUrl || prayerDetail()?.imageUrl" />
       <div class="about-header">
         <h2>
           @if (saintDetail()) {
@@ -69,13 +67,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
 
       @if (prayerDetail()) {
         <div class="detail-stack">
-          @if (!readingPage) {
-            <div class="detail-hero prayer-detail-hero">
-              <div class="detail-image prayer-image" [style.background-image]="imageStyle(prayerDetail()!.imageUrl)"></div>
-            </div>
-          }
           <section class="detail-section detail-info-card prayer-info-card">
-            @if (!readingPage) { <h3>{{ prayerDetail()!.title }}</h3> }
             <div class="detail-actions">
               <button class="favorite-button" [class.active]="isPrayerFavorite()" type="button" (click)="requestProtectedAction('favorite-prayer', togglePrayerFavorite)">
                 {{ isPrayerFavorite() ? t('Saved to Favorites', 'Guardado en favoritos', 'Zapisano w ulubionych') : t('Add to Favorites', 'Agregar a favoritos', 'Dodaj do ulubionych') }}
@@ -224,10 +216,6 @@ type AppLanguage = 'en' | 'es' | 'pl';
 })
 export class ContentDetailModalComponent {
   readonly currentLanguage = input<AppLanguage>('en');
-  protected get readingPage(): boolean {
-    return !!(this.saintDetail() || this.novenaDetail() ||
-      /^rosary_(joyful|sorrowful|glorious|luminous)_mysteries$/.test(this.prayerDetail()?.slug ?? ''));
-  }
   readonly saintDetail = input<SaintDetail | null>(null);
   readonly prayerDetail = input<PrayerDetail | null>(null);
   readonly novenaDetail = input<NovenaDetail | null>(null);
@@ -316,13 +304,6 @@ export class ContentDetailModalComponent {
     }
   }
 
-  protected imageStyle(imageUrl: string | null | undefined): string | null {
-    if (!imageUrl) {
-      return null;
-    }
-
-    return `linear-gradient(180deg, rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.24)), url(${imageUrl})`;
-  }
 
   protected novenaDayCountLabel(novena: NovenaDetail): string {
     return `${novena.days.length}-day novena`;

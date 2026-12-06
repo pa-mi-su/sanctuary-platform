@@ -3222,26 +3222,19 @@ private fun HomeActionIllustration(
 @Composable
 private fun LoadingCard() {
     val l10n = sanctuaryStrings()
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        modifier = Modifier.shadow(12.dp, RoundedCornerShape(24.dp), clip = false),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCard),
-        shape = RoundedCornerShape(24.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(20.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                color = Color(0xFF7AC8EA),
-                strokeWidth = 2.dp
-            )
-            Spacer(modifier = Modifier.size(12.dp))
-            Text(l10n.t("common.loading"), color = Color.White)
-        }
+        CircularProgressIndicator(
+            modifier = Modifier.size(20.dp),
+            color = Color(0xFF7AC8EA),
+            strokeWidth = 2.dp
+        )
+        Spacer(modifier = Modifier.size(12.dp))
+        Text(l10n.t("common.loading"), color = Color.White)
     }
 }
 
@@ -3257,27 +3250,6 @@ private fun ProfileMetric(label: String, value: Any) {
     }
 }
 
-@Composable
-private fun SearchCard(
-    title: String,
-    query: String,
-    onQueryChanged: (String) -> Unit,
-    onSubmit: () -> Unit
-) {
-    val l10n = sanctuaryStrings()
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        modifier = Modifier.sanctuaryCardShadow(),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCardElevated),
-        shape = RoundedCornerShape(24.dp)
-    ) {
-        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-            TextFieldBlock(label = l10n.t("search.field"), value = query, onValueChange = onQueryChanged)
-            PrimaryButton(l10n.t("common.search"), false, onClick = onSubmit)
-        }
-    }
-}
 
 @Composable
 private fun ContentCard(
@@ -3289,56 +3261,53 @@ private fun ContentCard(
     compact: Boolean = false,
     onClick: () -> Unit
 ) {
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        modifier = Modifier.sanctuaryCardShadow(RoundedCornerShape(22.dp)),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCard),
-        shape = RoundedCornerShape(22.dp),
-        onClick = onClick
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = if (compact) 16.dp else 18.dp, vertical = if (compact) 15.dp else 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            if (imageUrls.isNotEmpty()) {
-                ThumbnailStack(
-                    imageUrls = imageUrls,
-                    contentDescription = title,
-                    modifier = if (compact) Modifier.width(82.dp).height(88.dp) else Modifier.size(82.dp)
-                )
-            } else {
-                ThumbnailImage(
-                    imageUrl = imageUrl,
-                    contentDescription = title,
-                    modifier = if (compact) Modifier.width(64.dp).height(88.dp) else Modifier.size(82.dp),
-                    shape = RoundedCornerShape(18.dp)
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
+    Column {
+        Surface(onClick = onClick, color = Color.Transparent) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = if (compact) 16.dp else 18.dp, vertical = if (compact) 15.dp else 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.Top
             ) {
-                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = if (compact) 20.sp else 18.sp, maxLines = if (compact) 2 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
-                detail?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, color = Color(0xFF7AC8EA), style = MaterialTheme.typography.labelLarge, maxLines = if (compact) 3 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
-                }
-                subtitle?.takeIf { it.isNotBlank() }?.let {
-                    Text(
-                        text = it,
-                        color = Color(0xFFD0DFEA),
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = 20.sp
+                if (imageUrls.isNotEmpty()) {
+                    ThumbnailStack(
+                        imageUrls = imageUrls,
+                        contentDescription = title,
+                        modifier = if (compact) Modifier.width(82.dp).height(88.dp) else Modifier.size(82.dp)
+                    )
+                } else {
+                    ThumbnailImage(
+                        imageUrl = imageUrl,
+                        contentDescription = title,
+                        modifier = if (compact) Modifier.width(64.dp).height(88.dp) else Modifier.size(82.dp),
+                        shape = RoundedCornerShape(18.dp)
                     )
                 }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
+                ) {
+                    Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = if (compact) 20.sp else 18.sp, maxLines = if (compact) 2 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
+                    detail?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, color = Color(0xFF7AC8EA), style = MaterialTheme.typography.labelLarge, maxLines = if (compact) 3 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
+                    }
+                    subtitle?.takeIf { it.isNotBlank() }?.let {
+                        Text(
+                            text = it,
+                            color = Color(0xFFD0DFEA),
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 20.sp
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = if (compact) Icons.Filled.ChevronRight else Icons.Filled.SouthEast,
+                    contentDescription = null,
+                    tint = Color(0xFFBCC9D6)
+                )
             }
-            Icon(
-                imageVector = if (compact) Icons.Filled.ChevronRight else Icons.Filled.SouthEast,
-                contentDescription = null,
-                tint = Color(0xFFBCC9D6)
-            )
         }
+        HorizontalDivider(color = SanctuaryCardBorder)
     }
 }
 
@@ -3818,46 +3787,20 @@ private fun PrayerDetailSheet(
         subtitle = visiblePrayerCategory(detail.category),
         showHeading = false
     ) {
-        if (!detail.imageUrl.isNullOrBlank()) Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),colors = CardDefaults.cardColors(containerColor = SanctuaryCard), shape = RoundedCornerShape(24.dp)) {
-        Box {
-            ThumbnailImage(
-                imageUrl = detail.imageUrl,
-                contentDescription = detail.title,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1.4f)
-                    .then(
-                        if (canExpandHeroImage) {
-                            Modifier.clickable { isShowingExpandedImage = true }
-                        } else {
-                            Modifier
-                        }
-                    ),
-                shape = RoundedCornerShape(24.dp)
-            )
-            if (canExpandHeroImage) {
-                Surface(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-                    color = Color(0xCC102232),
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.SouthEast,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .padding(8.dp)
-                    )
+        if (!detail.imageUrl.isNullOrBlank()) {
+            Box(Modifier.fillMaxWidth()) {
+                DevotionalArtwork(detail.imageUrl)
+                if (canExpandHeroImage) {
+                    Box(Modifier.matchParentSize().clickable(role = Role.Button,
+                        onClickLabel = l10n.t("common.openDetails")) { isShowingExpandedImage = true }) {
+                        Icon(Icons.Filled.SouthEast, detail.title, tint = Color.White,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                                .size(44.dp).background(Color(0xCC102232), CircleShape).padding(10.dp))
+                    }
                 }
             }
         }
-        }
-        DetailSectionCard(title = detail.title, prominentTitle = true) {
+        ReadingSection(title = detail.title, prominentTitle = true, centerTitle = true) {
             val destination = sharedContentUrl(SharedContentKind.Prayer, detail.slug)
             DetailActionRow(favorite = isFavorite,
                 onFavorite = {
@@ -3873,7 +3816,7 @@ private fun PrayerDetailSheet(
                 Text(it, color = Color(0xFFD0DFEA), lineHeight = 22.sp)
             }
         }
-        DetailSectionCard(title = l10n.t("detail.prayer")) {
+        ReadingSection(title = l10n.t("detail.prayer")) {
             val sections = detail.readingSections.orEmpty()
             if (sections.isEmpty()) Text(bodyText, color = Color(0xFFD0DFEA), lineHeight = 24.sp)
             else for (section in sections) key(detail.id, section.title, section.start) {
@@ -4097,34 +4040,6 @@ private fun ReadingSection(
     }
 }
 
-@Composable
-private fun DetailSectionCard(
-    title: String,
-    prominentTitle: Boolean = false,
-    centerTitle: Boolean = false,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        modifier = Modifier
-            .fillMaxWidth()
-            .sanctuaryCardShadow(),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCardElevated),
-        shape = RoundedCornerShape(24.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(title, modifier = if (centerTitle) Modifier.fillMaxWidth() else Modifier,
-                textAlign = if (centerTitle) TextAlign.Center else TextAlign.Start,
-                color = Color.White, fontWeight = FontWeight.Bold,
-                fontSize = if (prominentTitle) 40.sp else 22.sp, lineHeight = if (prominentTitle) 44.sp else 28.sp)
-            if (!prominentTitle) Box(Modifier.fillMaxWidth().height(1.dp).background(SanctuaryCardBorder))
-            content()
-        }
-    }
-}
 
 @Composable
 private fun DetailSectionLabel(text: String) {
@@ -4213,16 +4128,9 @@ private fun InlineLoading(message: String) {
 
 @Composable
 private fun SectionHint(title: String, body: String) {
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        modifier = Modifier.sanctuaryCardShadow(RoundedCornerShape(22.dp)),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCard),
-        shape = RoundedCornerShape(22.dp)
-    ) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text(body, color = Color(0xFFD0DFEA), lineHeight = 22.sp)
-        }
+    Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+        Text(body, color = Color(0xFFD0DFEA), lineHeight = 22.sp)
     }
 }
 
@@ -4304,12 +4212,7 @@ internal fun TermSearchSheet(
         items = rows,
         selectionHeader = {
             state.selectedTerm?.let { term ->
-                Card(
-                    onClick = onClearSelectedTerm,
-                    shape = RoundedCornerShape(22.dp),
-                    border = BorderStroke(1.dp, SanctuaryCardBorder),
-                    colors = CardDefaults.cardColors(containerColor = SanctuaryCard)
-                ) {
+                Surface(onClick = onClearSelectedTerm, color = Color.Transparent) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -4748,11 +4651,7 @@ private fun DailyReadingsSheet(
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun DailyReadingsWebView(url: String) {
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF10212E)),
-        shape = RoundedCornerShape(24.dp)
-    ) {
+    Box(modifier = Modifier.fillMaxWidth()) {
         AndroidView(
             modifier = Modifier
                 .fillMaxWidth()
@@ -5843,8 +5742,7 @@ internal fun AccountUnlockDialog(onUnlock: (AuthStep) -> Unit, onDismiss: () -> 
             modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
                 .leftEdgeSwipeBack(onBack = onDismiss).testTag(promptTag),
             shape = RoundedCornerShape(20.dp),
-            color = SleepUnlockSurface,
-            border = BorderStroke(1.dp, SleepUnlockGold.copy(alpha = 0.65f))
+            color = SleepUnlockSurface
         ) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
                 Text(
@@ -5961,7 +5859,7 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("sleep-transcript-scroll").padding(horizontal = 20.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 SleepDetailHeader(showBack = false, onBack = onDismiss)
                 StableCoverImage(url = story.imageUrl, contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).aspectRatio(1.5f).clip(RoundedCornerShape(20.dp)).border(1.dp, Color(0xFFE5C66A).copy(alpha = 0.5f), RoundedCornerShape(20.dp)))
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).aspectRatio(1.5f))
                 Text(strings.t("sleep.originalStory"), color = Color(0xFFE5C66A), fontSize = 12.sp)
                 Text(current.title, color = Color.White, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
                 if (!current.description.isNullOrBlank()) Text(current.description.orEmpty(), color = SanctuaryTabInactive)
@@ -6018,11 +5916,8 @@ private fun FeaturedSaintSlide(saint: SaintSummary, onOpen: () -> Unit) {
             drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.04f to Color.White,
                 0.96f to Color.White, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
         }) {
-            Box(Modifier.fillMaxSize().blur(9.dp)
-                .border(3.dp, Color(0xFFE5C66A).copy(alpha = 0.65f), RoundedCornerShape(14.dp)))
             AsyncImage(model = saint.imageUrl, contentDescription = null, contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().border(1.dp, Color(0xFFE5C66A).copy(alpha = 0.55f), RoundedCornerShape(14.dp)))
         }
         Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
