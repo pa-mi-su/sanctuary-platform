@@ -4,6 +4,7 @@ import android.media.MediaPlayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -107,17 +108,18 @@ internal fun RosaryPlayerBar(track: RosaryNarration, follow: Boolean, onFollow: 
                     }
                     Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
                         if(track.cues.isNotEmpty()) {
-                            val selected=follow && ready
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(enabled=ready,role=Role.Button,onClick=onFollow)
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                                .background(if (follow) SanctuaryTabActive.copy(alpha=.14f) else androidx.compose.ui.graphics.Color.Transparent)
+                                .toggleable(value=follow,role=Role.Switch,onValueChange={ onFollow() })
                                 .heightIn(min=48.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                                Icon(if(selected) Icons.Filled.CheckCircle else Icons.Filled.Subject,null,tint=if(selected) SanctuaryTabActive else SanctuaryTabInactive)
-                                Text(if(selected) label("Following","Siguiendo","Śledzenie") else label("Follow audio","Seguir audio","Śledź nagranie"),
-                                    color=if(selected) SanctuaryTabActive else SanctuaryTabInactive,style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center)
+                                Icon(if(follow) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,null,tint=if(follow) SanctuaryTabActive else SanctuaryTabInactive)
+                                Text(if(follow) label("Follow on","Seguimiento: sí","Śledzenie: wł.") else label("Follow off","Seguimiento: no","Śledzenie: wył."),
+                                    color=if(follow) SanctuaryTabActive else SanctuaryTabInactive,style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center)
                             }
                         }
                     }
                 }
-                track.cues.getOrNull(index)?.bead?.takeIf { it.isNotBlank() }?.let { Text(it,color=SanctuaryTabInactive,style=MaterialTheme.typography.labelMedium) }
+                if(follow) track.cues.getOrNull(index)?.bead?.takeIf { it.isNotBlank() }?.let { Text(it,color=SanctuaryTabInactive,style=MaterialTheme.typography.labelMedium) }
                 if(follow && track.lines.isNullOrEmpty()) track.cues.getOrNull(index)?.let {
                     Text(it.text,Modifier.heightIn(max=120.dp).verticalScroll(rememberScrollState()))
                 }

@@ -4130,10 +4130,12 @@ internal fun GuidedRosaryReader(detail: PrayerDetail, signedIn: Boolean, favorit
         rows.all { it.start in 0..it.end && it.end<=detail.body.length }
     }.orEmpty() }
     val dragged by list.interactionSource.collectIsDraggedAsState()
-    LaunchedEffect(dragged) { if(dragged) onBrowse() }
-    LaunchedEffect(activeCue,following,lines) {
-        if(following && activeCue>=0) {
-            val i=lines.indexOfFirst { it.cue==activeCue }
+    LaunchedEffect(dragged) { if(dragged && activeCue >= 0) onBrowse() }
+    // Keep tracking the playhead in manual mode, but never use it to style or move the reader.
+    val followedCue = activeCue.takeIf { following && it >= 0 }
+    LaunchedEffect(followedCue,lines) {
+        if(followedCue != null) {
+            val i=lines.indexOfFirst { it.cue==followedCue }
             if(i>=0 && list.layoutInfo.visibleItemsInfo.none { it.index==i+1 && it.offset>=list.layoutInfo.viewportStartOffset && it.offset+it.size<=list.layoutInfo.viewportEndOffset })
                 list.animateScrollToItem(i+1)
         }
@@ -4156,7 +4158,7 @@ internal fun GuidedRosaryReader(detail: PrayerDetail, signedIn: Boolean, favorit
                     sections.forEachIndexed { index, section ->
                         DropdownMenuItem(text = { Text(section.title) }, onClick = {
                             showContents = false
-                            onBrowse()
+                            if (activeCue >= 0) onBrowse()
                             val row=if(lines.isEmpty()) index else lines.indexOfFirst { it.section==index }
                             if(row>=0) scope.launch { list.scrollToItem(row + 1) }
                         })
@@ -4187,9 +4189,10 @@ internal fun GuidedRosaryReader(detail: PrayerDetail, signedIn: Boolean, favorit
             }
             if(lines.isNotEmpty()) items(lines.size) { i ->
                 val line=lines[i]
-                val active=line.cue==activeCue
+                val active=followedCue != null && line.cue==followedCue
                 Text(line.title ?: detail.body.substring(line.start,line.end).trim(),
                     Modifier.widthIn(max=680.dp).fillMaxWidth().background(if(active) Color.White.copy(alpha=.17f) else Color.Transparent)
+                        .then(if(active) Modifier.semantics { selected = true } else Modifier)
                         .then(if(line.title!=null) Modifier.semantics { heading() } else Modifier).padding(6.dp),
                     color=Color.White,style=if(line.title!=null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyLarge,
                     fontWeight=if(active || line.title!=null) FontWeight.SemiBold else FontWeight.Normal)

@@ -59,16 +59,18 @@ private struct RosaryPlayerBar: View {
                 }.disabled(loading).accessibilityLabel(playLabel)
                 Group {
                     if !track.cues.isEmpty {
-                        Button { follow.toggle() } label: {
+                        Toggle(isOn: $follow) {
                             VStack(spacing:3) {
-                                Image(systemName: follow && ready ? "checkmark.circle.fill" : "text.alignleft").font(.title3)
-                                Text(follow && ready ? label("Following","Siguiendo","Śledzenie") : label("Follow audio","Seguir audio","Śledź nagranie")).font(.caption.weight(.medium))
+                                Image(systemName: follow ? "checkmark.circle.fill" : "circle").font(.title3)
+                                Text(follow ? label("Follow on","Seguimiento: sí","Śledzenie: wł.") : label("Follow off","Seguimiento: no","Śledzenie: wył.")).font(.caption.weight(.medium))
                             }.frame(maxWidth:.infinity,minHeight:48).contentShape(Rectangle())
-                        }.foregroundStyle(follow && ready ? AppTheme.tabActive : AppTheme.tabInactive).disabled(!ready)
+                        }.toggleStyle(.button).buttonStyle(.plain)
+                            .foregroundStyle(follow ? AppTheme.tabActive : AppTheme.tabInactive)
+                            .background(follow ? AppTheme.tabActive.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius:18))
                     } else { Color.clear.frame(height:1).accessibilityHidden(true) }
                 }.frame(maxWidth:.infinity)
             }.buttonStyle(.plain)
-            if let i=activeCue,track.cues.indices.contains(i),!track.cues[i].bead.isEmpty {
+            if follow,let i=activeCue,track.cues.indices.contains(i),!track.cues[i].bead.isEmpty {
                 Text(track.cues[i].bead).font(.caption).foregroundStyle(AppTheme.tabInactive)
             }
             if follow,(track.lines ?? []).isEmpty,let i=activeCue,track.cues.indices.contains(i) {
@@ -412,7 +414,7 @@ struct PrayerDetailView: View {
     private var isFavorite: Bool { progressStore.isFavorite(itemType: .prayer, itemID: prayer.id) }
     @State private var isShowingExpandedHeroImage = false
     @State private var activeCue: Int? = nil
-    @State private var following = true
+    @State private var followMode = RosaryFollowMode()
     @Environment(\.accessibilityReduceMotion) private var reduceReaderMotion
     @State private var isShowingAccountRequired = false
 
@@ -478,6 +480,7 @@ struct PrayerDetailView: View {
         let contents = localization.t("rosary.contents")
         let candidatesLines = currentPrayer.narration?.language == locale.rawValue ? currentPrayer.narration?.lines ?? [] : []
         let rows = candidatesLines.allSatisfy { $0.start >= 0 && $0.end >= $0.start && $0.end <= raw.utf16.count } ? candidatesLines : []
+        let followedCue = followMode.displayedCue(activeCue)
         return ScrollViewReader { proxy in
             VStack(spacing: 0) {
                 HStack {
@@ -487,7 +490,7 @@ struct PrayerDetailView: View {
                         Menu {
                             ForEach(sections.indices, id: \.self) { index in
                                 Button(sections[index].title) {
-                                    following=false
+                                    followMode.browse(at: activeCue)
                                     if rows.isEmpty { proxy.scrollTo(index, anchor: .top) }
                                     else if let i=rows.firstIndex(where: { $0.section==index }) { proxy.scrollTo(i,anchor:.top) }
                                 }
@@ -527,11 +530,12 @@ struct PrayerDetailView: View {
                         if !rows.isEmpty {
                             ForEach(rows.indices,id: \.self) { i in
                                 let line=rows[i]
-                                let active=activeCue != nil && line.cue==activeCue
+                                let active=followedCue != nil && line.cue==followedCue
                                 Text(line.title ?? RosarySection(title:"",start:line.start,end:line.end).text(in:raw))
                                     .font(line.title == nil ? .body : .title2.bold())
                                     .fontWeight(active ? .semibold : nil).lineSpacing(5)
                                     .accessibilityAddTraits(line.title == nil ? [] : .isHeader)
+                                    .accessibilityAddTraits(active ? .isSelected : [])
                                     .frame(maxWidth:.infinity,alignment:.leading).padding(6)
                                     .background(active ? Color.white.opacity(0.17) : .clear).id(i)
                             }
@@ -549,14 +553,14 @@ struct PrayerDetailView: View {
                     }.padding(.horizontal, 24).padding(.vertical, 16).frame(maxWidth: 680)
                     .frame(maxWidth: .infinity)
                 }
-                .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { _ in following=false })
-                .onChange(of: activeCue) { cue in
-                    if following, let cue, let i=rows.firstIndex(where: { $0.cue==cue }) {
-                        withAnimation(reduceReaderMotion ? nil : .easeOut(duration:0.22)) { proxy.scrollTo(i,anchor:.center) }
+                .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { drag in
+                    if abs(drag.translation.height) > abs(drag.translation.width) { followMode.browse(at: activeCue) }
+                })
+                .onChange(of: followedCue) { cue in
+                    if let cue, let i=rows.firstIndex(where: { $0.cue==cue }) {
+                        // Without an anchor, already-visible phrases stay still.
+                        withAnimation(reduceReaderMotion ? nil : .easeOut(duration:0.22)) { proxy.scrollTo(i) }
                     }
-                }
-                .onChange(of: following) { enabled in
-                    if enabled, let cue=activeCue, let i=rows.firstIndex(where: { $0.cue==cue }) { proxy.scrollTo(i,anchor:.center) }
                 }
             }.foregroundStyle(.white)
         }
@@ -698,10 +702,10 @@ struct PrayerDetailView: View {
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .bottom) {
             if let track = currentPrayer.narration, track.language == locale.rawValue {
-                RosaryPlayerBar(track: track,activeCue:$activeCue,follow:$following).id(track.audioUrl)
-                    .onAppear { activeCue=nil; following=true }
+                RosaryPlayerBar(track: track,activeCue:$activeCue,follow:$followMode.enabled).id(track.audioUrl)
             }
         }
+        .onChange(of: currentPrayer.narration?.audioUrl) { _ in activeCue=nil; followMode=RosaryFollowMode() }
         .accountRequiredPrompt(isPresented: $isShowingAccountRequired) {
             await progressStore.setFavorite(true, itemType: .prayer, itemID: currentPrayer.id)
 
