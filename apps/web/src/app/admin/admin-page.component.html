@@ -578,7 +578,7 @@
                             [name]="field.name"
                             [(ngModel)]="values[field.name]"
                             [required]="essential(field.name)"
-                            [readonly]="readonlyField(field)"
+                            [readonly]="readonlyField(field) || (!!rosaryEditions && field.name === 'category')"
                           />
                         } @else {
                           <label
@@ -676,9 +676,18 @@
                     <section class="panel" aria-label="Rosary narration">
                       <h3>Narration · {{ language.toUpperCase() }}</h3>
                       @if (rosaryEditions; as editions) {
-                        <p class="notice">Shared Rosary library. A draft is private; publishing updates this language for listeners in every connected environment.
-                          Card metadata is saved separately.
-                          @if (editions[language].pending) { A saved draft is awaiting publication. }
+                        <label>Availability · {{ language.toUpperCase() }}
+                          <select name="rosary-availability" [(ngModel)]="values['rosary_status_'+language]">
+                            <option value="draft">Draft — keep edits private</option>
+                            <option value="coming_soon">Coming soon — transcript only</option>
+                            <option value="archived">Archived — hide the guided edition</option>
+                            <option value="published">Published — uploaded recording required</option>
+                          </select>
+                        </label>
+                        <p class="notice">{{ rosaryEffect() }}
+                          @if (editions[language].liveStatus === 'published') { A published edition is currently live. }
+                          @if (editions[language].liveStatus === 'coming_soon') { A transcript preview is currently live. }
+                          @if (editions[language].pending) { A private draft is saved. }
                         </p>
                       }
                       <p>The transcript above is the text readers see. Record the spoken prayers through the final Sign of the Cross;
@@ -698,7 +707,33 @@
                         }
                         @if (rosaryPreviewUrl(); as url) {
                           <audio #preview controls preload="metadata" [src]="url"></audio>
-                          <details><summary>Set follow-along timings (optional)</summary>
+                          @if (rosaryEditions) {
+                            <details><summary>Sync the transcript to this recording</summary>
+                              <p>Keep the written prayers. Match their phrases to the recording, then check uncertain matches. Scripture references at the end remain read-only.</p>
+                              @if (timingReview()?.state === 'processing') {
+                                <p>Processing. You can return later; the same recording and language reuse the same job.</p>
+                                <button type="button" (click)="suggestTimings(false)" [disabled]="busy()">Check progress</button>
+                              } @else {
+                                <button type="button" (click)="suggestTimings(true)" [disabled]="busy()">Generate timings with Amazon Transcribe (AWS charges apply)</button>
+                                <label>Or import local word timestamps (JSON, no transcription charge)
+                                  <input type="file" accept=".json" #wordFile (change)="wordFile.files?.[0] && suggestTimings(false,wordFile.files![0])">
+                                </label>
+                              }
+                              @if (timingReview(); as result) { @if (result.state==='ready') {
+                                <label><input type="checkbox" [checked]="showAllTimings" (change)="showAllTimings=!showAllTimings"> Show all phrases, including confident matches</label>
+                                @for (s of result.suggestions; track $index) { @if(s.review || showAllTimings) {
+                                  <p>{{ $index+1 }} · {{ s.heading }} {{s.bead}} — {{s.text}}</p>
+                                  <label>Start (seconds) <input type="number" min="0" step=".001" [value]="s.startMs===null?'':s.startMs/1000" #stamp (change)="s.startMs=stamp.value===''?null:Math.round(stamp.valueAsNumber*1000);s.review=true"></label>
+                                  <button type="button" [disabled]="s.startMs===null" (click)="preview.currentTime=s.startMs!/1000;preview.play()">Listen here</button>
+                                  <button type="button" (click)="s.startMs=Math.round(preview.currentTime*1000);s.review=true">Use playhead</button>
+                                  <button type="button" [disabled]="s.startMs===null" (click)="s.review=false">Confirm phrase</button>
+                                } }
+                                <button type="button" [disabled]="!canApplySuggestions(preview)" (click)="useSuggestions(preview)">Attach reviewed timings</button>
+                                <p>Starts must be in order and within the recording. Attaching does not publish.</p>
+                              } }
+                            </details>
+                          }
+                          <details><summary>Mark paragraphs manually (optional)</summary>
                             <p>Play the preview. Mark the start of each spoken paragraph as you hear it, including each repeated Hail Mary. The Scripture reference list is not spoken.</p>
                             <p>{{ timingStarts().length }} / {{ spokenParagraphs().length }} marked.
                               {{ spokenParagraphs()[timingStarts().length] }}</p>
@@ -710,14 +745,11 @@
                         @if (rosaryPublished() && values['playback_' + language]?.includes('|')) {
                           <p>Follow-along timings attached. Editing the transcript invalidates them.</p>
                         }
-                      } @else { <p>No recording attached for this language. The transcript can be published on its own.</p> }
+                      } @else { <p>No recording attached for this language.
+                        @if (rosaryEditions) { Choose Coming soon to share just the transcript. }
+                      </p> }
                       @if (rosaryEditions) {
-                        <p>Without a recording, publishing makes the transcript available without a Play button.
-                          Without timings, listeners can play the recording and read at their own pace.</p>
-                        <div class="button-row">
-                          <button type="button" (click)="reviewEdition('draft')" [disabled]="busy() || uploading()">Save shared draft</button>
-                          <button type="button" (click)="reviewEdition('publish')" [disabled]="busy() || uploading()">Publish {{ language.toUpperCase() }} edition</button>
-                        </div>
+                        <p>Save using the button at the bottom. Timings are optional.</p>
                       } @else {
                         <p>Save the entry to apply changes for this language. Without verified timings, listeners can play the recording and read at their own pace.</p>
                       }
@@ -843,18 +875,18 @@
                 }
                 <div class="save-bar">
                   <span>{{
-                    isDirty()
+                    rosaryEditions ? (rosaryNeedsAudio() ? 'Upload a recording or choose Coming soon.' : rosaryHasChanges() ? 'Review changes for ' + language.toUpperCase() + ' and the card details.' : isDirty() ? 'Switch to the language with unsaved edits.' : 'No unsaved changes.') : isDirty()
                       ? 'Changes are saved to the app when you publish.'
                       : 'No unpublished changes.'
                   }}</span
                   ><button
                     class="primary"
                     [disabled]="
-                      busy() || !isDirty() || contentForm.invalid || sleepMissingFields().length > 0
+                      busy() || uploading() || (rosaryEditions ? !rosaryHasChanges() || rosaryNeedsAudio() || !values['body_'+language]?.trim() : !isDirty()) || contentForm.invalid || sleepMissingFields().length > 0
                     "
                   >
                     {{
-                      entity === 'sleep-stories' ? sleepSaveLabel() + ' →' : 'Review & publish →'
+                      rosaryEditions ? rosarySaveLabel() + ' →' : entity === 'sleep-stories' ? sleepSaveLabel() + ' →' : 'Review & publish →'
                     }}
                   </button>
                 </div>
@@ -1183,14 +1215,13 @@
     } @else if (dialog === 'publish') {
       <p class="eyebrow">READY TO SHARE</p>
       <h2 id="dialog-title">
-        {{ rosaryAction ? (rosaryAction === 'draft' ? 'Save shared draft:' : 'Publish shared edition:') : entity === 'sleep-stories' ? sleepSaveLabel() + ':' : 'Publish' }} {{ editorTitle() }}{{ rosaryAction ? ' · ' + language.toUpperCase() : '' }}?
+        {{ rosaryEditions ? rosarySaveLabel() + ':' : entity === 'sleep-stories' ? sleepSaveLabel() + ':' : 'Publish' }} {{ editorTitle() }}{{ rosaryEditions ? ' · ' + language.toUpperCase() : '' }}?
       </h2>
       <p>
         {{
           entity === 'sleep-stories'
             ? 'Save the selected availability. Draft and Archived entries stay hidden. Coming soon and Published entries are available only to registered users. All changes are recorded.'
-            : rosaryAction === 'draft' ? 'Only editors see this draft. The live edition will not change.'
-            : rosaryAction === 'publish' ? 'This replaces the published transcript, recording and timings for this language in every environment using the shared library.'
+            : rosaryEditions ? rosaryEffect() + ' This saves the ' + language.toUpperCase() + ' edition across connected environments. Other languages’ recordings and transcripts are unchanged. All edited card details and tags are included for this environment only.'
             : 'This updates the content available in Sanctuary. Changes are recorded in publishing history.'
         }}
       </p>
@@ -1207,13 +1238,13 @@
           ></textarea></label
         ><label class="check"
           ><input type="checkbox" name="confirm" [(ngModel)]="confirmPublish" required />I reviewed
-          this content and am ready to {{ isSleepDraft() || rosaryAction === 'draft' ? 'save the draft' : 'publish' }}.</label
+          this content and am ready to {{ rosaryEditions ? 'save the selected availability' : isSleepDraft() ? 'save the draft' : 'publish' }}.</label
         >
         <div class="dialog-actions">
           <button type="button" (click)="closeDialog()" [disabled]="busy()">Keep editing</button
           ><button class="primary" [disabled]="busy() || publishForm.invalid || !confirmPublish">
             {{
-              busy() ? 'Saving…' : rosaryAction === 'draft' ? 'Save shared draft' : rosaryAction === 'publish' ? 'Publish shared edition' : entity === 'sleep-stories' ? sleepSaveLabel() : 'Publish content'
+              busy() ? 'Saving…' : rosaryEditions ? rosarySaveLabel() : entity === 'sleep-stories' ? sleepSaveLabel() : 'Publish content'
             }}
           </button>
         </div>

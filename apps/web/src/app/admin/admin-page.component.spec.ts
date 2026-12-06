@@ -309,19 +309,29 @@ describe('Admin workspace behavior', () => {
     await Promise.resolve();
     http.expectOne(base+'/rosary-media/audio').flush({id:asset}); await upload;
     component.values!['body_pl']='Unsaved Polish edit';
-    for(const action of ['draft','publish'] as const) {
-      component.reviewEdition(action); component.reason='Reviewed audio'; component.confirmPublish=true;
+    component.tags='rosary, mary';
+    for(const action of ['draft','coming_soon','published','archived'] as const) {
+      component.values!['rosary_status_es']=action;
+      expect(component.rosaryHasChanges()).toBe(true);
+      component.reviewPublish(); component.reason='Reviewed audio'; component.confirmPublish=true;
       const saving=component.publish();await Promise.resolve();
-      const call=http.expectOne(base+'/rosary-editions/'+slug+'/es');
-      expect(call.request.body.action).toBe(action);
-      expect(call.request.body.version).toBe(action==='draft'?'':'d1');
-      expect(call.request.body.edition).toEqual({body:'Español',asset,playback:asset});
-      call.flush({draft:call.request.body.edition,version:action==='draft'?'d1':'p1',hasLive:action==='publish',pending:action==='draft'});
+      const call=http.expectOne(base+'/rosary-editions/'+slug+'/es/review');
+      expect(call.request.body.edit.action).toBe(action);
+      expect(call.request.body.edit.version).toBe(({draft:'',coming_soon:'draft',published:'coming_soon',archived:'published'})[action]);
+      expect(call.request.body.edit.edition).toEqual({body:'Español',asset,playback:asset});
+      expect(call.request.body.card.tags).toEqual(['mary','rosary']);
+      expect(call.request.body.card.values.body_pl).toBeUndefined();
+      call.flush({editor:{draft:call.request.body.edit.edition,version:action,status:action},card:{version:'local',draftVersion:''}});
       await saving;
     }
-    expect(component.unsavedSharedEdits()).toBe(true); // Polish changes survived both saves.
+    expect(component.isDirty()).toBe(true); // Polish changes survived every save.
+    expect(component.rosaryHasChanges()).toBe(false); // No second metadata save.
+    component.language='pl';
+    expect(component.rosaryHasChanges()).toBe(true);
+    component.values!['rosary_status_pl']='published';
+    expect(component.rosaryNeedsAudio()).toBe(true);
+    component.values!['rosary_status_pl']='draft';
     component.values!['body_pl']='Polski';
-    expect(component.unsavedSharedEdits()).toBe(false);
     expect(component.isDirty()).toBe(false);
     http.expectNone(base+'/content/prayers/'+slug);
   });

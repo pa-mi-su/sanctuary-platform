@@ -166,6 +166,7 @@ struct ContentReminderButton: View {
     let slug: String
     let title: String
     var compact = false
+    var readerIcon = false
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var accountStore: AccountSessionStore
     @ObservedObject private var reminders = AccountReminders.shared
@@ -177,12 +178,16 @@ struct ContentReminderButton: View {
         Button {
             if accountStore.isAuthenticated { showing = true } else { accountRequired = true }
         } label: {
+            if readerIcon {
+                Image(systemName: record != nil ? "bell.badge.fill" : "bell").frame(width: 44, height: 44)
+            } else {
             Label(localization.t(record != nil ? "itemReminder.edit" : "itemReminder.add"), systemImage: compact ? "pencil" : (record != nil ? "bell.badge.fill" : "bell"))
                 .labelStyle(ReminderButtonLabelStyle(compact: compact))
                 .font(AppTheme.rounded(16, weight: .semibold)).foregroundStyle(.white)
                 .padding(.horizontal, 18).padding(.vertical, 12)
                 .background(AppTheme.cardBackgroundSoft, in: Capsule())
                 .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1))
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(localization.t(record != nil ? "itemReminder.edit" : "itemReminder.add"))

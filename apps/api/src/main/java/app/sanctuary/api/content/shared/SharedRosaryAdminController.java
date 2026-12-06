@@ -17,6 +17,8 @@ public class SharedRosaryAdminController {
     private final SharedContentObjects objects;
     private final SleepMedia media;
     private final JdbcTemplate db;
+    @org.springframework.beans.factory.annotation.Autowired
+    private app.sanctuary.api.admin.AdminContentService content;
     public SharedRosaryAdminController(SharedRosaryLibrary library,AdminAuthService auth, SharedContentObjects objects, SleepMedia media, JdbcTemplate db) {
         this.library=library; this.auth=auth; this.objects=objects; this.media=media; this.db=db;
     }
@@ -29,6 +31,20 @@ public class SharedRosaryAdminController {
             && Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM prayers WHERE category='rosary' AND slug=? AND audio_media_id_"+lang+"=?)",Boolean.class,slug,id));
     }
     public record Preview(UUID audioId) {}
+    public record Review(SharedRosaryLibrary.Edit edit,app.sanctuary.api.admin.AdminContentService.CardEdit card) {}
+    @PutMapping(value="/admin-api/rosary-editions/{slug}/{lang}/review",headers="X-Sanctuary-Admin=1")
+    @org.springframework.transaction.annotation.Transactional
+    public Object review(@PathVariable String slug,@PathVariable String lang,
+        @RequestHeader(value="Authorization",required=false) String token,@RequestBody Review review) {
+        String actor=auth.authenticate(token);
+        var edit=review.edit();
+        if(edit==null || edit.action()==null || !Set.of("draft","coming_soon","archived","published").contains(edit.action()))
+            throw new AuthFlowException(HttpStatus.BAD_REQUEST,"Choose an availability.");
+        var card=content.prepareRosaryCard(actor,slug,review.card(),edit.action(),edit.reason());
+        if(edit.edition()!=null && edit.edition().asset()!=null) adopt(slug,lang,edit.edition().asset());
+        // Last operation: a stale revision or a storage failure rolls back the local transaction.
+        return Map.of("card",card,"editor",library.save(slug,lang,edit,actor));
+    }
     @PostMapping(value="/admin-api/rosary-editions/{slug}/{lang}/preview",headers="X-Sanctuary-Admin=1")
     public Object preview(@PathVariable String slug,@PathVariable String lang,@RequestHeader(value="Authorization",required=false) String token,@RequestBody Preview request) {
         String actor=auth.authenticate(token);

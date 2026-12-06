@@ -63,6 +63,7 @@ export interface PrayerSummary {
 }
 
 export interface RosaryNarration {
+  lines?: {start:number;end:number;cue:number|null;section:number|null;title:string|null}[];
   audioUrl: string;
   language: string;
   cues: {startMs: number; text: string; heading: string; bead: string}[];

@@ -1,5 +1,5 @@
 import { EdgeBackDirective } from '../core/navigation/edge-back.directive';
-import { Component, input, output } from '@angular/core';
+import { Component, ElementRef, inject, input, output } from '@angular/core';
 import type { ProtectedAccountAction } from '../core/state/app-shell.facade';
 import { NovenaDayDetail, NovenaDetail, PrayerDetail, SaintDetail } from '../core/api/sanctuary-api.service';
 
@@ -20,7 +20,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
   styleUrl: './content-detail-modal.component.scss',
   template: `
     <div class="modal-backdrop" (click)="close.emit()"></div>
-    <section appEdgeBack (edgeBack)="close.emit()" class="detail-modal glass-card" aria-label="Content detail">
+    <section appEdgeBack (edgeBack)="close.emit()" class="detail-modal glass-card" aria-label="Content detail" (wheel)="followAlong=false" (touchmove)="followAlong=false">
       <div class="about-header">
         <h2>
           @if (saintDetail()) {
@@ -90,11 +90,18 @@ type AppLanguage = 'en' | 'es' | 'pl';
           </section>
           <section class="detail-section detail-info-card">
             <h3>{{ t('Prayer','Oración','Modlitwa') }}</h3>
-            @for (section of prayerDetail()!.readingSections; track section.start) {
+            @if (prayerDetail()!.narration?.language===currentLanguage() && prayerDetail()!.narration?.lines?.length) {
+              @for (line of prayerDetail()!.narration!.lines; track $index) {
+                <div [attr.data-rosary-cue]="line.cue" [class.spoken-line]="activeSource===prayerDetail()!.narration!.audioUrl && line.cue!==null && line.cue===activeIndex">
+                  @if(line.title) { <h4>{{line.title}}</h4> }
+                  @else { <p class="detail-copy">{{prayerDetail()!.body.slice(line.start,line.end).trim()}}</p> }
+                </div>
+              }
+            } @else { @for (section of prayerDetail()!.readingSections; track section.start) {
               <details><summary>{{ section.title }}</summary>
                 <p class="detail-copy">{{ prayerDetail()!.body.slice(section.start,section.end).trim() }}</p>
               </details>
-            } @empty { <p class="detail-copy">{{ displayPrayerBody(prayerDetail()!) }}</p> }
+            } @empty { <p class="detail-copy">{{ displayPrayerBody(prayerDetail()!) }}</p> } }
           </section>
           @if (prayerDetail()!.tags.length) {
             <section class="detail-chip-row">
@@ -110,14 +117,14 @@ type AppLanguage = 'en' | 'es' | 'pl';
         @if (track.language === currentLanguage()) {
           <aside class="rosary-player">
             <strong>{{ t('Listen to the Rosary','Escuchar el rosario','Posłuchaj różańca') }}</strong>
-            <audio #audio controls preload="none" [src]="track.audioUrl" (loadedmetadata)="playhead = audio.currentTime" (timeupdate)="playhead = audio.currentTime" (error)="audioError = track.audioUrl"></audio>
+            <audio #audio controls preload="none" [src]="track.audioUrl" (play)="advance(track,audio.currentTime)" (timeupdate)="(!audio.paused || audio.currentTime>0 || activeSource===track.audioUrl) && advance(track,audio.currentTime)" (ended)="activeIndex=-1;activeSource=''" (error)="audioError = track.audioUrl"></audio>
             @if (audioError === track.audioUrl) {
               <button type="button" (click)="audioError = ''; audio.load()">{{ t('Retry audio','Reintentar audio','Spróbuj ponownie') }}</button>
             }
             @if (track.cues.length) {
-              <label><input type="checkbox" #follow (change)="followAlong = follow.checked" [checked]="followAlong">
+              <label><input type="checkbox" #follow (change)="followAlong = follow.checked;scrollToCue()" [checked]="followAlong">
                 {{ t('Follow along','Seguir la oración','Śledź modlitwę') }}</label>
-              @if (followAlong && cueAt(track.cues,playhead); as cue) {
+              @if (!track.lines?.length && followAlong && cueAt(track.cues,playhead); as cue) {
                 <div class="cue"><strong>{{ cue.heading }} {{ cue.bead }}</strong><p>{{ cue.text }}</p></div>
               }
             }
@@ -230,6 +237,20 @@ export class ContentDetailModalComponent {
 
   playhead = 0;
   followAlong = false;
+  activeSource='';
+  activeIndex=-1;
+  private host=inject(ElementRef<HTMLElement>);
+  scrollToCue() {
+    if(this.followAlong && this.activeIndex>=0) this.host.nativeElement.querySelector('[data-rosary-cue="'+this.activeIndex+'"]')?.scrollIntoView?.({block:'nearest'});
+  }
+  advance(track:NonNullable<PrayerDetail['narration']>,seconds:number) {
+    this.playhead=seconds;
+    const index=track.cues.indexOf(this.cueAt(track.cues,seconds)!);
+    if(index!==this.activeIndex || this.activeSource!==track.audioUrl) {
+      if(this.activeSource!==track.audioUrl && track.lines?.length) this.followAlong=true;
+      this.activeIndex=index;this.activeSource=track.audioUrl;this.scrollToCue();
+    }
+  }
   audioError = '';
   cueAt(cues: import('../core/api/sanctuary-api.service').RosaryNarration['cues'], seconds: number) {
     const at = seconds * 1000;

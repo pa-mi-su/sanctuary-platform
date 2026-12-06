@@ -127,10 +127,13 @@ public class PrayerContentRepository {
         PrayerDetailDto prayer = prayers.getFirst();
         if(rosaries!=null && rosaries.active() && RosaryNarration.guided(slug)) {
             var live=rosaries.live(slug,locale);
-            if(live!=null) prayer=new PrayerDetailDto(prayer.id(),slug,prayer.title(),prayer.alternateTitle(),live.body(),prayer.note(),
+            if(live!=null) {
+                String body=live.body()!=null ? live.body() : prayer.body();
+                prayer=new PrayerDetailDto(prayer.id(),slug,prayer.title(),prayer.alternateTitle(),body,prayer.note(),
                 prayer.category(),prayer.imageUrl(),prayer.sourceTitle(),prayer.sourceType(),prayer.tags(),
                 RosaryNarration.resolve(mediaBase,slug,locale,java.util.Objects.toString(live.asset(),null),live.playback(),live.body()),
-                RosaryNarration.sections(slug,locale,live.body()));
+                RosaryNarration.sections(slug,locale,body));
+            }
         }
         List<String> tags = jdbcTemplate.query(
             """
