@@ -17,9 +17,11 @@ it('renders only transfer notes in the dated previews and keeps feast labels in 
   fixture.detectChanges();
   fixture.componentRef.setInput('selectedSaintHeadline', epiphany);
   fixture.detectChanges();
-  const feature = fixture.nativeElement.querySelector('.devotional-feature') as HTMLButtonElement;
+  const feature = fixture.nativeElement.querySelector('.devotional-feature') as HTMLElement;
   const open = vi.spyOn(fixture.componentInstance.openSaint, 'emit');
-  feature.click();
+  feature.querySelector('app-devotional-artwork')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  expect(open).not.toHaveBeenCalled();
+  feature.querySelector('button')!.click();
   expect(open).toHaveBeenCalledWith(epiphany);
   expect(feature.textContent).toContain(epiphany.name);
   const previews = fixture.nativeElement.querySelectorAll('.preview-item__body');

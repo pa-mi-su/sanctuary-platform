@@ -85,7 +85,7 @@
     --art-height: clamp(160px, 38svh, 310px);
     --preferred-art-height: var(--art-height);
     grid-template-columns: minmax(0, 1fr);
-    app-devotional-artwork { width: 100%; }
+    cursor: default;
   }
   .devotional-feature span { color: #97e3f0; }
   .devotional-feature:hover span { text-decoration: underline; }

@@ -8,6 +8,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.UiController
@@ -93,7 +95,18 @@ class CalendarDatePickerTest {
         pressBack()
         compose.onNodeWithText(strings.formatMonthDayYear(picked)).assertIsDisplayed()
         compose.onNodeWithText(note).assertIsDisplayed()
-        compose.onNodeWithText("Santo de prueba").performClick()
+        compose.onNodeWithText("Santo de prueba").assertHasNoClickAction().performTouchInput { click() }
+        compose.onNodeWithText("Santo de prueba").performTouchInput {
+            swipe(center, center - Offset(20.dp.toPx(), 0f), 250)
+        }
+        compose.onNodeWithText(strings.formatMonthDayYear(picked)).assertIsDisplayed()
+        compose.onNodeWithText("Santo de prueba").performTouchInput {
+            swipe(center, center - Offset(110.dp.toPx(), 0f), 250)
+        }
+        compose.onNodeWithText(strings.formatMonthDayYear(picked.plusDays(1))).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(null, opened) }
+        compose.onNodeWithContentDescription("Previous date").performClick()
+        compose.onNodeWithText(strings.t("common.openDetails"), substring = true).performClick()
         compose.runOnIdle { assertEquals("fixture-es", opened) }
     }
 

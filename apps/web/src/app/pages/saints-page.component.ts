@@ -1,3 +1,4 @@
+import { CalendarDayFeatureComponent } from './calendar-day-feature.component';
 import { Component, input, output } from '@angular/core';
 import { DevotionalArtworkComponent } from './devotional-artwork.component';
 import { SaintSummary } from '../core/api/sanctuary-api.service';
@@ -9,7 +10,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
 @Component({
   selector: 'app-saints-page',
   standalone: true,
-  imports: [DevotionalArtworkComponent],
+  imports: [DevotionalArtworkComponent, CalendarDayFeatureComponent],
   styleUrl: './saints-page.component.scss',
   template: `
     <section class="screen-card glass-card">
@@ -101,12 +102,19 @@ type AppLanguage = 'en' | 'es' | 'pl';
           </div>
         }
 
-        @if (selectedSaintHeadline()) {
-          <button class="devotional-feature" [class.day-feature]="saintsView() === 'day'" type="button" (click)="openSaint.emit(selectedSaintHeadline()!)">
-            <app-devotional-artwork [src]="selectedSaintHeadline()!.imageUrl" />
-            <strong>{{ selectedSaintHeadline()!.name }}</strong>
-            <span>{{ t('Open details', 'Ver detalles', 'Zobacz szczegóły') }} ↗</span>
-          </button>
+        @if (selectedSaintHeadline(); as item) {
+          @if (saintsView() === 'day') {
+            <app-calendar-day-feature class="devotional-feature day-feature"
+              [title]="item.name" [imageUrl]="item.imageUrl"
+              [actionLabel]="t('Open details', 'Ver detalles', 'Zobacz szczegóły')"
+              (shift)="shiftDate.emit($event)" (openDetails)="openSaint.emit(item)" />
+          } @else {
+            <button class="devotional-feature" type="button" (click)="openSaint.emit(item)">
+              <app-devotional-artwork [src]="item.imageUrl" />
+              <strong>{{ item.name }}</strong>
+              <span>{{ t('Open details', 'Ver detalles', 'Zobacz szczegóły') }} ↗</span>
+            </button>
+          }
         }
 
         <section class="preview-grid">

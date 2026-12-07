@@ -641,7 +641,7 @@ private struct DayCard: View {
     var showsAction = true
     let onTap: () -> Void
 
-    private var feature: some View {
+    var body: some View {
         VStack(spacing: 12) {
             if let imageURL { DevotionalArtwork(url: imageURL, height: artworkHeight) }
             Text(subtitle)
@@ -649,22 +649,20 @@ private struct DayCard: View {
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.white)
             if showsAction {
-                Label(localization.t("calendar.openDetails"), systemImage: "arrow.up.right")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(AppTheme.tabActive)
+                Button(action: onTap) {
+                    Label(localization.t("calendar.openDetails"), systemImage: "arrow.up.right")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(AppTheme.tabActive)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
-    }
-
-    var body: some View {
-        if showsAction {
-            Button(action: onTap) { feature }.buttonStyle(.plain)
-        } else {
-            feature.accessibilityElement(children: .combine)
-        }
     }
 }
 
