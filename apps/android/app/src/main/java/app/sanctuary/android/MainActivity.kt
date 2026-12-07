@@ -4842,7 +4842,6 @@ private fun DayPreviewCard(
     title: String, imageUrl: String?, buttonLabel: String?, enabled: Boolean = true, onClick: () -> Unit
 ) {
     Column(Modifier.fillMaxWidth()
-        .then(if (enabled) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
         .padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (!imageUrl.isNullOrBlank()) {
@@ -4851,8 +4850,11 @@ private fun DayPreviewCard(
         }
         Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        if (buttonLabel != null) Text("$buttonLabel ↗", color = Color(0xFF97E3F0),
-            style = MaterialTheme.typography.labelLarge)
+        if (buttonLabel != null) {
+            TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("$buttonLabel ↗", color = Color(0xFF97E3F0), style = MaterialTheme.typography.labelLarge)
+            }
+        }
     }
 }
 
