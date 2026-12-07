@@ -1,10 +1,12 @@
 import { Component, input, output } from '@angular/core';
+import { DevotionalArtworkComponent } from './devotional-artwork.component';
 import { PrayerSummary } from '../core/api/sanctuary-api.service';
 type AppLanguage = 'en' | 'es' | 'pl';
 
 @Component({
   selector: 'app-prayers-page',
   standalone: true,
+  imports: [DevotionalArtworkComponent],
   styleUrl: './prayers-page.component.scss',
   template: `
     <section class="screen-card glass-card">
@@ -36,8 +38,10 @@ type AppLanguage = 'en' | 'es' | 'pl';
         <section class="list-stack">
           @for (prayer of prayers(); track prayer.slug) {
             <button class="content-card glass-subtle content-button" type="button" (click)="openPrayer.emit(prayer)">
-              <div class="content-card__media" [style.background-image]="cardImageStyle(prayer.imageUrl)">
-                @if (!prayer.imageUrl) {
+              <div class="content-card__media">
+                @if (prayer.imageUrl) {
+                  <app-devotional-artwork [src]="prayer.imageUrl" />
+                } @else {
                   <span class="content-card__fallback">🕯</span>
                 }
               </div>
@@ -100,14 +104,6 @@ export class PrayersPageComponent {
     }
 
     return normalized;
-  }
-
-  protected cardImageStyle(imageUrl: string | null | undefined): string | null {
-    if (!imageUrl) {
-      return null;
-    }
-
-    return `linear-gradient(180deg, rgba(6, 12, 18, 0.05), rgba(6, 12, 18, 0.28)), url(${imageUrl})`;
   }
 
   protected t(english: string, spanish: string, polish: string): string {

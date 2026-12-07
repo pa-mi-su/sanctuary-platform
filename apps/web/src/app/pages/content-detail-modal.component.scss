@@ -1,4 +1,7 @@
 .detail-modal.reading-page {
+  --art-height: clamp(160px, 55svh, 430px);
+  --preferred-art-height: var(--art-height);
+  --art-width: 98%;
   inset: 0; transform: none; width: auto; max-height: none; border: 0;
   border-radius: 0; box-shadow: none; backdrop-filter: none; box-sizing: border-box;
   background: linear-gradient(158deg, #204454, #102c3b 42%, #071b26);

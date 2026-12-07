@@ -82,7 +82,8 @@
   }
   .devotional-feature strong { font-size: clamp(1.4rem, 4vw, 2rem); overflow-wrap: anywhere; }
   .devotional-feature.day-feature {
-    --art-height: clamp(160px, 38svh, 310px);
+    --art-height: clamp(145px, 50svh, 370px);
+    --art-width: 92%;
     --preferred-art-height: var(--art-height);
     grid-template-columns: minmax(0, 1fr);
     cursor: default;
