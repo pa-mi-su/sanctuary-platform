@@ -193,3 +193,15 @@
 
 @include open-page.surface;
 @include open-page.catalog;
+
+.content-card.glass-subtle {
+  grid-template-columns: clamp(68px, 21vw, 80px) minmax(0, 1fr);
+}
+.content-card__media {
+  background: none;
+  app-devotional-artwork {
+    width: 100%;
+    --art-height: 104px;
+    --preferred-art-height: var(--art-height);
+  }
+}

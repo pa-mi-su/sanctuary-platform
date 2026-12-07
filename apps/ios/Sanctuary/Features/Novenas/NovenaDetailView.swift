@@ -314,6 +314,7 @@ struct NovenaDetailView: View {
                 .padding(.leading, 16)
                 .padding(.top, 8)
         }
+        .sizeReaderArtworkToViewport()
         .leftEdgeSwipeBack(handleBack)
         .toolbar(.hidden, for: .navigationBar)
         .accountRequiredPrompt(

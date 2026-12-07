@@ -1552,6 +1552,7 @@ private fun AuthenticatedShell(
                         subtitle = item.bodyPreview,
                         detail = visiblePrayerCategory(item.category),
                         imageUrl = item.imageUrl,
+                        usePrayerPortrait = true,
                         onClick = {
                             onOpenPrayer(item.slug)
                         }
@@ -1579,6 +1580,7 @@ private fun AuthenticatedShell(
                         subtitle = null,
                         detail = item.bodyPreview,
                         imageUrl = item.imageUrl,
+                        usePrayerPortrait = true,
                         onClick = {
                             onOpenPrayer(item.slug)
                         }
@@ -3259,6 +3261,7 @@ private fun ContentCard(
     imageUrl: String? = null,
     imageUrls: List<String> = emptyList(),
     compact: Boolean = false,
+    usePrayerPortrait: Boolean = false,
     onClick: () -> Unit
 ) {
     Column {
@@ -3274,6 +3277,10 @@ private fun ContentCard(
                         contentDescription = title,
                         modifier = if (compact) Modifier.width(82.dp).height(88.dp) else Modifier.size(82.dp)
                     )
+                } else if (usePrayerPortrait && !imageUrl.isNullOrBlank()) {
+                    Box(Modifier.width(80.dp)) {
+                        DevotionalArtwork(imageUrl, height = 104.dp, widthFraction = 1f)
+                    }
                 } else {
                     ThumbnailImage(
                         imageUrl = imageUrl,
@@ -4846,7 +4853,7 @@ private fun DayPreviewCard(
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (!imageUrl.isNullOrBlank()) {
             val windowHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
-            DevotionalArtwork(imageUrl, (windowHeight * 0.38f).coerceIn(160.dp, 310.dp))
+            DevotionalArtwork(imageUrl, (windowHeight * 0.50f).coerceIn(145.dp, 370.dp), widthFraction = 0.92f)
         }
         Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -5442,13 +5449,14 @@ private fun ScheduledRemindersCard(onOpenNovena: (String) -> Unit, onOpenPrayer:
 
 
 @Composable
-private fun DevotionalArtwork(url: String?, height: androidx.compose.ui.unit.Dp = 240.dp) {
+private fun DevotionalArtwork(url: String?, height: androidx.compose.ui.unit.Dp? = null, widthFraction: Float = 0.98f) {
     val model = resolveImageUrl(url) ?: return
     var aspect by remember(model) { mutableStateOf(1f) }
     var failed by remember(model) { mutableStateOf(false) }
     if (failed) return
-    BoxWithConstraints(Modifier.fillMaxWidth().height(height), contentAlignment = Alignment.Center) {
-        val width = minOf(maxWidth, height * aspect)
+    val maxArtHeight = height ?: (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.55f).coerceIn(160.dp, 430.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val width = minOf(maxWidth * widthFraction, maxArtHeight * aspect)
         AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Fit,
             onSuccess = { state ->
                 val art = state.result.image
@@ -5458,8 +5466,8 @@ private fun DevotionalArtwork(url: String?, height: androidx.compose.ui.unit.Dp 
                 compositingStrategy = CompositingStrategy.Offscreen
             }.drawWithContent {
                 drawContent()
-                val edges = arrayOf(0f to Color.Transparent, .075f to Color.White,
-                    .925f to Color.White, 1f to Color.Transparent)
+                val edges = arrayOf(0f to Color.Transparent, .045f to Color.White,
+                    .955f to Color.White, 1f to Color.Transparent)
                 drawRect(Brush.horizontalGradient(*edges), blendMode = BlendMode.DstIn)
                 drawRect(Brush.verticalGradient(*edges), blendMode = BlendMode.DstIn)
             })

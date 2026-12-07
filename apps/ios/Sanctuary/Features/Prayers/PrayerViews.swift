@@ -397,7 +397,8 @@ struct PrayersSearchView: View {
                                             meta: viewModel.meta(for: prayer, locale: locale),
                                             accent: mode.accent,
                                             icon: mode.icon,
-                                            imageURL: prayer.imageURL
+                                            imageURL: prayer.imageURL,
+                                            usePrayerPortrait: true
                                         )
                                     }
                                     .buttonStyle(.plain)
@@ -711,6 +712,7 @@ struct PrayerDetailView: View {
                 .padding(.leading, 16)
                 .padding(.top, 8) }
         }
+        .sizeReaderArtworkToViewport()
         .leftEdgeSwipeBack(handleBack)
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .bottom) {

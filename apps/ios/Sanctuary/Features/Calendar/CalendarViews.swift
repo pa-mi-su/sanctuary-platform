@@ -539,7 +539,7 @@ private struct CalendarScaffold<Content: View>: View {
                         .padding(.horizontal, 12 * scale)
                         .padding(.vertical, 8 * scale)
 
-                        content(min(310, max(160, proxy.size.height * 0.38)))
+                        content(min(370, max(145, proxy.size.height * 0.50)))
                             .padding(.horizontal, 12 * scale)
 
                         Spacer(minLength: 6 * scale)
@@ -643,7 +643,7 @@ private struct DayCard: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            if let imageURL { DevotionalArtwork(url: imageURL, height: artworkHeight) }
+            if let imageURL { DevotionalArtwork(url: imageURL, height: artworkHeight, widthFraction: 0.92) }
             Text(subtitle)
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)

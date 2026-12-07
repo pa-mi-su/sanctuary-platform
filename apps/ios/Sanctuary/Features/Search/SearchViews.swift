@@ -554,10 +554,14 @@ struct SearchResultCard: View {
     let icon: String
     var imageURL: URL? = nil
     var imageURLs: [URL] = []
+    var usePrayerPortrait = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            if let imageURL {
+            if let imageURL, usePrayerPortrait {
+                DevotionalArtwork(url: imageURL, height: 104, widthFraction: 1)
+                    .frame(width: 80)
+            } else if let imageURL {
                 SearchResultThumbnail(imageURL: imageURL, accent: accent, icon: icon)
             } else if !imageURLs.isEmpty {
                 SearchResultThumbnailStack(imageURLs: imageURLs, accent: accent, icon: icon)
