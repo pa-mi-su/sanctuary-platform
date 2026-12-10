@@ -26,6 +26,19 @@ describe('ContentDetailModalComponent', () => {
     days: [],
   } as unknown as NovenaDetail;
 
+  it('shows the complete prayer without displaying its editorial source as a footer', () => {
+    const fixture = TestBed.createComponent(ContentDetailModalComponent);
+    const body = 'Holy Mary, Mother of God, pray for us sinners now and at the hour of our death.\n\nAmen.';
+    const sourceTitle = 'Traditional Catholic Devotion to the Seven Sorrows of Mary';
+    fixture.componentRef.setInput('prayerDetail', {
+      slug: 'seven-sorrows', title: 'The Seven Sorrows', category: 'prayer', body, sourceTitle, tags: []
+    });
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.detail-copy')?.textContent).toBe(body);
+    expect(root.textContent).not.toContain(sourceTitle);
+  });
+
   it('reads by section without audio and follows only a published recording in the selected language', () => {
     const fixture = TestBed.createComponent(ContentDetailModalComponent);
     const prayer = { slug: 'rosary_joyful_mysteries', title: 'Rosario', body: 'Uno. Dos.', category: 'rosary',
@@ -34,7 +47,9 @@ describe('ContentDetailModalComponent', () => {
     fixture.componentRef.setInput('prayerDetail',prayer);
     fixture.detectChanges();
     const el = fixture.nativeElement;
-    expect(el.querySelectorAll('details').length).toBe(2);
+    expect(el.querySelector('details')).toBeNull();
+    expect(Array.from(el.querySelectorAll('h3'), (node: unknown) => (node as HTMLElement).textContent)).toEqual(['Inicio','Final']);
+    expect(Array.from(el.querySelectorAll('.detail-copy'), (node: unknown) => (node as HTMLElement).textContent)).toEqual(['Uno.','Dos.']);
     expect(el.querySelector('audio')).toBeNull();
     fixture.componentRef.setInput('prayerDetail',{...prayer,narration:{language:'es',audioUrl:'https://example.org/audio',
       cues:[{startMs:0,text:'Uno.',heading:'Inicio',bead:''},{startMs:1000,text:'Dos.',heading:'Final',bead:'2 / 2'}]}});

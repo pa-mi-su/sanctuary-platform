@@ -33,9 +33,11 @@ class HomeLayoutTest {
                 load = { it }, onDismiss = { open.value = false })
         } }
         val back = compose.onNodeWithContentDescription("Back")
+        compose.onNodeWithText("Members only").assertDoesNotExist()
         back.assertIsDisplayed()
         val initialBounds = back.fetchSemanticsNode().boundsInRoot
-        compose.onNodeWithText("Read transcript").performScrollTo().performClick()
+        compose.onNodeWithText(if (kind == "story") "Story text" else "Scripture text").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Quiet passage 1 for a peaceful evening.", substring = true).assertExists()
         compose.onNodeWithTag("sleep-transcript-scroll").performSemanticsAction(
             androidx.compose.ui.semantics.SemanticsActions.ScrollBy
         ) { it(0f, 10_000f) }
@@ -44,15 +46,6 @@ class HomeLayoutTest {
         assertEquals(initialBounds, back.fetchSemanticsNode().boundsInRoot)
         back.performClick()
         compose.runOnIdle { assertEquals(false, open.value) }
-    }
-
-    @Test fun sleepHeaderUsesBackOnLeftAndMemberBadgeOnRight() {
-        var backed=false
-        compose.setContent { MaterialTheme { SleepDetailHeader { backed=true } } }
-        compose.onNodeWithText("Close").assertDoesNotExist()
-        compose.onNodeWithText("Members only").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Back").performClick()
-        compose.runOnIdle { assertEquals(true,backed) }
     }
 
     @Test fun shortEdgeSwipeReturnsButInteriorAndVerticalSwipesDoNot() {
@@ -71,6 +64,7 @@ class HomeLayoutTest {
             if(open.value) SleepStoryAudioPlayer(story,member=false,onUnlock={},load={it},onDismiss={open.value=false})
         } }
         compose.onNodeWithText("Prepared Scripture").assertIsDisplayed()
+        compose.onNodeWithText("Members only").assertDoesNotExist()
         compose.onNodeWithContentDescription("Back").assertIsDisplayed()
         compose.waitForIdle()
         val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()

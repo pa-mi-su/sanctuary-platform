@@ -12,6 +12,7 @@ struct SleepStory: Codable, Identifiable {
     var kind: String? = nil
     var scriptureReference: String? = nil
     var bibleTranslation: String? = nil
+    var transcriptLanguage: String? = nil
 
     var isPlayable: Bool {
         let validMedia = [imageUrl, audioUrl].allSatisfy {

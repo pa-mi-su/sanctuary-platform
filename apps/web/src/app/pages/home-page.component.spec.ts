@@ -144,7 +144,8 @@ describe('Web Home carousel', () => {
     const f=TestBed.createComponent(HomePageComponent);f.detectChanges();const c=f.componentInstance;
     c.openSleep({id:'one',slug:'one',title:'Edge story',imageUrl:'https://example.org/cover.jpg',audioUrl:''});f.detectChanges();
     const root=f.nativeElement as HTMLElement;expect(root.querySelector('.detail-back')?.getAttribute('aria-label')).toBe('Back');
-    expect(root.querySelector('.sleep-detail header span')?.textContent).toContain('Members only');
+    expect(root.querySelector('.sleep-detail header')?.textContent?.trim()).toBe('←');
+    expect(root.querySelector('.sleep-detail header svg')).toBeNull();
     root.querySelector<HTMLButtonElement>('.play-session')!.click();f.detectChanges();
     const edge=(el:Element)=>{for(const [type,x] of [['pointerdown',1],['pointerup',60]] as const){const e=new Event(type,{bubbles:true});Object.assign(e,{clientX:x,clientY:80,pointerId:1,pointerType:'touch'});el.dispatchEvent(e);}};
     edge(root.querySelector('.unlock-overlay')!);f.detectChanges();expect(c.showSleepUnlock()).toBe(false);expect(c.player()?.id).toBe('one');
@@ -156,7 +157,17 @@ describe('Web Home carousel', () => {
     const fixture=TestBed.createComponent(HomePageComponent); fixture.componentRef.setInput('isAuthenticated',true); fixture.detectChanges();
     fixture.componentInstance.openSleep(item); fixture.detectChanges();
     const root=fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('.sleep-detail')?.textContent).toContain('Complete script');
+    expect(root.querySelector('#sleep-text-heading')?.textContent?.trim()).toBe('Story text');
+    expect(root.querySelector('.sleep-transcript')?.textContent).toBe('Complete script');
+    expect(root.querySelector('.sleep-transcript')?.closest('details')).toBeNull();
+    fixture.componentRef.setInput('currentLanguage','es'); fixture.detectChanges();
+    fixture.componentInstance.player.set({...item, transcriptLanguage:'en'}); fixture.detectChanges();
+    expect(root.querySelector('#sleep-text-heading')?.textContent).toContain('Texto de la historia · Inglés');
+    expect(root.querySelector('.sleep-transcript')?.getAttribute('lang')).toBe('en');
+    fixture.componentInstance.player.set({...item, kind:'scripture', transcriptLanguage:'es'}); fixture.detectChanges();
+    expect(root.querySelector('#sleep-text-heading')?.textContent?.trim()).toBe('Texto bíblico');
+    fixture.componentInstance.player.set({...item, transcript:'  '}); fixture.detectChanges();
+    expect(root.querySelector('#sleep-text-heading')).toBeNull();
     expect(root.querySelector('.sleep-detail audio')).toBeNull(); fixture.destroy();
   });
   it('only offers published catalog records with HTTPS media for audio playback', () => {

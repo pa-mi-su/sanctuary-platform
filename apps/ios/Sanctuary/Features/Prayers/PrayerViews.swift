@@ -483,10 +483,6 @@ struct PrayerDetailView: View {
             ?? ""
     }
 
-    private var sourceTitle: String {
-        currentPrayer.sourceTitle ?? ""
-    }
-
     private var imageURL: URL? {
         currentPrayer.imageURL
     }
@@ -610,7 +606,6 @@ struct PrayerDetailView: View {
                                 }.frame(maxWidth: .infinity, alignment: .leading).id(index)
                             }
                         }
-                        if !sourceTitle.isEmpty { Label(sourceTitle, systemImage: "book.closed").font(.footnote) }
                     }.padding(.horizontal, 24).padding(.vertical, 16).frame(maxWidth: 680)
                     .frame(maxWidth: .infinity)
                 }
@@ -688,18 +683,15 @@ struct PrayerDetailView: View {
                     if let sections = currentPrayer.readingSections, !sections.isEmpty, let raw = currentPrayer.bodyByLocale[locale] {
                         VStack(alignment: .leading, spacing: 14) {
                             ForEach(sections, id: \.start) { section in
-                                DisclosureGroup(section.title) {
-                                    Text(section.text(in: raw)).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
-                                }
-                                Divider()
+                                Text(section.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                                Text(section.text(in: raw)).lineSpacing(5).frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }.padding(.vertical, 12)
                     } else {
-                        PrayerSectionCard(title: localization.t("novena.prayer"), bodyText: prayerText)
-                    }
-
-                    if !sourceTitle.isEmpty {
-                        detailMetaChip(icon: "book.closed", text: sourceTitle)
+                        Text(prayerText)
+                            .font(AppTheme.rounded(18, weight: .medium)).lineSpacing(5)
+                            .foregroundStyle(AppTheme.cardText.opacity(0.92))
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -747,45 +739,8 @@ struct PrayerDetailView: View {
             Button("OK") { progressStore.actionError = nil }
         } message: { Text(localization.t(progressStore.actionError ?? "")) }
     }
-
-    private func detailMetaChip(icon: String, text: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(AppTheme.glowGold)
-            Text(text)
-                .font(AppTheme.rounded(15, weight: .medium))
-                .foregroundStyle(.white.opacity(0.9))
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(AppTheme.cardBackgroundSoft)
-        .overlay(
-            Capsule()
-                .stroke(Color.white.opacity(0.1), lineWidth: 1)
-        )
-        .clipShape(Capsule())
-    }
 }
 
-private struct PrayerSectionCard: View {
-    let title: String
-    let bodyText: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(AppTheme.rounded(22, weight: .bold))
-                .foregroundStyle(AppTheme.cardText)
-            Divider().background(AppTheme.cardText.opacity(0.2))
-            Text(bodyText)
-                .font(AppTheme.rounded(18, weight: .medium))
-                .foregroundStyle(AppTheme.cardText.opacity(0.92))
-        }
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
 
 private struct PrayerHeroImage: View {
     @EnvironmentObject private var localization: LocalizationManager

@@ -60,14 +60,14 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
         </div>
       </section>
       @for (shelf of shelves(); track shelf.title) {
-        <section class="shelf"><h2>{{ shelf.title }}</h2><div class="shelf-track" tabindex="0" [attr.aria-label]="shelf.title">
+        <section class="shelf" [style.--card-count]="shelf.cards.length"><h2>{{ shelf.title }}</h2><div class="shelf-track" tabindex="0" [attr.aria-label]="shelf.title">
           @for (card of shelf.cards; track card.action) {
             <button type="button" class="shelf-card" (click)="openAction(card.action!)"><img [src]="card.image" alt="" loading="lazy" /><strong>{{ card.title }}</strong>@if (card.action === 'daily') { <small>{{ card.label }}</small> }</button>
           }
         </div></section>
         @if ($first) {
             @for (catalog of sleepCatalogs(); track catalog.kind) {
-              <section class="shelf"><h2>{{ catalog.title }}</h2><div class="shelf-track" tabindex="0" [attr.aria-label]="catalog.title">
+              <section class="shelf" [style.--card-count]="catalog.items.length || 3"><h2>{{ catalog.title }}</h2><div class="shelf-track" tabindex="0" [attr.aria-label]="catalog.title">
                 @for (story of catalog.items; track story.id) {
                   <button type="button" class="shelf-card" (click)="openSleep(story)"><img [src]="story.imageUrl" alt="" loading="lazy" referrerpolicy="no-referrer" /><strong>{{ story.title }}</strong><small>{{ catalog.label }}</small>
                     @if (story.scriptureReference) { <small>{{ story.scriptureReference }}</small> }
@@ -83,23 +83,28 @@ export function chooseSaint(catalog: SaintSummary[], prior?: string): SaintSumma
       }
       @if (player(); as story) {
         <dialog #sleepDialog appEdgeBack (edgeBack)="closeSleep()" class="sleep-detail" (cancel)="cancelSleep($event)" [attr.aria-label]="story.title">
-          <header><button type="button" class="detail-back" [attr.aria-label]="t('Back', 'Volver', 'Wstecz')" (click)="closeSleep()">←</button><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="12" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg> {{ t('Members only', 'Solo para miembros', 'Tylko dla zarejestrowanych') }}</span></header>
+          <header><button type="button" class="detail-back" [attr.aria-label]="t('Back', 'Volver', 'Wstecz')" (click)="closeSleep()">←</button></header>
           <img class="sleep-cover" [src]="story.imageUrl" alt="" referrerpolicy="no-referrer" />
           <p class="sleep-category">{{ t('Peaceful stories rooted in Scripture', 'Historias tranquilas inspiradas en la Biblia', 'Spokojne opowieści zakorzenione w Piśmie Świętym') }}</p>
           <h2>{{ story.title }}</h2><p>{{ story.description }}</p>
           @if (story.scriptureReference) { <p>{{ story.scriptureReference }}</p> }
           @if (!isAuthenticated()) {
             <button type="button" class="play-session" (click)="showSleepUnlock.set(true)">▶ {{ t('Play Session', 'Reproducir sesión', 'Odtwórz sesję') }}</button>
-            <p>{{ t('Registered members only. Sign in or create a free account to unlock this session.', 'Solo para usuarios registrados. Inicia sesión o crea una cuenta gratuita.', 'Tylko dla zarejestrowanych. Zaloguj się lub utwórz bezpłatne konto.') }}</p>
+            <p>{{ t('Sign in or create a free account to listen and read the full text.', 'Inicia sesión o crea una cuenta gratuita para escuchar y leer el texto completo.', 'Zaloguj się lub załóż bezpłatne konto, aby słuchać nagrania i czytać pełny tekst.') }}</p>
           } @else if (story.audioUrl) {
             <audio controls preload="metadata" [src]="story.audioUrl" (error)="audioFailed.set(true)"></audio>
           } @else {
             <h3>{{ t('Coming soon', 'Próximamente', 'Wkrótce') }}</h3>
-            <p>{{ t('Your recording will appear here when it is ready. You can read the transcript below.', 'La grabación aparecerá aquí cuando esté lista. Puedes leer el texto abajo.', 'Nagranie pojawi się tutaj, gdy będzie gotowe. Poniżej możesz przeczytać tekst.') }}</p>
+            <p>{{ t('Your recording will appear here when it is ready.', 'La grabación aparecerá aquí cuando esté lista.', 'Nagranie pojawi się tutaj, gdy będzie gotowe.') }}</p>
           }
           @if (detailLoading()) { <p role="status">{{ t('Loading…', 'Cargando…', 'Wczytywanie…') }}</p> }
           @if (audioFailed() || detailFailed()) { <button type="button" (click)="openSleep(story)">{{ t('Try again', 'Inténtalo de nuevo', 'Spróbuj ponownie') }}</button> }
-          @if (isAuthenticated() && story.transcript) { <details><summary>{{ t('Read transcript', 'Leer el texto', 'Przeczytaj tekst') }}</summary><div class="sleep-transcript">{{ story.transcript }}</div></details> }
+          @if (isAuthenticated() && story.transcript?.trim()) {
+            <section aria-labelledby="sleep-text-heading">
+              <h3 id="sleep-text-heading">{{ story.kind === 'scripture' ? t('Scripture text', 'Texto bíblico', 'Tekst Pisma Świętego') : t('Story text', 'Texto de la historia', 'Tekst opowieści') }}@if (story.transcriptLanguage === 'en' && currentLanguage() !== 'en') { · {{ t('English', 'Inglés', 'Po angielsku') }} }</h3>
+              <div class="sleep-transcript" [attr.lang]="story.transcriptLanguage || null">{{ story.transcript }}</div>
+            </section>
+          }
           @if (showSleepUnlock()) {
             <dialog #unlockDialog appEdgeBack (edgeBack)="dismissSleepUnlock()" class="unlock-overlay" [attr.aria-label]="t('Unlock with a free account', 'Desbloquea con una cuenta gratuita', 'Odblokuj z bezpłatnym kontem')" (cancel)="$event.preventDefault(); $event.stopPropagation(); dismissSleepUnlock()" (close)="showSleepUnlock.set(false)" (click)="$event.target === unlockDialog && dismissSleepUnlock()">
               <app-account-prompt-panel [language]="currentLanguage()" [sleep]="true"

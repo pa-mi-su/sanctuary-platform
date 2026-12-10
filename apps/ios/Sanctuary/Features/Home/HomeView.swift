@@ -771,7 +771,6 @@ private struct SleepStoryPlayer: View {
     @State private var progress = 0.0
     @State private var duration = 0.0
     @State private var seeking = false
-    @State private var expanded = false
     @State private var failed = false
     @State private var retry = 0
     private var current: SleepStory { detail ?? story }
@@ -831,12 +830,8 @@ private struct SleepStoryPlayer: View {
             GeometryReader { viewport in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        HStack {
-                            // Reserve its original space; the back button floats outside the scroll content.
-                            Color.clear.frame(width: 52, height: 52).accessibilityHidden(true)
-                            Spacer(minLength: 16)
-                            Label(localization.t("sleep.membersTitle"), systemImage: "lock.fill").font(.caption).foregroundStyle(AppTheme.glowGold)
-                        }
+                        // Keep the cover clear of the pinned Back button.
+                        Color.clear.frame(height: 52).accessibilityHidden(true)
                         SleepCoverImage(url: URL(string: story.imageUrl), contentMode: .fit)
                             .frame(width: max(0, min(viewport.size.width, 760) - 40), height: min(360, max(0, min(viewport.size.width, 760) - 40) / 1.5))
                         Text(localization.t("sleep.originalStory"))
@@ -876,8 +871,13 @@ private struct SleepStoryPlayer: View {
                             Text(localization.t("sleep.audioPending")).foregroundStyle(AppTheme.tabInactive)
                         }
                         if failed { Button(localization.t("sleep.retry")) { retry += 1 }.buttonStyle(.bordered) }
-                        if accountStore.isAuthenticated, let transcript = detail?.transcript, !transcript.isEmpty {
-                            DisclosureGroup(localization.t("sleep.readTranscript"), isExpanded: $expanded) { Text(transcript).font(.body).lineSpacing(7).textSelection(.enabled).padding(.top, 16) }
+                        if accountStore.isAuthenticated, let transcript = detail?.transcript, !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            let title = localization.t(current.kind == "scripture" ? "sleep.scriptureText" : "sleep.storyText")
+                            let suffix = current.transcriptLanguage == "en" && localization.language != .en ? " · " + localization.t("sleep.englishLabel") : ""
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text(title + suffix).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                                Text(transcript).font(.body).lineSpacing(7).textSelection(.enabled)
+                            }.frame(maxWidth: .infinity, alignment: .leading)
                         } else if accountStore.isAuthenticated && detail == nil && !failed { ProgressView().tint(.white) }
                     }.padding(20).frame(width: min(viewport.size.width, 760), alignment: .leading)
                         .frame(maxWidth: .infinity)

@@ -40,7 +40,7 @@ struct AppShellView: View {
         )
     }
 
-    var body: some View {
+    private func tabLayout(bottomInset: CGFloat) -> some View {
         VStack(spacing: 0) {
             // A single custom navigation bar owns tab switching. No native TabView bar is created.
             ZStack {
@@ -63,8 +63,14 @@ struct AppShellView: View {
             }
             // Keep content above the bar, including calendar search actions.
             if !keyboardVisible && (selectedTab != .me || !bottomBarHidden) {
-                SanctuaryBottomNavigation(selection: $selectedTab, localization: localization)
+                SanctuaryBottomNavigation(selection: $selectedTab, localization: localization, bottomInset: bottomInset)
             }
+        }
+    }
+
+    var body: some View {
+        GeometryReader { viewport in
+            tabLayout(bottomInset: viewport.safeAreaInsets.bottom)
         }
         // Hiding the custom bar resizes the navigation content during a push.
         // Keep the newly exposed safe-area/container surface opaque throughout it.
@@ -204,6 +210,7 @@ struct SanctuaryBottomBarHiddenKey: PreferenceKey {
 struct SanctuaryBottomNavigation: View {
     @Binding var selection: AppTab
     let localization: LocalizationManager
+    let bottomInset: CGFloat
     private let tabs: [(AppTab, String, String, String)] = [
         (.home, "tab.home", "house", "house.fill"),
         (.novenas, "tab.novenas", "book.closed", "book.closed.fill"),
@@ -218,15 +225,17 @@ struct SanctuaryBottomNavigation: View {
                 ForEach(tabs, id: \.0) { tab in
                     let selected = selection == tab.0
                     Button { selection = tab.0 } label: {
-                        VStack(spacing: 5) {
+                        VStack(spacing: 4) {
                             Image(systemName: selected ? tab.3 : tab.2)
                                 .font(.system(size: 24, weight: selected ? .semibold : .regular))
-                                .frame(height: 28)
+                                .frame(height: 24)
                             Text(localization.t(tab.1))
                                 .font(.caption2.weight(selected ? .semibold : .regular))
                                 .lineLimit(1).minimumScaleFactor(0.75)
                         }
                         .foregroundStyle(selected ? AppTheme.tabActive : AppTheme.tabInactive)
+                        // Balance the visible bar without moving hit targets into the home gesture area.
+                        .padding(.top, min(bottomInset, 20))
                         .frame(maxWidth: .infinity, minHeight: 64)
                         .contentShape(Rectangle())
                     }
@@ -236,7 +245,6 @@ struct SanctuaryBottomNavigation: View {
                 }
             }
             .padding(.horizontal, 8)
-            .padding(.bottom, 4)
         }
         .background(AppTheme.tabBarSurface.ignoresSafeArea(edges: .bottom))
         .accessibilityElement(children: .contain)
