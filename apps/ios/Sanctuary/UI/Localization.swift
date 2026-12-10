@@ -76,9 +76,19 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 
 @MainActor
 final class LocalizationManager: ObservableObject {
-    @Published var language: AppLanguage = .en
+    private static let languageKey = "sanctuary.appLanguage"
+    static var savedLanguage: AppLanguage {
+        UserDefaults.standard.string(forKey: languageKey).flatMap(AppLanguage.init(rawValue:)) ?? .en
+    }
+    @Published var language: AppLanguage = LocalizationManager.savedLanguage {
+        didSet { UserDefaults.standard.set(language.rawValue, forKey: Self.languageKey) }
+    }
 
     func t(_ key: String) -> String {
+        Self.text(key, in: language)
+    }
+
+    static func text(_ key: String, in language: AppLanguage) -> String {
         switch language {
         case .en: return LocalizationManager.english[key] ?? key
         case .es: return LocalizationManager.spanish[key] ?? LocalizationManager.english[key] ?? key

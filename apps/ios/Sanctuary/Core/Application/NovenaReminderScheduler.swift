@@ -129,6 +129,20 @@ final class AccountReminders: ObservableObject {
         try await task.value
     }
 
+    func refreshNotificationLanguage(account: AccountSessionStore) async {
+        guard account.isAuthenticated, let userID = account.profile?.userID, owner == userID else { return }
+        let version = generation
+        let previous = queue
+        let task = Task { @MainActor in
+            _ = await previous?.result
+            guard self.generation == version, self.owner == userID, account.isAuthenticated else { return }
+            try await self.reconcile(self.items, owner: userID, generation: version)
+        }
+        queue = task
+        // No network request: already scheduled reminders work when offline.
+        _ = await task.result
+    }
+
     private func reconcile(_ records: [AccountContentReminder], owner: String, generation version: Int) async throws {
         let center = UNUserNotificationCenter.current()
         let desired = Set(records.map { $0.notificationID(owner: owner) })
@@ -141,19 +155,17 @@ final class AccountReminders: ObservableObject {
         guard records.isEmpty || settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
             throw SanctuaryAPIError.server(message: "Enable Sanctuary notifications in phone settings.")
         }
+        let language = LocalizationManager.savedLanguage
         for record in records {
             guard self.generation == version else { throw CancellationError() }
+            let content = record.notificationContent(language: language)
             // Preserve unchanged native triggers during quiet refreshes, including near their fire time.
             if let existing = pending.first(where: { $0.identifier == record.notificationID(owner: owner) }),
                let trigger = existing.trigger as? UNCalendarNotificationTrigger,
                trigger.repeats, trigger.dateComponents.hour == record.hour, trigger.dateComponents.minute == record.minute,
                existing.content.title == record.title,
-               existing.content.userInfo["destination"] as? String == "https://mydailysanctuary.com/\(record.kind)/\(record.slug)" { continue }
-            let content = UNMutableNotificationContent()
-            content.title = record.title
-            content.body = "Take a moment to pray in Sanctuary."
-            content.sound = .default
-            content.userInfo = ["destination": "https://mydailysanctuary.com/\(record.kind)/\(record.slug)"]
+               existing.content.body == content.body,
+               existing.content.userInfo["destination"] as? String == content.userInfo["destination"] as? String { continue }
             var components = DateComponents(); components.hour = record.hour; components.minute = record.minute
             try await center.add(UNNotificationRequest(identifier: record.notificationID(owner: owner), content: content,
                 trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: true)))

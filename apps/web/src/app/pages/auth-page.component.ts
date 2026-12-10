@@ -78,7 +78,7 @@ type AuthStep = 'landing' | 'login' | 'register' | 'confirm' | 'forgot' | 'reset
               <label class="field">
                 <span>{{ t('Password', 'Contraseña', 'Hasło') }}</span>
                 <div class="password-control">
-                  <input [type]="showLoginPassword ? 'text' : 'password'" #loginPasswordInput [(ngModel)]="loginPassword" name="loginPassword" autocomplete="current-password" />
+                  <input [type]="showLoginPassword ? 'text' : 'password'" #loginPasswordInput [(ngModel)]="loginPassword" name="loginPassword" autocomplete="current-password" spellcheck="false" autocorrect="off" autocapitalize="none" />
                   <div class="password-actions">
                     @if (loginPassword) {
                       <button class="password-icon-button" type="button" [attr.aria-label]="t('Clear password', 'Borrar contraseña', 'Wyczyść hasło')" (click)="loginPassword = ''; showLoginPassword = false; loginPasswordInput.focus()">
@@ -148,7 +148,7 @@ type AuthStep = 'landing' | 'login' | 'register' | 'confirm' | 'forgot' | 'reset
                 <label class="field">
                   <span>{{ t('Password', 'Contraseña', 'Hasło') }}</span>
                   <div class="password-control">
-                    <input [type]="showRegisterPassword ? 'text' : 'password'" #registerPasswordInput [(ngModel)]="registerPassword" name="registerPassword" autocomplete="new-password" />
+                    <input [type]="showRegisterPassword ? 'text' : 'password'" #registerPasswordInput [(ngModel)]="registerPassword" name="registerPassword" autocomplete="new-password" spellcheck="false" autocorrect="off" autocapitalize="none" />
                     <div class="password-actions">
                       @if (registerPassword) {
                         <button class="password-icon-button" type="button" [attr.aria-label]="t('Clear password', 'Borrar contraseña', 'Wyczyść hasło')" (click)="registerPassword = ''; showRegisterPassword = false; registerPasswordInput.focus()">
@@ -165,7 +165,7 @@ type AuthStep = 'landing' | 'login' | 'register' | 'confirm' | 'forgot' | 'reset
                 <label class="field">
                   <span>{{ t('Confirm password', 'Confirmar contraseña', 'Potwierdź hasło') }}</span>
                   <div class="password-control">
-                    <input [type]="showRegisterPasswordConfirmation ? 'text' : 'password'" #registerPasswordConfirmationInput [(ngModel)]="registerPasswordConfirmation" name="registerPasswordConfirmation" autocomplete="new-password" />
+                    <input [type]="showRegisterPasswordConfirmation ? 'text' : 'password'" #registerPasswordConfirmationInput [(ngModel)]="registerPasswordConfirmation" name="registerPasswordConfirmation" autocomplete="new-password" spellcheck="false" autocorrect="off" autocapitalize="none" />
                     <div class="password-actions">
                       @if (registerPasswordConfirmation) {
                         <button class="password-icon-button" type="button" [attr.aria-label]="t('Clear password', 'Borrar contraseña', 'Wyczyść hasło')" (click)="registerPasswordConfirmation = ''; showRegisterPasswordConfirmation = false; registerPasswordConfirmationInput.focus()">
@@ -311,7 +311,7 @@ type AuthStep = 'landing' | 'login' | 'register' | 'confirm' | 'forgot' | 'reset
                 <label class="field">
                   <span>{{ t('New password', 'Nueva contraseña', 'Nowe hasło') }}</span>
                   <div class="password-control">
-                    <input [type]="showResetPassword ? 'text' : 'password'" #resetPasswordInput [(ngModel)]="resetPassword" name="resetPassword" autocomplete="new-password" />
+                    <input [type]="showResetPassword ? 'text' : 'password'" #resetPasswordInput [(ngModel)]="resetPassword" name="resetPassword" autocomplete="new-password" spellcheck="false" autocorrect="off" autocapitalize="none" />
                     <div class="password-actions">
                       @if (resetPassword) {
                         <button class="password-icon-button" type="button" [attr.aria-label]="t('Clear password', 'Borrar contraseña', 'Wyczyść hasło')" (click)="resetPassword = ''; showResetPassword = false; resetPasswordInput.focus()">
@@ -328,7 +328,7 @@ type AuthStep = 'landing' | 'login' | 'register' | 'confirm' | 'forgot' | 'reset
                 <label class="field">
                   <span>{{ t('Confirm new password', 'Confirmar nueva contraseña', 'Potwierdź nowe hasło') }}</span>
                   <div class="password-control">
-                    <input [type]="showResetPasswordConfirmation ? 'text' : 'password'" #resetPasswordConfirmationInput [(ngModel)]="resetPasswordConfirmation" name="resetPasswordConfirmation" autocomplete="new-password" />
+                    <input [type]="showResetPasswordConfirmation ? 'text' : 'password'" #resetPasswordConfirmationInput [(ngModel)]="resetPasswordConfirmation" name="resetPasswordConfirmation" autocomplete="new-password" spellcheck="false" autocorrect="off" autocapitalize="none" />
                     <div class="password-actions">
                       @if (resetPasswordConfirmation) {
                         <button class="password-icon-button" type="button" [attr.aria-label]="t('Clear password', 'Borrar contraseña', 'Wyczyść hasło')" (click)="resetPasswordConfirmation = ''; showResetPasswordConfirmation = false; resetPasswordConfirmationInput.focus()">

@@ -723,7 +723,9 @@ internal fun AccountAccessScreen(
         newPassword = ""; resetPasswordConfirmation = ""
     }
     fun navigate(next: AuthStep) {
+        val recoveryEmail = if (next == AuthStep.ForgotPassword && step == AuthStep.Login) loginEmail.trim() else ""
         clearForm()
+        forgotEmail = recoveryEmail
         onAction.abandonAccountForm()
         step = next
     }
@@ -1843,7 +1845,15 @@ private fun TextFieldBlock(
         onValueChange = onValueChange,
         modifier = Modifier.fillMaxWidth(),
         label = { Text(label) },
-        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboardType),
+        // Revealing the characters must not switch the IME back to ordinary text.
+        keyboardOptions = if (secure) {
+            androidx.compose.foundation.text.KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                autoCorrectEnabled = false
+            )
+        } else {
+            androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboardType)
+        },
         singleLine = true,
         visualTransformation = visualTransformation,
         trailingIcon = {
