@@ -10,7 +10,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
@@ -94,6 +93,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -145,9 +147,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.platform.LocalFocusManager
@@ -3823,17 +3822,12 @@ private fun PrayerDetailSheet(
                 Text(it, color = Color(0xFFD0DFEA), lineHeight = 22.sp)
             }
         }
-        ReadingSection(title = l10n.t("detail.prayer")) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val sections = detail.readingSections.orEmpty()
-            if (sections.isEmpty()) Text(bodyText, color = Color(0xFFD0DFEA), lineHeight = 24.sp)
+            if (sections.isEmpty() || sections.any { it.start !in 0 until it.end || it.end > detail.body.length }) Text(bodyText, color = Color(0xFFD0DFEA), lineHeight = 24.sp)
             else for (section in sections) key(detail.id, section.title, section.start) {
-                var expanded by rememberSaveable { mutableStateOf(false) }
-                TextButton(onClick = { expanded = !expanded }) {
-                    Text((if (expanded) "▾ " else "▸ ") + section.title, color = Color.White)
-                }
-                if (expanded && section.start in 0..section.end && section.end <= detail.body.length) {
-                    Text(detail.body.substring(section.start,section.end).trim(),color = Color(0xFFD0DFEA),lineHeight = 24.sp)
-                }
+                Text(section.title, Modifier.semantics { heading() }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(detail.body.substring(section.start, section.end).trim(), color = Color(0xFFD0DFEA), lineHeight = 24.sp)
             }
         }
     }
@@ -3945,7 +3939,6 @@ internal fun GuidedRosaryReader(detail: PrayerDetail, signedIn: Boolean, favorit
                     Text(detail.body.substring(section.start,section.end).trim(),color = Color.White,style = MaterialTheme.typography.bodyLarge,lineHeight = 26.sp)
                 }
             }
-            detail.sourceTitle?.takeIf { it.isNotBlank() }?.let { source -> item { Text(source,color = Color.White,style = MaterialTheme.typography.labelLarge) } }
         }
     }
 }
@@ -4061,39 +4054,28 @@ private fun DetailSectionLabel(text: String) {
 @Composable
 internal fun SanctuaryBottomNavigation(selectedTab: AppTab, onTabSelected: (AppTab) -> Unit) {
     val strings = sanctuaryStrings()
+    val density = LocalDensity.current
+    // Match iOS: visually balance the system strip, but keep the whole hit target above it.
+    val inset = WindowInsets.navigationBars.getBottom(density)
+    val opticalPadding = with(density) { inset.toDp().coerceAtMost(20.dp) }
     Surface(color = SanctuaryTabBackground.copy(alpha = 1f), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.navigationBarsPadding()) {
             HorizontalDivider(color = SanctuaryTabBorder.copy(alpha = 0.45f), thickness = 0.5.dp)
-            NavigationBar(
-                modifier = Modifier.height(72.dp),
-                containerColor = Color.Transparent,
-                windowInsets = WindowInsets(0, 0, 0, 0),
-                tonalElevation = 0.dp
-            ) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).selectableGroup()) {
                 AppTab.entries.filter { it != AppTab.Liturgical }.forEach { tab ->
                     val selected = tab == selectedTab
-                    NavigationBarItem(
-                        modifier = Modifier.weight(1f),
-                        selected = selected,
-                        onClick = { onTabSelected(tab) },
-                        label = {
-                            Text(strings.t(when (tab) {
-                                AppTab.Home, AppTab.Liturgical -> "tab.home"
-                                AppTab.Novenas -> "tab.novenas"
-                                AppTab.Saints -> "tab.saints"
-                                AppTab.Me -> "tab.me"
-                            }), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
-                        },
-                        icon = { Icon(tab.icon(), contentDescription = null, modifier = Modifier.size(26.dp)) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = SanctuaryTabActive,
-                            selectedTextColor = SanctuaryTabActive,
-                            indicatorColor = Color.Transparent,
-                            unselectedIconColor = SanctuaryTabInactive,
-                            unselectedTextColor = SanctuaryTabInactive
-                        )
-                    )
+                    val color = if (selected) SanctuaryTabActive else SanctuaryTabInactive
+                    Column(
+                        Modifier.weight(1f).selectable(selected, role = Role.Tab, onClick = { onTabSelected(tab) })
+                            .heightIn(min = 64.dp).padding(top = opticalPadding),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+                    ) {
+                        Icon(tab.icon(), contentDescription = null, modifier = Modifier.size(24.dp), tint = color)
+                        Text(tab.label(strings), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            fontSize = 11.sp, lineHeight = 14.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                    }
                 }
             }
         }
@@ -5805,18 +5787,6 @@ private fun SleepGuestSession(onPlay: () -> Unit) {
 }
 
 @Composable
-internal fun SleepDetailHeader(showBack: Boolean = true, onBack: () -> Unit) {
-    val strings = sanctuaryStrings()
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (showBack) SleepBackButton(onBack) else Spacer(Modifier.size(48.dp))
-        Spacer(Modifier.weight(1f))
-        Icon(Icons.Filled.Lock, contentDescription = null, tint = Color(0xFFE5C66A), modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(strings.t("sleep.membersTitle"), color = Color(0xFFE5C66A), fontSize = 14.sp)
-    }
-}
-
-@Composable
 private fun SleepBackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val strings = sanctuaryStrings()
     Surface(onClick = onBack, shape = CircleShape, color = Color(0xCC102232),
@@ -5834,7 +5804,6 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
     var detail by remember(story.id) { mutableStateOf<SleepStory?>(null) }
     var failed by remember { mutableStateOf(false) }
     var retry by remember { mutableStateOf(0) }
-    var expanded by remember { mutableStateOf(false) }
     var showUnlock by remember(story.id) { mutableStateOf(false) }
     val unlockVisible = showUnlock && !member
     LaunchedEffect(story.id, retry, member) {
@@ -5870,7 +5839,7 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
             SanctuaryBackdrop()
             Box(Modifier.widthIn(max = 760.dp).fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("sleep-transcript-scroll").padding(horizontal = 20.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                SleepDetailHeader(showBack = false, onBack = onDismiss)
+                Spacer(Modifier.height(48.dp)) // Keep the cover clear of the pinned Back button.
                 StableCoverImage(url = story.imageUrl, contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).aspectRatio(1.5f))
                 Text(strings.t("sleep.originalStory"), color = Color(0xFFE5C66A), fontSize = 12.sp)
@@ -5898,8 +5867,10 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
                 if (failed) TextButton(onClick = { retry++ }) { Text(strings.t("sleep.retry"), color = Color.White) }
                 if (member && detail == null && !failed) CircularProgressIndicator()
                 if (member && !detail?.transcript.isNullOrBlank()) {
-                    TextButton(onClick = { expanded = !expanded }) { Text(strings.t("sleep.readTranscript"), color = Color.White) }
-                    if (expanded) Text(detail?.transcript.orEmpty(), color = Color.White, lineHeight = 28.sp)
+                    val title = strings.t(if (current.kind == "scripture") "sleep.scriptureText" else "sleep.storyText")
+                    val suffix = if (current.transcriptLanguage == "en" && strings.language.code != "en") " · " + strings.t("sleep.englishLabel") else ""
+                    Text(title + suffix, Modifier.semantics { heading() }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(detail?.transcript.orEmpty(), color = Color.White, lineHeight = 28.sp)
                 }
             }
             SleepBackButton(onDismiss, Modifier.align(Alignment.TopStart).padding(top = 12.dp, start = 18.dp))

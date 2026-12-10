@@ -27,7 +27,7 @@ export interface SearchTerm {
   resultLabels?: string[];
 }
 
-export interface SleepStory { id: string; slug: string; title: string; imageUrl: string; audioUrl: string; kind?: 'story' | 'scripture'; scriptureReference?: string; bibleTranslation?: string; description?: string; transcript?: string; availability?: string; }
+export interface SleepStory { id: string; slug: string; title: string; imageUrl: string; audioUrl: string; kind?: 'story' | 'scripture'; scriptureReference?: string; bibleTranslation?: string; description?: string; transcript?: string; transcriptLanguage?: string | null; availability?: string; }
 
 export interface SaintSummary {
   id: string;

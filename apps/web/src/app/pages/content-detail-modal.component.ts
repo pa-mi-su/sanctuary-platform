@@ -83,18 +83,16 @@ type AppLanguage = 'en' | 'es' | 'pl';
             }
           </section>
           <section class="detail-section detail-info-card">
-            <h3>{{ t('Prayer','Oración','Modlitwa') }}</h3>
             @if (prayerDetail()!.narration?.language===currentLanguage() && prayerDetail()!.narration?.lines?.length) {
               @for (line of prayerDetail()!.narration!.lines; track $index) {
                 <div [attr.data-rosary-cue]="line.cue" [class.spoken-line]="activeSource===prayerDetail()!.narration!.audioUrl && line.cue!==null && line.cue===activeIndex">
-                  @if(line.title) { <h4>{{line.title}}</h4> }
+                  @if(line.title) { <h3>{{line.title}}</h3> }
                   @else { <p class="detail-copy">{{prayerDetail()!.body.slice(line.start,line.end).trim()}}</p> }
                 </div>
               }
             } @else { @for (section of prayerDetail()!.readingSections; track section.start) {
-              <details><summary>{{ section.title }}</summary>
-                <p class="detail-copy">{{ prayerDetail()!.body.slice(section.start,section.end).trim() }}</p>
-              </details>
+              <h3>{{ section.title }}</h3>
+              <p class="detail-copy">{{ prayerDetail()!.body.slice(section.start,section.end).trim() }}</p>
             } @empty { <p class="detail-copy">{{ displayPrayerBody(prayerDetail()!) }}</p> } }
           </section>
           @if (prayerDetail()!.tags.length) {

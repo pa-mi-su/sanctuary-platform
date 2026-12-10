@@ -64,10 +64,30 @@ button:focus-visible, .shelf-track:focus-visible { outline: 2px solid #e5c66a; o
 .dots span { width: 5px; height: 5px; border-radius: 8px; background: #ffffff4d; }
 .dots .active { width: 20px; background: #fff; }
 .playback { position: absolute; right: 12px; width: 44px; height: 44px; background: transparent; border: 0; }
-.shelf { margin: 24px 0; min-width: 0; }
-.shelf h2 { width: min(100%, 752px); margin: 0 auto 14px; font-size: 1.4rem; }
-.shelf-track { display: flex; gap: 16px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding: 6px 4px 16px; justify-content: safe center; scroll-padding-inline: 4px; }
-.shelf-card { flex: 0 0 clamp(156px, 60vw, 240px); min-width: 0; border: 0; background: transparent; text-align: left; padding: 0; scroll-snap-align: start; }
+.shelf {
+  --columns: clamp(1, var(--card-count), 4);
+  --gap: 16px;
+  --card-max: 240px;
+  --inset: 6px;
+  width: min(100%, calc(var(--columns) * (var(--card-max) + var(--gap)) - var(--gap) + 2 * var(--inset)));
+  margin: 24px auto;
+  min-width: 0;
+}
+.shelf h2 { margin: 0 var(--inset) 14px; font-size: 1.4rem; }
+.shelf-track { display: flex; gap: var(--gap); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding: 6px var(--inset) 16px; scroll-padding-inline: var(--inset); }
+.shelf-card {
+  /* Share the available width, but scroll rather than squeeze the artwork on small screens. */
+  flex: 0 0 clamp(min(60vw, 12rem), calc((100% + var(--gap)) / var(--columns) - var(--gap)), var(--card-max));
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  padding: 0;
+  scroll-snap-align: start;
+}
 .shelf-card img { width: 100%; aspect-ratio: 1.54; object-fit: cover; object-position: center; border-radius: 10px; display: block; margin-bottom: 10px; }
 .shelf-card strong { font-size: 1rem; line-height: 1.4; overflow-wrap: anywhere; }
 .shelf-card small { display: block; color: #a5c4d0; margin-top: 6px; }
@@ -76,13 +96,13 @@ button:focus-visible, .shelf-track:focus-visible { outline: 2px solid #e5c66a; o
 .sleep-lock button, .sleep-detail button { background: #245b70; border: 1px solid #a5c4d0; padding: 10px 16px; border-radius: 10px; color: white; }
 .sleep-detail { width: min(90vw, 720px); max-height: 90dvh; overflow: auto; border: 0; border-radius: 24px; padding: clamp(16px, 4vw, 32px); background: linear-gradient(145deg,#0d3547,#081724 80%); color: white; }
 .sleep-detail::backdrop { background: #000d; backdrop-filter: blur(8px); }
-.sleep-detail header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; color: #e5c66a; }
+.sleep-detail header { display: flex; align-items: center; margin-bottom: 20px; }
 .sleep-cover { width: 100%; aspect-ratio: 1.5; object-fit: cover;  }
 .sleep-detail h2 { font-size: clamp(1.8rem,4vw,2.4rem); line-height: 1.2; }
 .sleep-detail p { line-height: 1.65; color: #a5c4d0; }
 .sleep-detail .sleep-category, .sleep-detail h3 { color: #e5c66a; }
 .sleep-detail audio { width: 100%; margin: 16px 0; }
-.sleep-detail summary { cursor: pointer; padding: 16px 0; }
+.sleep-detail #sleep-text-heading { margin: 24px 0 12px; }
 .sleep-transcript { white-space: pre-wrap; line-height: 1.85; padding-bottom: 24px; }
 
 .sleep-cover { aspect-ratio: 1.1; }
@@ -95,6 +115,5 @@ button:focus-visible, .shelf-track:focus-visible { outline: 2px solid #e5c66a; o
 .unlock-overlay::backdrop { background: #000d; backdrop-filter: blur(6px); }
 
 .sleep-detail .detail-back { width: 48px; height: 48px; border-radius: 50%; font-size: 24px; display: grid; place-items: center; padding: 0; flex-shrink: 0; background: #ffffff14; }
-.sleep-detail header span { text-align: right; font-size: .9rem; }
 
 .unlock-overlay app-account-prompt-panel { width: min(100%, 420px); max-height: 85dvh; overflow-y: auto; border-radius: 20px; }

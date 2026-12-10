@@ -58,6 +58,21 @@ class SharedSleepLibraryTest {
         edit.put("status","published");dev.save("owner","existing",edit,version(dev,"existing"),"Approve revised recording",false);
         assertEquals("Pending title",prod.live().getFirst().get("title_en"));assertEquals("Pending transcript",prod.live().getFirst().get("transcript_en"));
     }
+    @Test void detailIdentifiesTranscriptLanguageButPreviewDoesNotExposeTextOrLanguage() {
+        var catalog = new SleepStoryController(mock(JdbcTemplate.class), mock(SleepMedia.class), prod);
+        var edition = values("localized", "published");
+        edition.put("transcript_es", "Texto en español");
+        dev.save("owner", "", edition, "", "Publish localized story", true);
+        var spanish = catalog.detail("localized", "es");
+        assertEquals("es", spanish.transcriptLanguage());
+        assertEquals("Texto en español", spanish.transcript());
+        var fallback = catalog.detail("localized", "pl");
+        assertEquals("en", fallback.transcriptLanguage());
+        assertEquals("Original transcript", fallback.transcript());
+        var preview = catalog.preview("localized", "pl");
+        assertTrue(preview.transcript().isEmpty());
+        assertNull(preview.transcriptLanguage());
+    }
     @Test void newDraftIsHiddenUntilPublishedAndArchiveWithdrawsItEverywhere() {
         dev.save("owner","",values("new","draft"),"","Create draft",true);assertEquals(1,prod.live().size());
         dev.save("owner","new",values("new","published"),version(dev,"new"),"Publish new recording",false);assertEquals(2,prod.live().size());

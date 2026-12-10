@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -23,7 +24,8 @@ class BottomNavigationTest {
         compose.onNodeWithText("Liturgical").assertDoesNotExist()
         compose.onNodeWithText("Home").assertIsSelected()
         labels.zip(AppTab.entries.filter { it != AppTab.Liturgical }).forEach { (label, tab) ->
-            compose.onNodeWithText(label).assertIsDisplayed().performClick().assertIsSelected()
+            compose.onNodeWithText(label).assertIsDisplayed().assertHeightIsAtLeast(64.dp)
+                .performClick().assertIsSelected()
             compose.runOnIdle { assertEquals(tab, selected) }
             labels.filter { it != label }.forEach {
                 compose.onNodeWithText(it).assertIsNotSelected()
