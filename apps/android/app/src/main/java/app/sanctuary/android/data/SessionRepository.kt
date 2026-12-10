@@ -15,18 +15,25 @@ class SessionRepository(
     private val api: SanctuaryApiService
 ) {
     private val appContext = context.applicationContext
-    private val preferences = EncryptedSharedPreferences.create(
-        context,
-        "sanctuary_session",
-        MasterKey.Builder(context)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build(),
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    private val preferences = sessionPreferences(context)
+
+    companion object {
+        private const val languageKey = "preferred_language"
+        internal fun savedLanguage(context: Context): String? =
+            sessionPreferences(context).getString(languageKey, null)
+
+        private fun sessionPreferences(context: Context) = EncryptedSharedPreferences.create(
+            context,
+            "sanctuary_session",
+            MasterKey.Builder(context)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build(),
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+    }
 
     private val sessionKey = "primary_session"
-    private val languageKey = "preferred_language"
 
     suspend fun bootstrap(): SessionBootstrapResult = withContext(Dispatchers.IO) {
         val stored = loadSession()

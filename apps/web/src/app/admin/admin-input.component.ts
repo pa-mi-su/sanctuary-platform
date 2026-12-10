@@ -40,6 +40,9 @@ import {
         [readOnly]="readonly"
         [required]="required"
         [attr.autocomplete]="autocomplete"
+        [attr.spellcheck]="type === 'password' ? 'false' : null"
+        [attr.autocorrect]="type === 'password' ? 'off' : null"
+        [attr.autocapitalize]="type === 'password' ? 'none' : null"
         [attr.inputmode]="inputmode || null"
         [attr.maxlength]="maxlength"
         [attr.minlength]="minlength || null"
@@ -173,6 +176,7 @@ export class AdminInputComponent implements ControlValueAccessor, Validator {
   touched = () => {};
   writeValue(value: unknown) {
     this.value = value == null ? '' : String(value);
+    if (!this.value) this.visible = false;
   }
   registerOnChange(fn: (value: string) => void) {
     this.onChange = fn;
@@ -188,6 +192,7 @@ export class AdminInputComponent implements ControlValueAccessor, Validator {
   }
   private set(value: string) {
     this.value = value;
+    if (!value) this.visible = false;
     this.onChange(value);
     this.changed.emit(value);
   }

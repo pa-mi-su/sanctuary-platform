@@ -42,11 +42,16 @@ class AccountAccessFlowTest {
         compose.onNodeWithTag("guest-login").performClick()
         compose.onNodeWithText("Welcome back").assertIsDisplayed()
         compose.onNodeWithText("Welcome avatar").assertDoesNotExist()
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("demo@example.test")
+        compose.onAllNodes(hasSetTextAction())[1].performTextInput("synthetic-only")
         compose.onNodeWithText("Forgot password?").performScrollTo().performClick()
         compose.onNodeWithText("Reset your password").assertIsDisplayed()
-        compose.onNodeWithText("Send reset code").assertIsNotEnabled()
+        compose.onNodeWithText("demo@example.test").assertExists()
+        compose.onNodeWithText("Send reset code").assertIsEnabled()
         compose.onNodeWithText("Back").performClick()
         compose.onNodeWithText("Welcome back").assertIsDisplayed()
+        check(compose.onAllNodes(hasSetTextAction())[1].fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text.isEmpty())
     }
 
     @Test fun registrationPreservesRequiredFieldsAndBackReturnsToWelcome() {

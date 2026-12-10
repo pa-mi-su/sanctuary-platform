@@ -265,6 +265,7 @@ class SanctuaryStrings(
             "auth.rule.lower" to "One lowercase letter",
             "auth.rule.number" to "One number",
             "auth.confirmationSentPrefix" to "We sent a confirmation code to",
+            "auth.confirmedSignIn" to "Your email is confirmed. Please sign in.",
             "auth.resetSentPrefix" to "We sent a reset code to",
 
             "accountRequired.body" to "Sign in or register to save favorites, track novena progress, and set prayer reminders.",
@@ -664,6 +665,7 @@ class SanctuaryStrings(
             "auth.rule.lower" to "Una letra minúscula",
             "auth.rule.number" to "Un número",
             "auth.confirmationSentPrefix" to "Enviamos un código de confirmación a",
+            "auth.confirmedSignIn" to "Tu correo electrónico está confirmado. Inicia sesión.",
             "auth.resetSentPrefix" to "Enviamos un código de restablecimiento a",
 
             "accountRequired.body" to "Inicia sesión o regístrate para guardar favoritos, seguir tus novenas y programar recordatorios.",
@@ -1063,6 +1065,7 @@ class SanctuaryStrings(
             "auth.rule.lower" to "Jedna mała litera",
             "auth.rule.number" to "Jedna cyfra",
             "auth.confirmationSentPrefix" to "Wysłaliśmy kod potwierdzenia na",
+            "auth.confirmedSignIn" to "Twój adres e-mail został potwierdzony. Zaloguj się.",
             "auth.resetSentPrefix" to "Wysłaliśmy kod resetu na",
 
             "accountRequired.body" to "Zaloguj się lub zarejestruj, aby zapisywać ulubione, śledzić postępy nowenn i ustawiać przypomnienia.",

@@ -23,6 +23,28 @@ describe('Account form lifecycle', () => {
     const form = fixture.componentInstance as any;
     return { fixture, form };
   }
+  it.each([
+    ['login', 'current-password', 1],
+    ['register', 'new-password', 2],
+    ['reset', 'new-password', 2],
+  ] as const)('keeps typing assistance off on the %s form, including when revealed', (step, hint, count) => {
+    const { fixture } = setup(step);
+    const root = fixture.nativeElement as HTMLElement;
+    const inputs = [...root.querySelectorAll<HTMLInputElement>('input[type="password"]')];
+    expect(inputs).toHaveLength(count);
+    for (const input of inputs) {
+      const toggle = input.parentElement!.querySelector<HTMLButtonElement>('button')!;
+      for (const type of ['password', 'text']) {
+        expect(input.type).toBe(type);
+        expect(input.autocomplete).toBe(hint);
+        expect(input.getAttribute('spellcheck')).toBe('false');
+        expect(input.getAttribute('autocorrect')).toBe('off');
+        expect(input.getAttribute('autocapitalize')).toBe('none');
+        toggle.click();
+        fixture.detectChanges();
+      }
+    }
+  });
   it('offers an accessible clear action for a nonempty email field', async () => {
     const { fixture, form } = setup();
     await fixture.whenStable();

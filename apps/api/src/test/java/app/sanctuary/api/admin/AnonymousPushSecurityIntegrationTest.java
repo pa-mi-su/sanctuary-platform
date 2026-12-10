@@ -15,11 +15,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties={"sanctuary.auth.enabled=true","sanctuary.admin.enabled=false","sanctuary.push.enabled=false"})
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties={"sanctuary.auth.enabled=true","sanctuary.admin.enabled=false","sanctuary.push.enabled=false"})
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named="ADMIN_TEST_DB_URL",matches="jdbc:postgresql://(localhost|127\\.0\\.0\\.1):[0-9]+/.*")
 class AnonymousPushSecurityIntegrationTest {
     @Autowired MockMvc mvc;
+    @Autowired org.springframework.boot.test.web.client.TestRestTemplate http;
     @Autowired JdbcTemplate db;
     @MockitoBean JwtDecoder decoder;
     @DynamicPropertySource static void database(DynamicPropertyRegistry registry){
@@ -47,6 +48,10 @@ class AnonymousPushSecurityIntegrationTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.transcript").isNotEmpty());
     }
     @Test void guestsCanDiscoverLegacyCatalogsWithoutReceivingProtectedContent() throws Exception {
+        var missing = http.getForEntity("/content/sleep-previews/unknown", String.class);
+        assertEquals(404, missing.getStatusCode().value());
+        assertTrue(missing.getBody().contains("This sleep story was not found."));
+        assertEquals(401, http.getForEntity("/content/sleep-stories/unknown", String.class).getStatusCode().value());
         for(String kind:List.of("story","scripture")) {
             mvc.perform(get("/content/sleep-previews").param("kind",kind))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
@@ -57,7 +62,9 @@ class AnonymousPushSecurityIntegrationTest {
         mvc.perform(get("/content/sleep-previews/security-sleep-scripture"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.scriptureReference").isNotEmpty())
             .andExpect(jsonPath("$.transcript").value("")).andExpect(jsonPath("$.audioUrl").value(""));
-        mvc.perform(get("/content/sleep-previews/unknown" )).andExpect(status().isNotFound());
+        mvc.perform(get("/content/sleep-previews/unknown")).andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.message").value("This sleep story was not found."))
+            .andExpect(result -> assertNull(result.getResponse().getErrorMessage(), "must not use sendError"));
         mvc.perform(get("/content/sleep-previews").param("kind","invalid")).andExpect(status().isBadRequest());
     }
     @Test void onlyInstallationRegistrationIsPublicAndCannotAttachAnAccount()throws Exception {

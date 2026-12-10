@@ -78,6 +78,9 @@ struct AppShellView: View {
         .onChange(of: selectedTab) { tab in
             if tab != .me { accountAccessRequest = nil }
         }
+        .onChange(of: localization.language) { _ in
+            Task { await AccountReminders.shared.refreshNotificationLanguage(account: accountStore) }
+        }
         .onChange(of: accountStore.isAuthenticated) { authenticated in
             guard authenticated, accountAccessRequest != nil else { return }
             accountAccessRequest = nil

@@ -785,6 +785,8 @@ struct AccountAccessView: View {
                             .textContentType(textContentType)
                     }
                 }
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled(true)
                 .focused($focusedField, equals: focus)
                 .submitLabel(submitLabel)
                 .onSubmit(onSubmit)

@@ -325,19 +325,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!beginAuthRequest()) return
         val generation = accountFormGeneration
         accountFormJob = viewModelScope.launch {
-            var confirmationMessage: String? = null
             runCatching {
-                val confirmation = withTimeoutOrNull(15_000) {
-                    repository.confirm(email = email, code = code)
-                } ?: throw IllegalStateException(l10n().t("status.confirmTimeout"))
-                confirmationMessage = confirmation.message
-
-                if (!password.isNullOrEmpty()) {
-                    withTimeoutOrNull(15_000) {
-                        repository.login(email, password)
-                    } ?: throw IllegalStateException(l10n().t("status.loginTimeout"))
-                } else {
-                    null
+                // The verification code is consumed. A failed optional sign-in must
+                // return to login, not send the user back to that same code.
+                confirmThenTrySignIn(confirm = {
+                    withTimeoutOrNull(15_000) { repository.confirm(email = email, code = code) }
+                        ?: throw IllegalStateException(l10n().t("status.confirmTimeout"))
+                }) {
+                    if (password.isNullOrEmpty()) null
+                    else withTimeoutOrNull(15_000) { repository.login(email, password) }
                 }
             }.onSuccess { loginResult ->
                 if (generation != accountFormGeneration) return@onSuccess
@@ -347,7 +343,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _session.value = _session.value.copy(
                         status = SessionStatus.SignedOut,
                         pendingConfirmationEmail = email,
-                        message = confirmationMessage,
+                        message = l10n().t("auth.confirmedSignIn"),
                         isErrorMessage = false
                     )
                 }
