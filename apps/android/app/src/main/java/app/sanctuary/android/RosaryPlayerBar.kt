@@ -27,12 +27,12 @@ import androidx.compose.ui.unit.dp
 import app.sanctuary.android.data.RosaryNarration
 
 internal class RosarySeek(val cue: Int)
-internal val rosarySpeeds = listOf(.75f, 1f, 1.25f, 1.5f, 2f)
+private val narrationSpeeds = listOf(.75f, 1f, 1.25f, 1.5f, 2f)
 internal fun speedLabel(rate: Float, lang: String): String =
     java.text.NumberFormat.getNumberInstance(java.util.Locale.forLanguageTag(lang)).format(rate) + "×"
 
 @Composable
-internal fun RosarySpeedMenu(lang: String, speed: Float, onSpeed: (Float) -> Unit) {
+internal fun NarrationSpeedMenu(lang: String, speed: Float, onSpeed: (Float) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val title = when(lang) { "es" -> "Velocidad"; "pl" -> "Prędkość"; else -> "Playback speed" }
     Box {
@@ -43,7 +43,7 @@ internal fun RosarySpeedMenu(lang: String, speed: Float, onSpeed: (Float) -> Uni
         }
         DropdownMenu(expanded=open,onDismissRequest={open=false}) {
             Text(title,Modifier.padding(horizontal=16.dp,vertical=8.dp),style=MaterialTheme.typography.labelMedium)
-            rosarySpeeds.forEach { rate ->
+            narrationSpeeds.forEach { rate ->
                 DropdownMenuItem(text={ Text(speedLabel(rate,lang)) },
                     trailingIcon={ if(rate==speed) Icon(Icons.Filled.Check,null) },
                     onClick={ open=false; onSpeed(rate) })

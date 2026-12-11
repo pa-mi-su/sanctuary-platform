@@ -509,19 +509,8 @@ struct PrayerDetailView: View {
     @ViewBuilder
     private func readerMenus(_ sections: [RosarySection], contents: String, jump: @escaping (Int) -> Void) -> some View {
         if let track=currentPrayer.narration,track.language==locale.rawValue {
-            let title=track.language=="pl" ? "Prędkość" : track.language=="es" ? "Velocidad" : "Playback speed"
-            let numberLocale=Locale(identifier:track.language)
-            Menu {
-                Section(title) { Picker(title,selection:$speed) {
-                    ForEach([Float(0.75),1,1.25,1.5,2],id:\.self) { rate in
-                        Text(rate.formatted(.number.locale(numberLocale))+"×").tag(rate)
-                    }
-                } }
-            } label: {
-                HStack(spacing:7) { Image(systemName:"speedometer").font(.title2.weight(.semibold)).foregroundStyle(AppTheme.tabActive)
-                    Text(speed.formatted(.number.locale(numberLocale))+"×").monospacedDigit()
-                }.font(.title3.weight(.semibold)).frame(minWidth:60,minHeight:48)
-            }.accessibilityIdentifier("rosary-speed").accessibilityLabel(title).accessibilityValue(speed.formatted(.number.locale(numberLocale))+"×")
+            NarrationSpeedMenu(language: track.language, speed: $speed)
+                .accessibilityIdentifier("rosary-speed")
         }
         if !sections.isEmpty {
             Menu {

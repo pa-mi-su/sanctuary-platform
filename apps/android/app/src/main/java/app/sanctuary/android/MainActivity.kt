@@ -3891,7 +3891,7 @@ internal fun GuidedRosaryReader(detail: PrayerDetail, signedIn: Boolean, favorit
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, l10n.t("common.back"), tint = Color.White) }
             FlowRow(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
                 detail.narration?.takeIf { it.language==l10n.language.code }?.let {
-                    RosarySpeedMenu(it.language,speed,onSpeed)
+                    NarrationSpeedMenu(it.language,speed,onSpeed)
                 }
                 if (sections.isNotEmpty()) Box {
                     TextButton(onClick = { showContents = true }) {
@@ -5815,6 +5815,7 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
     var retry by remember { mutableStateOf(0) }
     var showUnlock by remember(story.id) { mutableStateOf(false) }
     val unlockVisible = showUnlock && !member
+    var speed by rememberSaveable(story.id) { mutableFloatStateOf(1f) }
     LaunchedEffect(story.id, retry, member) {
         if (!member) { detail = null; return@LaunchedEffect }
         failed = false
@@ -5825,6 +5826,7 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
         rememberNarrationPlayback(if (member && current.isPlayable) current.audioUrl else "", current.title, preload = true)
     }
     val position = audio.position / 1000f
+    LaunchedEffect(audio, speed) { audio.setSpeed(speed) }
     val duration = (audio.duration / 1000f).coerceAtLeast(1f)
     val playing = audio.playing
     val ready = audio.connected
@@ -5873,6 +5875,11 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
                 }
             }
             SleepBackButton(onDismiss, Modifier.align(Alignment.TopStart).padding(top = 12.dp, start = 18.dp))
+            if (member && current.isPlayable) {
+                Box(Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 18.dp)) {
+                    NarrationSpeedMenu(strings.language.code, speed) { speed = it }
+                }
+            }
             }
         }
         if (unlockVisible) {

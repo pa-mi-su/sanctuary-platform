@@ -62,6 +62,7 @@ internal class NarrationPlayback(private val url: String, private val title: Str
             .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build()).build()
         p.pause()
         p.setMediaItem(media, position)
+        p.setPlaybackSpeed(speed)
         p.prepare()
     }
     fun refresh() {

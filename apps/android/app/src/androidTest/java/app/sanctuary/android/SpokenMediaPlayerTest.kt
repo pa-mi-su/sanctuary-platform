@@ -53,10 +53,21 @@ class SpokenMediaPlayerTest {
             lateinit var reader: NarrationPlayback
             compose.setContent { reader = rememberNarrationPlayback(fixture.absolutePath, "Test narration", preload) }
             compose.waitUntil(8000) { reader.connected }
+            if (preload) compose.runOnIdle {
+                reader.setSpeed(.75f)
+                assertFalse(p.playWhenReady)
+            }
             compose.runOnIdle { reader.toggle() }
             fun position(): Long { var value = 0L; instrumentation.runOnMainSync { value = p.currentPosition }; return value }
             fun running(): Boolean { var value = false; instrumentation.runOnMainSync { value = p.isPlaying }; return value }
             until { running() && position() > 200 }
+            if (preload) {
+                compose.runOnIdle {
+                    assertEquals(.75f, p.playbackParameters.speed, 0f)
+                    reader.setSpeed(1.5f)
+                }
+                until { var rate = 0f; instrumentation.runOnMainSync { rate = p.playbackParameters.speed }; rate == 1.5f }
+            }
             assertTrue(audio.activePlaybackConfigurations.any {
                 it.audioAttributes.usage == android.media.AudioAttributes.USAGE_MEDIA &&
                     it.audioAttributes.contentType == android.media.AudioAttributes.CONTENT_TYPE_SPEECH
@@ -72,6 +83,10 @@ class SpokenMediaPlayerTest {
             assertTrue(kotlin.math.abs(position() - paused) < 150)
             shell("cmd media_session dispatch play")
             until { running() && position() > paused + 500 }
+            if (preload) instrumentation.runOnMainSync {
+                assertEquals(1.5f, p.playbackParameters.speed, 0f)
+                assertEquals(1f, p.playbackParameters.pitch, 0f)
+            }
             shell("input keyevent KEYCODE_WAKEUP"); shell("wm dismiss-keyguard")
             compose.waitUntil(5000) { reader.playing && reader.position > paused }
             assertEquals(mode, audio.ringerMode)
