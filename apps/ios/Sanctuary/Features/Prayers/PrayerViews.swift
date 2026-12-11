@@ -9,13 +9,15 @@ private struct RosarySeek: Equatable {
 
 private struct RosaryPlayerBar: View {
     let track: RosaryNarration
+    let title: String
     @Binding var activeCue: Int?
     @Binding var follow: Bool
     let seekRequest: RosarySeek?
     let speed: Float
     @State private var queuedMs: Int?
     @State private var seeking: UUID?
-    @Environment(\.scenePhase) private var scenePhase
+    @State private var nowPlaying: NarrationNowPlaying?
+    @State private var activeRate: Float = 1
     @State private var player: AVPlayer?
     @State private var session = MediaPlaybackSession()
     @State private var playing = false
@@ -40,12 +42,17 @@ private struct RosaryPlayerBar: View {
         do {
             try session.activate()
             if player == nil || failed {
+                nowPlaying?.close()
+                nowPlaying = nil
                 let item=AVPlayerItem(url: track.audioUrl)
                 item.audioTimePitchAlgorithm = .timeDomain
                 player = AVPlayer(playerItem:item)
                 if let queuedMs { seekTo(queuedMs) } else { activeCue=nil }
             }
-            failed = false; player?.playImmediately(atRate:speed); playing = true; loading = player?.currentItem?.status != .readyToPlay
+            if nowPlaying == nil, let player {
+                nowPlaying = NarrationNowPlaying(player: player, title: title, play: { if !playing { toggle() } }, pause: pause)
+            }
+            failed = false; player?.playImmediately(atRate:activeRate); playing = true; loading = player?.currentItem?.status != .readyToPlay
         } catch { pause(); failed = true }
     }
     private var ready: Bool { player != nil && !failed && !loading }
@@ -107,7 +114,8 @@ private struct RosaryPlayerBar: View {
         .onChange(of: seekRequest) { request in
             if let request,track.cues.indices.contains(request.cue) { seekTo(track.cues[request.cue].startMs) }
         }
-        .onChange(of: speed) { rate in if playing { player?.rate=rate } }
+        .onAppear { activeRate = speed }
+        .onChange(of: speed) { rate in activeRate = rate; if playing { player?.rate=rate } }
         .onReceive(Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()) { _ in
             guard playing, let player else { return }
             if player.currentItem?.status == .failed { pause(); failed = true; return }
@@ -117,13 +125,12 @@ private struct RosaryPlayerBar: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { notification in
             guard let item = notification.object as? AVPlayerItem, item === player?.currentItem else { return }
-            pause(); player = nil; activeCue = nil
+            pause(); nowPlaying?.close(); nowPlaying = nil; player = nil; activeCue = nil
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { note in
             if note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue { pause() }
         }
-        .onChange(of: scenePhase) { if $0 != .active { pause() } }
-        .onDisappear { pause(); player = nil }
+        .onDisappear { pause(); nowPlaying?.close(); nowPlaying = nil; player = nil }
     }
 }
 
@@ -709,7 +716,7 @@ struct PrayerDetailView: View {
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .bottom) {
             if let track = currentPrayer.narration, track.language == locale.rawValue {
-                RosaryPlayerBar(track: track,activeCue:$activeCue,follow:$followMode.enabled,seekRequest:seekRequest,speed:speed).id(track.audioUrl)
+                RosaryPlayerBar(track: track,title:title,activeCue:$activeCue,follow:$followMode.enabled,seekRequest:seekRequest,speed:speed).id(track.audioUrl)
             }
         }
         .onChange(of: currentPrayer.narration?.audioUrl) { _ in activeCue=nil; followMode=RosaryFollowMode(); seekRequest=nil; speed=1; browseToken=nil }

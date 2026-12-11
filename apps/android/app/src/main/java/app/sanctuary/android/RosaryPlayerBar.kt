@@ -1,6 +1,5 @@
 package app.sanctuary.android
 
-import android.media.MediaPlayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,11 +24,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.sanctuary.android.data.RosaryNarration
-import kotlinx.coroutines.delay
 
 internal class RosarySeek(val cue: Int)
 internal val rosarySpeeds = listOf(.75f, 1f, 1.25f, 1.5f, 2f)
@@ -59,92 +54,20 @@ internal fun RosarySpeedMenu(lang: String, speed: Float, onSpeed: (Float) -> Uni
 
 @Composable
 internal fun RosaryPlayerBar(track: RosaryNarration, follow: Boolean, onFollow: () -> Unit,
-                            onCue: (Int) -> Unit, seek: RosarySeek? = null, speed: Float = 1f) {
-    val owner = LocalLifecycleOwner.current
-    var player by remember { mutableStateOf<MediaPlayer?>(null) }
-    var loading by remember { mutableStateOf(false) }
-    var playing by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    var ms by remember { mutableLongStateOf(0L) }
-    var queued by remember { mutableStateOf<Long?>(null) }
-    var seeking by remember { mutableStateOf(false) }
-    var startAfterSeek by remember { mutableStateOf(false) }
-    val currentSpeed by rememberUpdatedState(speed)
+                            onCue: (Int) -> Unit, seek: RosarySeek? = null, speed: Float = 1f, title: String = "Rosary") {
+    var connectionAttempt by remember { mutableIntStateOf(0) }
+    val audio = key(connectionAttempt) { rememberNarrationPlayback(track.audioUrl, title) }
+    val playing = audio.playing
+    val loading = audio.loading
+    val failed = audio.failed
+    var positioned by remember(track.audioUrl) { mutableStateOf(false) }
+    LaunchedEffect(audio.started) { if (audio.started) positioned = false }
     fun label(en: String, es: String, pl: String) = when(track.language) { "es" -> es; "pl" -> pl; else -> en }
-    fun release() {
-        val old = player
-        player = null; loading = false; playing = false; seeking = false; queued = null; startAfterSeek = false
-        old?.setOnSeekCompleteListener(null)
-        old?.setOnPreparedListener(null); old?.setOnCompletionListener(null); old?.setOnErrorListener(null); old?.release()
-    }
-    fun start(p: MediaPlayer) {
-        p.playbackParams = p.playbackParams.setSpeed(currentSpeed).setPitch(1f)
-        p.start(); playing = true
-    }
-    fun handleFailure() { release(); failed = true }
-    fun seekTo(target: Long) {
-        ms = target; queued = target
-        val p = player ?: return
-        if (!loading && !seeking) {
-            queued = null; seeking = true
-            p.seekTo(target, MediaPlayer.SEEK_CLOSEST)
-        }
-    }
-    LaunchedEffect(seek) {
-        seek?.let { request -> track.cues.getOrNull(request.cue)?.let { runCatching { seekTo(it.startMs) }.onFailure { handleFailure() } } }
-    }
-    LaunchedEffect(speed) {
-        // Setting PlaybackParams on a paused MediaPlayer can start it.
-        if (playing) player?.let { p -> runCatching { p.playbackParams = p.playbackParams.setSpeed(speed).setPitch(1f) }.onFailure { handleFailure() } }
-    }
-    fun toggle() {
-        runCatching {
-            val current = player
-            if (current == null) {
-                val next = createSpokenMediaPlayer()
-                player = next; loading = true; failed = false; ms = queued ?: 0L
-                next.setOnSeekCompleteListener { p ->
-                    if (p === player) runCatching {
-                        seeking = false
-                        val latest = queued
-                        if (latest != null) seekTo(latest)
-                        else if (startAfterSeek) {
-                            startAfterSeek = false
-                            if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) start(p)
-                        }
-                    }.onFailure { handleFailure() }
-                }
-                next.setOnPreparedListener {
-                    if (it === player) {
-                        loading = false
-                        if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                            runCatching {
-                                val target = queued
-                                if (target != null) { startAfterSeek = true; seekTo(target) } else start(it)
-                            }.onFailure { release(); failed = true }
-                        }
-                    }
-                }
-                next.setOnCompletionListener { if (it === player) { release(); ms = 0 } }
-                next.setOnErrorListener { it, _, _ -> if (it === player) { release(); failed = true }; true }
-                next.setDataSource(track.audioUrl); next.prepareAsync()
-            } else if (playing) { current.pause(); playing = false }
-              else if (!loading) { start(current) }
-        }.onFailure { release(); failed = true }
-    }
-    DisposableEffect(owner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                if (loading || startAfterSeek) release() else if (playing) { player?.pause(); playing = false }
-            }
-        }
-        owner.lifecycle.addObserver(observer)
-        onDispose { owner.lifecycle.removeObserver(observer); release() }
-    }
-    LaunchedEffect(playing) { while (playing) { if (!seeking) ms = player?.currentPosition?.toLong() ?: 0L; delay(100) } }
-    val index = if ((player == null || loading) && queued == null) -1 else track.cues.indexOfLast { it.startMs <= ms }
+    LaunchedEffect(seek) { seek?.let { track.cues.getOrNull(it.cue)?.let { cue -> positioned = true; audio.seek(cue.startMs) } } }
+    LaunchedEffect(speed) { audio.setSpeed(speed) }
+    val index = if (!audio.started && !positioned) -1 else track.cues.indexOfLast { it.startMs <= audio.position }
     LaunchedEffect(index) { onCue(index) }
-    val ready = player != null && !loading && !failed
+    val ready = audio.started && !loading && !failed
     val playLabel = when {
         failed -> label("Retry","Reintentar","Ponów")
         loading -> label("Loading…","Cargando…","Wczytywanie…")
@@ -160,13 +83,15 @@ internal fun RosaryPlayerBar(track: RosaryNarration, follow: Boolean, onFollow: 
                     val back = label("Back 15 seconds","Retroceder 15 segundos","Cofnij o 15 sekund")
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
                         .clickable(enabled=ready,role=Role.Button) {
-                            player?.let { seekTo((it.currentPosition-15000L).coerceAtLeast(0)) }
+                            audio.seek(audio.position - 15_000)
                         }.heightIn(min=48.dp).semantics { contentDescription=back },
                         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                         Icon(Icons.Filled.Replay,null,tint=if(ready) SanctuaryTabInactive else SanctuaryTabBorder)
                         Text("15 s",color=if(ready) SanctuaryTabInactive else SanctuaryTabBorder,style=MaterialTheme.typography.labelMedium)
                     }
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable(enabled=!loading,role=Role.Button,onClick=::toggle)
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable(enabled=audio.connected || failed,role=Role.Button) {
+                        if (audio.connected) audio.toggle() else connectionAttempt++
+                    }
                         .heightIn(min=48.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
                         Box(Modifier.size(48.dp).background(SanctuaryTabActive,CircleShape),contentAlignment=Alignment.Center) {
                             if(loading) CircularProgressIndicator(Modifier.size(20.dp),color=SanctuaryGradientTop,strokeWidth=2.dp)

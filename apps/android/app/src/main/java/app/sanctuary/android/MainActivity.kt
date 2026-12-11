@@ -1728,7 +1728,7 @@ private fun AuthenticatedShell(
                                 onDismiss = onClosePrayerDetail
                             )
                         }
-                        if (track != null) key(track.audioUrl) { RosaryPlayerBar(track,following,{following=!following},{activeCue=it},seek,speed) }
+                        if (track != null) key(track.audioUrl) { RosaryPlayerBar(track,following,{following=!following},{activeCue=it},seek,speed,prayerDetail.item.title) }
                     }
                 }
             }
@@ -5810,7 +5810,6 @@ private fun SleepBackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock: (AuthStep) -> Unit, load: suspend (SleepStory) -> SleepStory, onDismiss: () -> Unit) {
     val strings = sanctuaryStrings()
-    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     var detail by remember(story.id) { mutableStateOf<SleepStory?>(null) }
     var failed by remember { mutableStateOf(false) }
     var retry by remember { mutableStateOf(0) }
@@ -5822,23 +5821,13 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
         runCatching { load(story) }.onSuccess { detail = it }.onFailure { failed = true }
     }
     val current = detail ?: story
-    val player = remember(current.audioUrl) { createSpokenMediaPlayer() }
-    var ready by remember(player) { mutableStateOf(false) }
-    var playing by remember(player) { mutableStateOf(false) }
-    var position by remember(player) { mutableStateOf(0f) }
-    var duration by remember(player) { mutableStateOf(1f) }
-    DisposableEffect(player, owner) {
-        player.setOnPreparedListener { ready = true; duration = (it.duration / 1000f).coerceAtLeast(1f) }
-        player.setOnCompletionListener { playing = false }
-        player.setOnErrorListener { _, _, _ -> failed = true; playing = false; true }
-        if (member && current.isPlayable) runCatching { player.setDataSource(current.audioUrl); player.prepareAsync() }.onFailure { failed = true }
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && ready) { player.pause(); playing = false }
-        }
-        owner.lifecycle.addObserver(observer)
-        onDispose { owner.lifecycle.removeObserver(observer); player.release() }
+    val audio = key(retry) {
+        rememberNarrationPlayback(if (member && current.isPlayable) current.audioUrl else "", current.title, preload = true)
     }
-    LaunchedEffect(player, ready) { while (ready) { position = runCatching { player.currentPosition / 1000f }.getOrDefault(0f); delay(500) } }
+    val position = audio.position / 1000f
+    val duration = (audio.duration / 1000f).coerceAtLeast(1f)
+    val playing = audio.playing
+    val ready = audio.connected
     fun clock(value: Float): String { val seconds = value.toInt().coerceAtLeast(0); return "%d:%02d".format(seconds / 60, seconds % 60) }
     SanctuaryFullScreenDialog(onDismissRequest = onDismiss) {
         val storyModifier = Modifier.fillMaxSize().testTag("sleep-detail-page")
@@ -5861,20 +5850,20 @@ internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock:
                 } else if (current.isPlayable) {
                     Column(Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.07f), RoundedCornerShape(20.dp)).padding(20.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(enabled = ready, onClick = { player.seekTo(((position - 15).coerceAtLeast(0f) * 1000).toInt()) }) { Text("−15", Modifier.semantics { contentDescription = strings.t("sleep.back15") }, color = Color.White) }
-                            IconButton(enabled = ready && !failed, onClick = { if (playing) player.pause() else player.start(); playing = !playing }, modifier = Modifier.size(68.dp).background(Color.White, CircleShape)) {
+                            TextButton(enabled = ready && audio.duration > 0, onClick = { audio.seek(audio.position - 15_000) }) { Text("−15", Modifier.semantics { contentDescription = strings.t("sleep.back15") }, color = Color.White) }
+                            IconButton(enabled = ready && !failed, onClick = { audio.toggle() }, modifier = Modifier.size(68.dp).background(Color.White, CircleShape)) {
                                 Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, strings.t(if (playing) "home.pauseAudio" else "home.playAudio"), tint = SanctuaryGradientTop)
                             }
-                            TextButton(enabled = ready, onClick = { player.seekTo(((position + 15).coerceAtMost(duration) * 1000).toInt()) }) { Text("+15", Modifier.semantics { contentDescription = strings.t("sleep.forward15") }, color = Color.White) }
+                            TextButton(enabled = ready && audio.duration > 0, onClick = { audio.seek((audio.position + 15_000).coerceAtMost(audio.duration)) }) { Text("+15", Modifier.semantics { contentDescription = strings.t("sleep.forward15") }, color = Color.White) }
                         }
-                        Slider(value = position.coerceIn(0f,duration), valueRange = 0f..duration, enabled = ready, onValueChange = { position = it; player.seekTo((it * 1000).toInt()) }, modifier = Modifier.semantics { contentDescription = strings.t("sleep.progress") })
+                        Slider(value = position.coerceIn(0f,duration), valueRange = 0f..duration, enabled = ready && audio.duration > 0, onValueChange = { audio.seek((it * 1000).toLong()) }, modifier = Modifier.semantics { contentDescription = strings.t("sleep.progress") })
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(clock(position), color = SanctuaryTabInactive); Text(clock(duration), color = SanctuaryTabInactive) }
                     }
                 } else {
                     Text(strings.t("home.comingSoon"), color = Color(0xFFE5C66A), fontWeight = FontWeight.Bold)
                     Text(strings.t("sleep.audioPending"), color = SanctuaryTabInactive)
                 }
-                if (failed) TextButton(onClick = { retry++ }) { Text(strings.t("sleep.retry"), color = Color.White) }
+                if (failed || audio.failed) TextButton(onClick = { retry++ }) { Text(strings.t("sleep.retry"), color = Color.White) }
                 if (member && detail == null && !failed) CircularProgressIndicator()
                 if (member && !detail?.transcript.isNullOrBlank()) {
                     val title = strings.t(if (current.kind == "scripture") "sleep.scriptureText" else "sleep.storyText")

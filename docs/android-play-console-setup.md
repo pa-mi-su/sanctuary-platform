@@ -21,6 +21,11 @@ Workflow file:
 
 ## What already works
 
+For releases with background narration, review the Play Console foreground
+service declaration for `mediaPlayback`. The user starts a Sleep Story or
+Rosary in the reader, and playback continues with media controls when the
+screen locks. A reviewer demo can show Play, screen lock, pause, and resume.
+
 The project already builds:
 
 - `assembleDevDebug`
