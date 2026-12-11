@@ -49,5 +49,7 @@ results into a single shelf during the transition. Both contain zero old entries
 after the reset. New content uses `story`. Removing old kinds from the wire protocol
 would break previously installed clients and is intentionally unnecessary here.
 
-Foreground playback and seeking remain supported. Background playback, offline
-recordings, and sleep timers are outside this change.
+Once started on iOS or Android, a story keeps playing when the phone locks
+or the app goes into the background. Use the system media controls to pause
+or resume. Closing the reader or signing out ends playback. Recordings still
+require a connection; this does not add offline downloads or a sleep timer.

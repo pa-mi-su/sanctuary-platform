@@ -761,7 +761,7 @@ private struct SleepStoryPlayer: View {
     @EnvironmentObject private var accountStore: AccountSessionStore
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var scenePhase
+    @State private var nowPlaying: NarrationNowPlaying?
     @State private var showUnlock = false
     @AccessibilityFocusState private var playButtonFocused: Bool
     @State private var detail: SleepStory?
@@ -801,7 +801,7 @@ private struct SleepStoryPlayer: View {
                 let loaded = try await environment.apiClient.sleepStoryDetail(slug: story.slug, locale: localization.language.contentLocale, token: token)
                 guard !Task.isCancelled, accountStore.isAuthenticated else { return }
                 detail = loaded
-                if loaded.isPlayable, let url = URL(string: loaded.audioUrl) { pausePlayback(); player = AVPlayer(url: url); progress = 0; duration = 0 }
+                if loaded.isPlayable, let url = URL(string: loaded.audioUrl) { closePlayback(); player = AVPlayer(url: url); progress = 0; duration = 0 }
             } catch { if !Task.isCancelled { failed = true } }
         }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
@@ -813,15 +813,14 @@ private struct SleepStoryPlayer: View {
             if player.currentItem?.status == .failed { failed = true; pausePlayback() }
             if duration > 0 && progress >= duration { pausePlayback() }
         }
-        .onChange(of: accountStore.isAuthenticated) { if !$0 { pausePlayback(); player = nil; detail = nil } else { showUnlock = false } }
-        .onChange(of: scenePhase) { if $0 != .active { pausePlayback() } }
+        .onChange(of: accountStore.isAuthenticated) { if !$0 { closePlayback(); detail = nil } else { showUnlock = false } }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: RunLoop.main)) { notification in
             if let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                AVAudioSession.InterruptionType(rawValue: raw) == .began {
                 pausePlayback()
             }
         }
-        .onDisappear { pausePlayback(); player = nil }
+        .onDisappear { closePlayback() }
     }
 
     private var storyContent: some View {
@@ -904,9 +903,13 @@ private struct SleepStoryPlayer: View {
     }
 
     private func startPlayback() {
-        guard let player, player.currentItem?.status != .failed else { failed = true; return }
+        guard accountStore.isAuthenticated, let player, player.currentItem?.status != .failed else { failed = true; return }
         do {
             try audioSession.activate()
+            if nowPlaying == nil {
+                nowPlaying = NarrationNowPlaying(player: player, title: current.title, play: startPlayback, pause: pausePlayback)
+            }
+            if duration > 0 && player.currentTime().seconds >= duration { player.seek(to: .zero) }
             player.play()
             playing = true
         } catch {
@@ -920,6 +923,13 @@ private struct SleepStoryPlayer: View {
         player?.pause()
         playing = false
         audioSession.deactivate()
+    }
+
+    private func closePlayback() {
+        pausePlayback()
+        nowPlaying?.close()
+        nowPlaying = nil
+        player = nil
     }
 }
 

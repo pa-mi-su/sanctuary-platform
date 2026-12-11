@@ -11,3 +11,5 @@ Open **Prayers & rosary**, choose a mystery set, and select the recording’s la
 On iOS and Android, a timed recording opens with **Follow on**. Only the switch changes that mode. Scroll or open Contents to look ahead; automatic scrolling gives you three seconds to choose a phrase before returning to the narration. Tap any timed phrase to seek to its start, including a specific occurrence of a repeated prayer. If the recording is paused or hasn’t started, it stays silent until you press Play. With Follow off, the same tap seeks without highlighting or moving the page. Untimed text and Scripture references remain read-only.
 
 The speedometer beside Contents changes playback speed (0.75×, 1×, 1.25×, 1.5× or 2×). Pitch is preserved, and highlights use the recording’s media position, not elapsed listening time. Speed defaults to 1× for each new recording. Untimed recordings can change speed but have no Follow switch.
+
+Locking the phone or switching apps keeps the Rosary playing. Use the system media controls to pause or resume. Returning to the reader keeps the chosen speed and Follow mode; leaving the reader stops the recording.

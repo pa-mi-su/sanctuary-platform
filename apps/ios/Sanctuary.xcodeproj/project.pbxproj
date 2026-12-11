@@ -272,6 +272,7 @@
 				DEVELOPMENT_TEAM = Z9L9BZFYLS;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Configuration/BackgroundAudio.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Sanctuary: Prayer and Peace";
 				INFOPLIST_KEY_CFBundleIconName = AppIcon;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Sanctuary uses your location to find the nearest Catholic parish.";
@@ -312,6 +313,7 @@
 				DEVELOPMENT_TEAM = Z9L9BZFYLS;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Configuration/BackgroundAudio.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Sanctuary: Prayer and Peace";
 				INFOPLIST_KEY_CFBundleIconName = AppIcon;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Sanctuary uses your location to find the nearest Catholic parish.";
@@ -417,6 +419,7 @@
 				DEVELOPMENT_TEAM = Z9L9BZFYLS;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Configuration/BackgroundAudio.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Sanctuary: Prayer and Peace";
 				INFOPLIST_KEY_CFBundleIconName = AppIcon;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Sanctuary uses your location to find the nearest Catholic parish.";
@@ -521,6 +524,7 @@
 				DEVELOPMENT_TEAM = Z9L9BZFYLS;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Configuration/BackgroundAudio.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Sanctuary: Prayer and Peace";
 				INFOPLIST_KEY_CFBundleIconName = AppIcon;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Sanctuary uses your location to find the nearest Catholic parish.";
@@ -619,6 +623,7 @@
 				DEVELOPMENT_TEAM = Z9L9BZFYLS;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Configuration/BackgroundAudio.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Sanctuary: Prayer and Peace";
 				INFOPLIST_KEY_CFBundleIconName = AppIcon;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Sanctuary uses your location to find the nearest Catholic parish.";
@@ -718,6 +723,7 @@
 				DEVELOPMENT_TEAM = Z9L9BZFYLS;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Configuration/BackgroundAudio.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Sanctuary: Prayer and Peace";
 				INFOPLIST_KEY_CFBundleIconName = AppIcon;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Sanctuary uses your location to find the nearest Catholic parish.";
