@@ -766,6 +766,7 @@ private struct SleepStoryPlayer: View {
     @AccessibilityFocusState private var playButtonFocused: Bool
     @State private var detail: SleepStory?
     @State private var player: AVPlayer?
+    @State private var speed: Float = 1
     @State private var audioSession = MediaPlaybackSession()
     @State private var playing = false
     @State private var progress = 0.0
@@ -801,7 +802,16 @@ private struct SleepStoryPlayer: View {
                 let loaded = try await environment.apiClient.sleepStoryDetail(slug: story.slug, locale: localization.language.contentLocale, token: token)
                 guard !Task.isCancelled, accountStore.isAuthenticated else { return }
                 detail = loaded
-                if loaded.isPlayable, let url = URL(string: loaded.audioUrl) { closePlayback(); player = AVPlayer(url: url); progress = 0; duration = 0 }
+                if loaded.isPlayable, let url = URL(string: loaded.audioUrl) {
+                    closePlayback()
+                    let item = AVPlayerItem(url: url)
+                    item.audioTimePitchAlgorithm = .timeDomain
+                    let narration = AVPlayer(playerItem: item)
+                    narration.setStorySpeed(speed, playing: false)
+                    player = narration
+                    progress = 0
+                    duration = 0
+                }
             } catch { if !Task.isCancelled { failed = true } }
         }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
@@ -814,6 +824,9 @@ private struct SleepStoryPlayer: View {
             if duration > 0 && progress >= duration { pausePlayback() }
         }
         .onChange(of: accountStore.isAuthenticated) { if !$0 { closePlayback(); detail = nil } else { showUnlock = false } }
+        .onChange(of: speed) { rate in
+            player?.setStorySpeed(rate, playing: playing)
+        }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: RunLoop.main)) { notification in
             if let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                AVAudioSession.InterruptionType(rawValue: raw) == .began {
@@ -887,6 +900,14 @@ private struct SleepStoryPlayer: View {
                         .accessibilityIdentifier("sleep.back")
                         .padding(.leading, max(16, (viewport.size.width - 760) / 2 + 16))
                         .padding(.top, 8)
+                }
+                .overlay(alignment: .topTrailing) {
+                    if accountStore.isAuthenticated && current.isPlayable {
+                        NarrationSpeedMenu(language: localization.language.rawValue, speed: $speed)
+                            .accessibilityIdentifier("sleep.speed")
+                            .padding(.trailing, max(16, (viewport.size.width - 760) / 2 + 16))
+                            .padding(.top, 8)
+                    }
                 }
             }
         }.foregroundStyle(.white).tint(AppTheme.glowBlue)

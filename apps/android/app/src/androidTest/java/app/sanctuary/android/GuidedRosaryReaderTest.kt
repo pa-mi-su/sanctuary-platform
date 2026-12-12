@@ -87,7 +87,7 @@ class GuidedRosaryReaderTest {
             val seek = androidx.compose.runtime.mutableStateOf<RosarySeek?>(null)
             val speed = androidx.compose.runtime.mutableFloatStateOf(1f)
             compose.setContent { MaterialTheme { androidx.compose.foundation.layout.Column {
-                RosarySpeedMenu("en",speed.floatValue,{speed.floatValue=it})
+                NarrationSpeedMenu("en",speed.floatValue,{speed.floatValue=it})
                 RosaryPlayerBar(track, follow.value, { follow.value = !follow.value }, { active.intValue = it },seek.value,speed.floatValue)
             } } }
             compose.onNodeWithContentDescription("Back 15 seconds").assertIsNotEnabled()

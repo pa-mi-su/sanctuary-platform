@@ -49,7 +49,11 @@ results into a single shelf during the transition. Both contain zero old entries
 after the reset. New content uses `story`. Removing old kinds from the wire protocol
 would break previously installed clients and is intentionally unnecessary here.
 
+On iOS and Android, the speed control at the top right of a playable story
+starts at 1× and offers 0.75×, 1×, 1.25×, 1.5×, and 2×. Changing speed
+keeps your place and does not start a paused recording.
+
 Once started on iOS or Android, a story keeps playing when the phone locks
 or the app goes into the background. Use the system media controls to pause
-or resume. Closing the reader or signing out ends playback. Recordings still
+or resume at the selected speed. Closing the reader or signing out ends playback. Recordings still
 require a connection; this does not add offline downloads or a sleep timer.

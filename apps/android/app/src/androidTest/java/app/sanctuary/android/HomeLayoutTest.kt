@@ -20,6 +20,22 @@ class HomeLayoutTest {
     @Test fun storyBackButtonStaysPinnedWhenTranscriptScrolls() = verifyPinnedTranscriptBack("story")
     @Test fun scriptureBackButtonStaysPinnedWhenTranscriptScrolls() = verifyPinnedTranscriptBack("scripture")
 
+    @Test fun playableStoryOffersRosarySpeedsWithoutContentsOnlyToMembers() {
+        val member = mutableStateOf(false)
+        val story = app.sanctuary.android.data.SleepStory("speed", "speed", "Quiet evening",
+            "https://example.invalid/art", "https://example.invalid/story.mp3")
+        compose.setContent { app.sanctuary.android.ui.theme.SanctuaryTheme {
+            SleepStoryAudioPlayer(story, member.value, onUnlock = {}, load = { it }, onDismiss = {})
+        } }
+        compose.onNodeWithContentDescription("Playback speed: 1×").assertDoesNotExist()
+        compose.runOnIdle { member.value = true }
+        compose.onNodeWithContentDescription("Playback speed: 1×").assertIsDisplayed().performClick()
+        for (rate in listOf("0.75×", "1.25×", "1.5×", "2×")) compose.onNodeWithText(rate).assertIsDisplayed()
+        compose.onNodeWithText("1.5×").performClick()
+        compose.onNodeWithContentDescription("Playback speed: 1.5×").assertIsDisplayed()
+        compose.onNodeWithText("Contents").assertDoesNotExist()
+    }
+
     private fun verifyPinnedTranscriptBack(kind: String) {
         val open = mutableStateOf(true)
         val story = app.sanctuary.android.data.SleepStory(
@@ -33,6 +49,7 @@ class HomeLayoutTest {
                 load = { it }, onDismiss = { open.value = false })
         } }
         val back = compose.onNodeWithContentDescription("Back")
+        compose.onNodeWithContentDescription("Playback speed: 1×").assertDoesNotExist()
         compose.onNodeWithText("Members only").assertDoesNotExist()
         back.assertIsDisplayed()
         val initialBounds = back.fetchSemanticsNode().boundsInRoot
@@ -116,7 +133,7 @@ class HomeLayoutTest {
         var opened = false
         val item = app.sanctuary.android.data.SleepStory("one", "one", "The Garden After Evening Prayer", "https://example.org/cover.jpg", "", availability = "coming_soon")
         compose.setContent { MaterialTheme { HomeSleepShelf(listOf(item)) { opened = true } } }
-        compose.onNodeWithText("Sleep Stories").assertIsDisplayed()
+        compose.onNodeWithText("Bible Stories for Sleep").assertIsDisplayed()
         compose.onNodeWithText("The Garden After Evening Prayer").assertIsDisplayed().performClick()
         compose.onAllNodesWithText("Coming soon").onFirst().assertIsDisplayed()
         compose.runOnIdle { assertEquals(true, opened) }
