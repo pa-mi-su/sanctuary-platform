@@ -59,7 +59,6 @@ struct SanctuaryLoadingCard: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 18)
         .padding(.vertical, 22)
-        .appGlassCard(cornerRadius: 24)
     }
 }
 

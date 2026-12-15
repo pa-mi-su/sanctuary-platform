@@ -166,7 +166,7 @@ final class UserProgressStore: ObservableObject {
         novenaMutations.insert(novenaID)
         defer { novenaMutations.remove(novenaID) }
         guard !commitments.contains(where: {
-            $0.novenaID == novenaID && ($0.status == .active || $0.status == .completed)
+            $0.novenaID == novenaID && $0.status == .active
         }) else { return }
         revision += 1
         actionError = nil
@@ -205,13 +205,20 @@ final class UserProgressStore: ObservableObject {
         let end = day >= max(1, totalDays)
         let optimistic = UserNovenaCommitment(userID: userID, novenaID: novenaID,
             startedAt: current.startedAt, currentDay: end ? max(1, totalDays) : day + 1,
-            completedDays: Array(Set(current.completedDays + [day])).sorted(), reminder: current.reminder,
+            completedDays: end ? Array(1...max(1, totalDays)) : Array(Set(current.completedDays + [day])).sorted(), reminder: current.reminder,
             status: end ? .completed : .active, updatedAt: Date())
         commitments = commitments.map { $0.novenaID == novenaID ? optimistic : $0 }
         do {
-            var saved = try await repository.completeNovenaDay(userID: userID, novenaID: novenaID, day: day, completedAt: Date())
-            if end { saved = optimistic; try await repository.upsertNovenaCommitment(saved) }
+            let saved: UserNovenaCommitment
+            if end {
+                // Persist final-day completion as one write, matching web and Android.
+                try await repository.upsertNovenaCommitment(optimistic)
+                saved = optimistic
+            } else {
+                saved = try await repository.completeNovenaDay(userID: userID, novenaID: novenaID, day: day, completedAt: Date())
+            }
             guard self.userID == userID else { return }
+            revision += 1
             commitments = commitments.map { $0.novenaID == novenaID ? saved : $0 }
         } catch {
             guard self.userID == userID else { return }
@@ -221,14 +228,26 @@ final class UserProgressStore: ObservableObject {
     }
 
     func stopNovena(novenaID: String) async {
-        guard let userID, !novenaMutations.contains(novenaID), !completingDays.contains(novenaID), let previous = activeCommitment(for: novenaID) else { return }
+        guard let userID, !novenaMutations.contains(novenaID), !completingDays.contains(novenaID), let previous = commitments.first(where: { $0.novenaID == novenaID }) else { return }
         novenaMutations.insert(novenaID)
         defer { novenaMutations.remove(novenaID) }
         revision += 1
         actionError = nil
-        commitments.removeAll { $0.novenaID == novenaID }
-        do { try await repository.removeNovenaCommitment(userID: userID, novenaID: novenaID) }
-        catch { if self.userID == userID { commitments.append(previous); actionError = "progress.saveError" } }
+        // Keep a completed cycle visible until Done has actually reset it.
+        if previous.status != .completed { commitments.removeAll { $0.novenaID == novenaID } }
+        do {
+            try await repository.removeNovenaCommitment(userID: userID, novenaID: novenaID)
+            if self.userID == userID {
+                revision += 1
+                commitments.removeAll { $0.novenaID == novenaID }
+            }
+        }
+        catch {
+            if self.userID == userID {
+                commitments = commitments.filter { $0.novenaID != novenaID } + [previous]
+                actionError = "progress.saveError"
+            }
+        }
     }
 
     private func syncDigestReminders() async {

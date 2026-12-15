@@ -1,0 +1,58 @@
+[
+  {
+    "slug": "keeper-of-the-night",
+    "file": "covers/keeper-of-the-night.jpg",
+    "sourceGeneratedFile": "exec-72f3aca3-0d2c-48d6-90c8-3078117ac85e.png",
+    "sha256": "b8a9e60669b947463bb90acfd296db24a32a0a04af341225cd4b90dac64b36dd",
+    "bytes": 807320,
+    "method": "AI-generated original illustration; JPEG upload derivative"
+  },
+  {
+    "slug": "at-night-in-the-house-of-the-lord",
+    "file": "covers/at-night-in-the-house-of-the-lord.jpg",
+    "sourceGeneratedFile": "exec-e9762fbd-de98-4fc9-a129-e6d8eeee2057.png",
+    "sha256": "8d530276adcf9cc44508f161239961150b2bd313f61e03e152cf54a7314912db",
+    "bytes": 715886,
+    "method": "AI-generated original illustration; JPEG upload derivative"
+  },
+  {
+    "slug": "known-and-held",
+    "file": "covers/known-and-held.jpg",
+    "sourceGeneratedFile": "exec-40b8b641-c09a-4ca1-bafa-40398108f589.png",
+    "sha256": "0ca73efd3bffe26f00043e2f07fe7b61d76d3058dba8e8ad20b12dcd877cb7ac",
+    "bytes": 732264,
+    "method": "AI-generated original illustration; JPEG upload derivative"
+  },
+  {
+    "slug": "my-soul-rests-in-god",
+    "file": "covers/my-soul-rests-in-god.jpg",
+    "sourceGeneratedFile": "exec-37f3a148-a841-4e2b-b4f5-3cccc217463a.png",
+    "sha256": "7fde20b4a630ca819f2bb6b3ba435f47b3e8e56f489b7d8a0d9db011ea4c2625",
+    "bytes": 751072,
+    "method": "AI-generated original illustration; JPEG upload derivative"
+  },
+  {
+    "slug": "lilies-of-the-field",
+    "file": "covers/lilies-of-the-field.jpg",
+    "sourceGeneratedFile": "exec-1697ddbd-85f8-4d0a-b036-38dff53d834d.png",
+    "sha256": "c19c039184f7a41e6b499a2e02b2c28875f87f972f30dc80655401121889103e",
+    "bytes": 820307,
+    "method": "AI-generated original illustration; JPEG upload derivative"
+  },
+  {
+    "slug": "peace-i-leave-with-you",
+    "file": "covers/peace-i-leave-with-you.jpg",
+    "sourceGeneratedFile": "exec-83176cf4-3a18-4320-af84-c9702e30499b.png",
+    "sha256": "56b0d9252f988b547ded4b87f224500ea2201b759b9f3ac40db09dbfc94ab220",
+    "bytes": 637414,
+    "method": "AI-generated original illustration; JPEG upload derivative"
+  },
+  {
+    "slug": "remain-in-my-love",
+    "file": "covers/remain-in-my-love.jpg",
+    "sourceGeneratedFile": "exec-d466f311-a45a-4570-a288-029fa9a39876.png",
+    "sha256": "15e018d0f6f1ef08990e7f8c77bd3ffa852b6c41817b99f013001a1d29b80fee",
+    "bytes": 895836,
+    "method": "AI-generated original illustration; JPEG upload derivative"
+  }
+]

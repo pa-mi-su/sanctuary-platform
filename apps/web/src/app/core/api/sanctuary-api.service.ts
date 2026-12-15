@@ -1,10 +1,11 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 import { SANCTUARY_API_BASE_URL } from './sanctuary-api.config';
 
 export interface LiturgicalDayResponse {
+  rosaryPrayerSlug?: string;
   date: string;
   season: string;
   primaryRank: string;
@@ -26,6 +27,8 @@ export interface SearchTerm {
   resultLabels?: string[];
 }
 
+export interface SleepStory { id: string; slug: string; title: string; imageUrl: string; audioUrl: string; kind?: 'story' | 'scripture'; scriptureReference?: string; bibleTranslation?: string; description?: string; transcript?: string; transcriptLanguage?: string | null; availability?: string; }
+
 export interface SaintSummary {
   id: string;
   slug: string;
@@ -33,6 +36,7 @@ export interface SaintSummary {
   feastMonth: number;
   feastDay: number;
   feastLabel: string;
+  observanceNote?: string | null;
   summary: string;
   imageUrl: string | null;
   patronages?: string[];
@@ -58,7 +62,15 @@ export interface PrayerSummary {
   imageUrl: string | null;
 }
 
+export interface RosaryNarration {
+  lines?: {start:number;end:number;cue:number|null;section:number|null;title:string|null}[];
+  audioUrl: string;
+  language: string;
+  cues: {startMs: number; text: string; heading: string; bead: string}[];
+}
 export interface PrayerDetail {
+  narration?: RosaryNarration | null;
+  readingSections?: {title: string; start: number; end: number}[];
   id: string;
   slug: string;
   title: string;
@@ -228,22 +240,20 @@ export class SanctuaryApiService {
   private readonly http = inject(HttpClient);
   private readonly apiBaseUrl = inject(SANCTUARY_API_BASE_URL);
 
+  getSleepStories(language: 'en' | 'es' | 'pl', kind: 'story' | 'scripture' = 'story', preview = false): Observable<SleepStory[]> {
+    return this.http.get<SleepStory[]>(`${this.apiBaseUrl}/content/${preview ? 'sleep-previews' : 'sleep-stories'}`, { params: { lang: language, kind } });
+  }
+
+  sleepStoryDetail(slug: string, language: 'en' | 'es' | 'pl'): Observable<SleepStory> {
+    return this.http.get<SleepStory>(`${this.apiBaseUrl}/content/sleep-stories/${encodeURIComponent(slug)}`, { params: { lang: language } });
+  }
+
   getLiturgicalDay(date: string): Observable<LiturgicalDayResponse> {
     return this.http.get<LiturgicalDayResponse>(`${this.apiBaseUrl}/calendar/day/${date}`);
   }
 
   getSaintsByDate(date: string, language: 'en' | 'es' | 'pl'): Observable<SaintSummary[]> {
-    const [year, month, day] = date.split('-');
-    if (!year || !month || !day) {
-      throw new Error(`Invalid date passed to getSaintsByDate: ${date}`);
-    }
-
-    const params = new HttpParams()
-      .set('month', String(Number(month)))
-      .set('day', String(Number(day)))
-      .set('lang', language);
-
-    return this.http.get<SaintSummary[]>(`${this.apiBaseUrl}/content/saints`, { params });
+    return this.getSaintsByRange(date, date, language).pipe(map(groups => groups[0]?.saints ?? []));
   }
 
   getSaintsByRange(start: string, end: string, language: 'en' | 'es' | 'pl'): Observable<SaintDateGroup[]> {

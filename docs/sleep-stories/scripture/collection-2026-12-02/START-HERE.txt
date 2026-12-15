@@ -1,0 +1,58 @@
+SANCTUARY — SEVEN MORE SLEEP SCRIPTURE READINGS
+Prepared December 2, 2026. English recording pack.
+
+START HERE
+Open CATALOG.html to browse the seven covers, descriptions, references, and scripts.
+Read from scripts/<slug>.txt when recording: it includes timing and pause directions.
+Do not read anything in square brackets. The corresponding -spoken-only.txt is the
+clean transcript to paste into the admin's English transcript field.
+
+RECORDING
+Use your natural, gentle voice at approximately 100–115 words per minute. Record
+without music. Leave the indicated silence between verses and at the end. Durations
+are estimates from word counts and marked pauses, not measurements of finished audio.
+Take a comfortable breath where needed; avoid stretching words to meet an estimate.
+The brief night psalm is intentionally shorter than the longer Gospel readings.
+
+BIBLE TEXT AND ATTRIBUTION
+All Scripture is from the public-domain Catholic Douay–Rheims Bible, Challoner revision.
+Exact chapter sources and each selected verse are in admin-upload-manifest.json.
+Only whitespace was normalized in verse text. Do not modernize words inside the reading.
+Psalm numbers differ from many modern Bibles; the recording introduction explains this.
+My Soul Rests in God selects Psalm 61:6–9 (modern 62:5–8).
+Peace I Leave with You uses two explicitly announced selections: John 14:1–6 and 23–27.
+The introductions, reflections, transitions, and prayers are original Sanctuary drafts,
+clearly marked in recording copies; they are not presented as Bible verses. These are
+personal devotional sessions, not texts for the liturgy or a claim of Church approval.
+
+PRONUNCIATION / ARCHAIC WORDS — DO NOT READ THESE NOTES
+Paraclete: PARA-kleet (John 14).
+Sion: ZY-un (Psalm 133; the place-name often written Zion).
+Solicitous: suh-LIS-ih-tuhs, meaning anxious or concerned (Matthew 6).
+Raiment: RAY-ment, meaning clothing (Matthew 6).
+Thou / thee / thy: read naturally as printed.
+Psalm 138 uses the historical word 'hell' in verse 8; keep the source wording intact.
+
+ADMIN HANDOFF
+Create seven entries in Sleep Stories & Scripture, category Scripture.
+Use the supplied title, English description, exact reference, and translation.
+Upload the matching covers/<slug>.jpg. All covers are landscape 1536×1024 JPEGs,
+under 5 MB, suitable for existing cover upload limits; no text is burned into them.
+Paste the matching -spoken-only.txt into English transcript. It includes all spoken
+prayers and reflection, so the transcript will match your recording.
+Keep Availability = Draft until you approve the content and upload your recording.
+If a visible preview is wanted before recording, choose Coming soon deliberately.
+Then upload your MP3/M4A, preview playback, review, and publish through the existing admin.
+The JSON manifest is a handoff reference, not a file the admin automatically imports.
+Images are illustrative devotional artwork, not archaeological reconstructions.
+The seven drafts and covers have now been imported into DEV. Their recordings are still
+pending; no production data was changed and the new entries are not published.
+See DEV-IMPORT-RECEIPT.json, LIBRARY-PROMOTION-INVENTORY.json, and PRODUCTION-HANDOFF.txt.
+
+1. Keeper of the Night — Psalm 120:1–8 (Psalm 121 in many modern editions) — approx. 5.4–5.9 min
+2. At Night in the House of the Lord — Psalm 133:1–3 (Psalm 134 in many modern editions) — approx. 4.6–5.1 min
+3. Known and Held — Psalm 138:1–12 (Psalm 139 in many modern editions) — approx. 6.6–7.2 min
+4. My Soul Rests in God — Psalm 61:6–9 (Psalm 62:5–8 in many modern editions) — approx. 4.8–5.3 min
+5. Lilies of the Field — Matthew 6:25–34 — approx. 6.9–7.6 min
+6. Peace I Leave with You — John 14:1–6, 23–27 — approx. 7.2–7.9 min
+7. Remain in My Love — John 15:9–17 — approx. 6.4–7.1 min

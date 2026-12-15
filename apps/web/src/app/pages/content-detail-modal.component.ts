@@ -1,4 +1,6 @@
-import { Component, input, output } from '@angular/core';
+import { DevotionalArtworkComponent } from './devotional-artwork.component';
+import { EdgeBackDirective } from '../core/navigation/edge-back.directive';
+import { Component, ElementRef, inject, input, output } from '@angular/core';
 import type { ProtectedAccountAction } from '../core/state/app-shell.facade';
 import { NovenaDayDetail, NovenaDetail, PrayerDetail, SaintDetail } from '../core/api/sanctuary-api.service';
 
@@ -15,10 +17,12 @@ type AppLanguage = 'en' | 'es' | 'pl';
 @Component({
   selector: 'app-content-detail-modal',
   standalone: true,
+  imports: [EdgeBackDirective, DevotionalArtworkComponent],
   styleUrl: './content-detail-modal.component.scss',
   template: `
     <div class="modal-backdrop" (click)="close.emit()"></div>
-    <section class="detail-modal glass-card" aria-label="Content detail">
+    <section appEdgeBack (edgeBack)="close.emit()" class="detail-modal reading-page" aria-label="Content detail" (wheel)="followAlong=false" (touchmove)="followAlong=false">
+      <app-devotional-artwork [src]="saintDetail()?.imageUrl || novenaDetail()?.imageUrl || prayerDetail()?.imageUrl" />
       <div class="about-header">
         <h2>
           @if (saintDetail()) {
@@ -29,7 +33,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
             {{ novenaDetail()!.title }}
           }
         </h2>
-        <button class="close-button" type="button" (click)="close.emit()">×</button>
+        <button class="close-button" type="button" [attr.aria-label]="t('Close', 'Cerrar', 'Zamknij')" (click)="close.emit()">×</button>
       </div>
 
       @if (saintDetail()) {
@@ -39,13 +43,9 @@ type AppLanguage = 'en' | 'es' | 'pl';
               {{ isSaintFavorite() ? t('Saved to Favorites', 'Guardado en favoritos', 'Zapisano w ulubionych') : t('Add to Favorites', 'Agregar a favoritos', 'Dodaj do ulubionych') }}
             </button>
           </div>
-          <div class="detail-hero">
-            <div class="detail-image" [style.background-image]="imageStyle(saintDetail()!.imageUrl)"></div>
-            <div class="detail-meta">
-              <span class="content-tag">{{ saintFeastDateLabel(saintDetail()!) }}</span>
-              <span class="content-tag">{{ saintDetail()!.feastLabel }}</span>
-            </div>
-          </div>
+          @if (saintDetail()!.observanceNote; as note) {
+            <p class="observance-note">{{ note }}</p>
+          }
           @if (saintDetail()!.patronages?.length) {
             <section class="detail-section">
               <h3>{{ t('Patronages', 'Patrocinios', 'Patronaty') }}</h3>
@@ -67,11 +67,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
 
       @if (prayerDetail()) {
         <div class="detail-stack">
-          <div class="detail-hero prayer-detail-hero">
-            <div class="detail-image prayer-image" [style.background-image]="imageStyle(prayerDetail()!.imageUrl)"></div>
-          </div>
           <section class="detail-section detail-info-card prayer-info-card">
-            <h3>{{ prayerDetail()!.title }}</h3>
             <div class="detail-actions">
               <button class="favorite-button" [class.active]="isPrayerFavorite()" type="button" (click)="requestProtectedAction('favorite-prayer', togglePrayerFavorite)">
                 {{ isPrayerFavorite() ? t('Saved to Favorites', 'Guardado en favoritos', 'Zapisano w ulubionych') : t('Add to Favorites', 'Agregar a favoritos', 'Dodaj do ulubionych') }}
@@ -87,8 +83,17 @@ type AppLanguage = 'en' | 'es' | 'pl';
             }
           </section>
           <section class="detail-section detail-info-card">
-            <h3>Prayer</h3>
-            <p class="detail-copy">{{ displayPrayerBody(prayerDetail()!) }}</p>
+            @if (prayerDetail()!.narration?.language===currentLanguage() && prayerDetail()!.narration?.lines?.length) {
+              @for (line of prayerDetail()!.narration!.lines; track $index) {
+                <div [attr.data-rosary-cue]="line.cue" [class.spoken-line]="activeSource===prayerDetail()!.narration!.audioUrl && line.cue!==null && line.cue===activeIndex">
+                  @if(line.title) { <h3>{{line.title}}</h3> }
+                  @else { <p class="detail-copy">{{prayerDetail()!.body.slice(line.start,line.end).trim()}}</p> }
+                </div>
+              }
+            } @else { @for (section of prayerDetail()!.readingSections; track section.start) {
+              <h3>{{ section.title }}</h3>
+              <p class="detail-copy">{{ prayerDetail()!.body.slice(section.start,section.end).trim() }}</p>
+            } @empty { <p class="detail-copy">{{ displayPrayerBody(prayerDetail()!) }}</p> } }
           </section>
           @if (prayerDetail()!.tags.length) {
             <section class="detail-chip-row">
@@ -100,6 +105,25 @@ type AppLanguage = 'en' | 'es' | 'pl';
         </div>
       }
 
+      @for (track of (prayerDetail()?.narration ? [prayerDetail()!.narration!] : []); track track.audioUrl) {
+        @if (track.language === currentLanguage()) {
+          <aside class="rosary-player">
+            <strong>{{ t('Listen to the Rosary','Escuchar el rosario','Posłuchaj różańca') }}</strong>
+            <audio #audio controls preload="none" [src]="track.audioUrl" (play)="advance(track,audio.currentTime)" (timeupdate)="(!audio.paused || audio.currentTime>0 || activeSource===track.audioUrl) && advance(track,audio.currentTime)" (ended)="activeIndex=-1;activeSource=''" (error)="audioError = track.audioUrl"></audio>
+            @if (audioError === track.audioUrl) {
+              <button type="button" (click)="audioError = ''; audio.load()">{{ t('Retry audio','Reintentar audio','Spróbuj ponownie') }}</button>
+            }
+            @if (track.cues.length) {
+              <label><input type="checkbox" #follow (change)="followAlong = follow.checked;scrollToCue()" [checked]="followAlong">
+                {{ t('Follow along','Seguir la oración','Śledź modlitwę') }}</label>
+              @if (!track.lines?.length && followAlong && cueAt(track.cues,playhead); as cue) {
+                <div class="cue"><strong>{{ cue.heading }} {{ cue.bead }}</strong><p>{{ cue.text }}</p></div>
+              }
+            }
+          </aside>
+        }
+      }
+
       @if (novenaDetail()) {
         <div class="detail-stack">
           <div class="detail-actions">
@@ -107,13 +131,13 @@ type AppLanguage = 'en' | 'es' | 'pl';
               {{ isNovenaFavorite() ? t('Saved to Favorites', 'Guardado en favoritos', 'Zapisano w ulubionych') : t('Add to Favorites', 'Agregar a favoritos', 'Dodaj do ulubionych') }}
             </button>
             @if (!novenaProgress()) {
-              <button class="primary-action" type="button" (click)="requestProtectedAction('start-novena', startNovena)">{{ t('Start Novena', 'Comenzar novena', 'Rozpocznij nowennę') }}</button>
-            } @else if (novenaProgress()!.status === 'active' || novenaProgress()!.status === 'paused') {
-              <button class="danger-action" type="button" (click)="stopNovena.emit()">{{ t('Stop Novena', 'Detener novena', 'Zatrzymaj nowennę') }}</button>
+              <button class="primary-action" type="button" [disabled]="novenaSavePending()" (click)="requestProtectedAction('start-novena', startNovena)">{{ t('Start Novena', 'Comenzar novena', 'Rozpocznij nowennę') }}</button>
+            } @else if (novenaProgress()!.status === 'active' || novenaProgress()!.status === 'paused' || novenaProgress()!.status === 'completed') {
+              <button class="danger-action" type="button" [disabled]="novenaSavePending()" (click)="stopNovena.emit()">{{ t('Stop Novena', 'Detener novena', 'Zatrzymaj nowennę') }}</button>
             }
           </div>
+          @if (novenaSaveError()) { <p role="alert">{{ t('We couldn’t save your progress. Please try again.', 'No pudimos guardar tu progreso. Inténtalo de nuevo.', 'Nie udało się zapisać postępu. Spróbuj ponownie.') }}</p> }
           <div class="detail-hero">
-            <div class="detail-image" [style.background-image]="imageStyle(novenaDetail()!.imageUrl)"></div>
             <div class="detail-meta">
               <span class="content-tag">{{ novenaDayCountLabel(novenaDetail()!) }}</span>
               <p>{{ novenaDetail()!.description }}</p>
@@ -128,14 +152,14 @@ type AppLanguage = 'en' | 'es' | 'pl';
             </section>
           }
           @if (novenaDetail()!.days.length) {
-            @if (novenaProgress()) {
+            @if (isAuthenticated()) {
               <section class="progress-card">
                 <div>
-                  <strong>{{ novenaProgressLabel(novenaDetail()!, novenaProgress()!) }}</strong>
-                  <span>{{ novenaProgress()!.status === 'completed' ? 'Completed' : 'In progress' }}</span>
+                  <strong>{{ novenaProgressLabel(novenaDetail()!, novenaProgress()) }}</strong>
+                  <span>{{ novenaProgress()?.status === 'completed' ? 'Completed' : novenaProgress() ? 'In progress' : 'Not started' }}</span>
                 </div>
-                <div class="progress-bar">
-                  <span [style.width.%]="novenaProgressPercent(novenaDetail()!, novenaProgress()!)"></span>
+                <div class="progress-bar" role="progressbar" aria-label="Novena progress" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="novenaProgressPercent(novenaDetail()!, novenaProgress())">
+                  <span [style.width.%]="novenaProgressPercent(novenaDetail()!, novenaProgress())"></span>
                 </div>
               </section>
             }
@@ -171,8 +195,8 @@ type AppLanguage = 'en' | 'es' | 'pl';
                 @if (selectedNovenaDay()!.prayer) {
                   <p class="detail-copy"><strong>Prayer:</strong> {{ selectedNovenaDay()!.prayer }}</p>
                 }
-                @if (novenaProgress() && !isDayCompleted(selectedNovenaDay()!.dayNumber)) {
-                  <button class="primary-action" type="button" (click)="completeNovenaDay.emit()">
+                @if (novenaProgress()?.status === 'active' && selectedNovenaDay()!.dayNumber === novenaProgress()!.currentDay && !isDayCompleted(selectedNovenaDay()!.dayNumber)) {
+                  <button class="primary-action" type="button" [disabled]="novenaSavePending()" (click)="completeNovenaDay.emit()">
                     Mark Day {{ selectedNovenaDay()!.dayNumber }} Complete
                   </button>
                 } @else if (novenaProgress()) {
@@ -196,10 +220,34 @@ export class ContentDetailModalComponent {
   readonly selectedNovenaDay = input<NovenaDayDetail | null>(null);
   readonly novenaProgress = input<NovenaProgress | null>(null);
   readonly isAuthenticated = input<boolean>(false);
+  readonly novenaSavePending = input(false);
+  readonly novenaSaveError = input(false);
   readonly isSaintFavorite = input<boolean>(false);
   readonly isNovenaFavorite = input<boolean>(false);
   readonly isPrayerFavorite = input<boolean>(false);
 
+  playhead = 0;
+  followAlong = false;
+  activeSource='';
+  activeIndex=-1;
+  private host=inject(ElementRef<HTMLElement>);
+  scrollToCue() {
+    if(this.followAlong && this.activeIndex>=0) this.host.nativeElement.querySelector('[data-rosary-cue="'+this.activeIndex+'"]')?.scrollIntoView?.({block:'nearest'});
+  }
+  advance(track:NonNullable<PrayerDetail['narration']>,seconds:number) {
+    this.playhead=seconds;
+    const index=track.cues.indexOf(this.cueAt(track.cues,seconds)!);
+    if(index!==this.activeIndex || this.activeSource!==track.audioUrl) {
+      if(this.activeSource!==track.audioUrl && track.lines?.length) this.followAlong=true;
+      this.activeIndex=index;this.activeSource=track.audioUrl;this.scrollToCue();
+    }
+  }
+  audioError = '';
+  cueAt(cues: import('../core/api/sanctuary-api.service').RosaryNarration['cues'], seconds: number) {
+    const at = seconds * 1000;
+    for (let i=cues.length-1;i>=0;i--) if (cues[i].startMs <= at) return cues[i];
+    return null;
+  }
   readonly close = output<void>();
   readonly selectNovenaDay = output<number>();
   readonly startNovena = output<void>();
@@ -254,44 +302,26 @@ export class ContentDetailModalComponent {
     }
   }
 
-  protected imageStyle(imageUrl: string | null | undefined): string | null {
-    if (!imageUrl) {
-      return null;
-    }
-
-    return `linear-gradient(180deg, rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.24)), url(${imageUrl})`;
-  }
 
   protected novenaDayCountLabel(novena: NovenaDetail): string {
     return `${novena.days.length}-day novena`;
   }
 
-  protected saintFeastDateLabel(saint: SaintDetail): string {
-    const year = new Date().getFullYear();
-    const date = new Date(year, saint.feastMonth - 1, saint.feastDay);
-
-    const formatted = new Intl.DateTimeFormat(this.dateLocale(), {
-      month: 'short',
-      day: 'numeric',
-    }).format(date);
-
-    return `${this.t('Feast date', 'Fecha de fiesta', 'Data swieta')}: ${formatted}`;
-  }
 
   protected isDayCompleted(dayNumber: number): boolean {
     return this.novenaProgress()?.completedDays.includes(dayNumber) ?? false;
   }
 
-  protected novenaProgressPercent(novena: NovenaDetail, progress: NovenaProgress): number {
+  protected novenaProgressPercent(novena: NovenaDetail, progress: NovenaProgress | null): number {
     if (novena.days.length === 0) {
       return 0;
     }
 
-    return Math.round((progress.completedDays.length / novena.days.length) * 100);
+    return Math.min(100, Math.round((new Set(progress?.completedDays ?? []).size / novena.days.length) * 100));
   }
 
-  protected novenaProgressLabel(novena: NovenaDetail, progress: NovenaProgress): string {
-    return `${progress.completedDays.length} of ${novena.days.length} days complete`;
+  protected novenaProgressLabel(novena: NovenaDetail, progress: NovenaProgress | null): string {
+    return `${new Set(progress?.completedDays ?? []).size} of ${novena.days.length} days complete`;
   }
 
   protected t(english: string, spanish: string, polish: string): string {
@@ -305,14 +335,4 @@ export class ContentDetailModalComponent {
     }
   }
 
-  private dateLocale(): string {
-    switch (this.currentLanguage()) {
-      case 'es':
-        return 'es-ES';
-      case 'pl':
-        return 'pl-PL';
-      default:
-        return 'en-US';
-    }
-  }
 }

@@ -144,6 +144,7 @@ struct APIContentSaintSummaryResponse: Decodable, Sendable {
     let feastMonth: Int
     let feastDay: Int
     let feastLabel: String
+    let observanceNote: String?
     let summary: String?
     let imageUrl: String?
     let patronages: [String]?
@@ -233,6 +234,7 @@ struct APILiturgicalDayResponse: Decodable, Sendable {
     let primaryRank: String
     let observances: [String]
     let readingsUrl: String?
+    var rosaryPrayerSlug: String? = nil
 }
 
 struct APIPrayerSummaryResponse: Decodable, Sendable {
@@ -245,6 +247,8 @@ struct APIPrayerSummaryResponse: Decodable, Sendable {
 }
 
 struct APIPrayerDetailResponse: Decodable, Sendable {
+    let narration: RosaryNarration?
+    let readingSections: [RosarySection]?
     let id: String
     let slug: String
     let title: String
@@ -295,7 +299,8 @@ actor SanctuaryAPIClient {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        // API query values are civil dates in the user’s calendar, not UTC instants.
+        formatter.timeZone = .autoupdatingCurrent
         formatter.dateFormat = "yyyy-MM-dd"
         self.queryDateFormatter = formatter
     }
@@ -414,6 +419,15 @@ actor SanctuaryAPIClient {
 
     func deleteNovenaCommitment(novenaId: String, token: String) async throws {
         try await performVoidRequest(path: "/me/novena-commitments/\(novenaId)", method: "DELETE", body: Optional<String>.none, token: token)
+    }
+
+    func listSleepStories(locale: ContentLocale, kind: String = "story", token: String? = nil) async throws -> [SleepStory] {
+        try await performRequest(path: token == nil ? "/content/sleep-previews" : "/content/sleep-stories", queryItems: [URLQueryItem(name: "lang", value: locale.rawValue), URLQueryItem(name: "kind", value: kind)],
+            method: "GET", body: Optional<String>.none, token: token)
+    }
+
+    func sleepStoryDetail(slug: String, locale: ContentLocale, token: String) async throws -> SleepStory {
+        try await performRequest(path: "/content/sleep-stories/\(slug)", queryItems: [URLQueryItem(name: "lang", value: locale.rawValue)], method: "GET", body: Optional<String>.none, token: token)
     }
 
     func listSaints(

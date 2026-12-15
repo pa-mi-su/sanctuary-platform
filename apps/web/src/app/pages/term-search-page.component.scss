@@ -1,0 +1,32 @@
+.term-directory {
+  .intentions-list { grid-template-columns: minmax(0, 1fr); }
+
+  .circle-button {
+    background: transparent;
+    border-radius: 0;
+    color: var(--gold);
+  }
+
+  .content-card__body { display: grid; align-content: center; justify-content: stretch; gap: 4px; }
+  .content-card__body p { margin: 0; }
+
+  .term-thumbnail.stacked img {
+    width: 74%;
+    height: 77%;
+    border-radius: 7px;
+    object-position: center 35%;
+  }
+  .term-thumbnail.stacked img:nth-child(2) { left: 13%; top: 10%; }
+  .term-thumbnail.stacked img:nth-child(3) { left: 26%; top: 20%; }
+
+  .content-card__media.term-thumbnail:not(.stacked) img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 35%;
+  }
+}
+
+@media (min-width: 720px) {
+  .term-directory .intentions-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

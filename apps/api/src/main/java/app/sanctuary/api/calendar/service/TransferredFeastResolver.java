@@ -17,6 +17,16 @@ public class TransferredFeastResolver {
         return switch (key) {
             case ST_JOSEPH -> transferredSaintJoseph(year, palmSunday);
             case ANNUNCIATION -> transferredAnnunciation(year, palmSunday, easter);
+            case IMMACULATE_CONCEPTION -> {
+                LocalDate date = LocalDate.of(year, 12, 8);
+                yield date.getDayOfWeek() == DayOfWeek.SUNDAY ? date.plusDays(1) : date;
+            }
+            case NATIVITY_OF_JOHN -> {
+                LocalDate date = LocalDate.of(year, 6, 24);
+                if (date.equals(easter.plusDays(68))) yield date.minusDays(1); // Sacred Heart
+                if (date.equals(easter.plusDays(63))) yield date.plusDays(1);  // U.S. Corpus Christi
+                yield date;
+            }
         };
     }
 

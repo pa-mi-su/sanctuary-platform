@@ -124,7 +124,8 @@ data class SaintSummaryResponse(
     val summary: String?,
     val imageUrl: String?,
     val patronages: List<String>?,
-    val intentions: List<String>?
+    val intentions: List<String>?,
+    val observanceNote: String? = null
 )
 
 data class SaintDetailResponse(
@@ -161,7 +162,14 @@ data class PrayerSummaryResponse(
     val imageUrl: String?
 )
 
+data class RosarySection(val title: String, val start: Int, val end: Int)
+data class RosaryCue(val startMs: Long, val text: String, val heading: String, val bead: String)
+data class RosaryLine(val start: Int, val end: Int, val cue: Int?, val section: Int?, val title: String?)
+data class RosaryNarration(val audioUrl: String, val language: String, val cues: List<RosaryCue>, val lines: List<RosaryLine>? = null)
+
 data class PrayerDetailResponse(
+    val readingSections: List<RosarySection>? = null,
+    val narration: RosaryNarration? = null,
     val id: String,
     val slug: String,
     val title: String,
@@ -229,7 +237,8 @@ data class LiturgicalDayResponse(
     val primaryRank: String,
     val observances: List<String>,
     val readingsUrl: String?,
-    val rankType: String
+    val rankType: String,
+    val rosaryPrayerSlug: String? = null
 )
 
 data class ApiErrorEnvelope(
@@ -308,14 +317,16 @@ data class SaintSummary(
     val summary: String?,
     val imageUrl: String?,
     val patronages: List<String> = emptyList(),
-    val intentions: List<String> = emptyList()
+    val intentions: List<String> = emptyList(),
+    val observanceNote: String? = null
 )
 
 data class SaintDetail(
     val id: String,
     val slug: String,
     val name: String,
-    val feastLabel: String,
+    val feastMonth: Int,
+    val feastDay: Int,
     val summary: String?,
     val biography: String?,
     val imageUrl: String?,
@@ -344,6 +355,8 @@ data class PrayerSummary(
 )
 
 data class PrayerDetail(
+    val readingSections: List<RosarySection>? = null,
+    val narration: RosaryNarration? = null,
     val id: String,
     val slug: String,
     val title: String,
@@ -411,7 +424,8 @@ data class LiturgicalDay(
     val primaryRank: String,
     val observances: List<String>,
     val readingsUrl: String?,
-    val rankType: String
+    val rankType: String,
+    val rosaryPrayerSlug: String? = null
 )
 
 // Daily wall-clock time on each signed-in device; no UTC conversion or minute rounding.

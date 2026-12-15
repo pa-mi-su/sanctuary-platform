@@ -1,0 +1,20 @@
+{
+  "apps/android/app/src/main/res/drawable/ic_launcher_foreground.png": "76224a7cdec04d6f72fd245d74cc22535886205408a0c8e816db00e506645c86",
+  "apps/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png": "76224a7cdec04d6f72fd245d74cc22535886205408a0c8e816db00e506645c86",
+  "apps/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png": "76224a7cdec04d6f72fd245d74cc22535886205408a0c8e816db00e506645c86",
+  "apps/ios/Sanctuary/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png": "76224a7cdec04d6f72fd245d74cc22535886205408a0c8e816db00e506645c86",
+  "apps/ios/Sanctuary/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@1x.png": "19267bad3b6b7bd0f45d67efa421cab5f83ec835ec8a3098885159980cf5ec7d",
+  "apps/ios/Sanctuary/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@2x.png": "d22212649e5540cf7f534adcd26dbe61b828e6ed2f9a01271f05b49c583f77d6",
+  "apps/ios/Sanctuary/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@3x.png": "03b02a1589b44f98fc025a4e99d3121ca6793d20aa892fe4f4b00c239b5ca0ff",
+  "apps/ios/Sanctuary/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@1x.png": "e4036401b8bfee6dfc312242707b3e4758bffca3a083361d4d0e5f03548d54d4",
+  "apps/ios/Sanctuary/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@2x.png": "3fbd44675ad22012f7b6888c5f5d086368210b34644a762401385a9324ed3c80",
+  "apps/ios/Sanctuary/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@3x.png": "1133013db23b2364b9639509be9c52a4d0b8c440404b1240143f845ef9100b46",
+  "apps/ios/Sanctuary/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@1x.png": "d22212649e5540cf7f534adcd26dbe61b828e6ed2f9a01271f05b49c583f77d6",
+  "apps/ios/Sanctuary/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@2x.png": "6ccf808f26e8ff55c1c82fc8b45acd56d187dcfe7b0a0790e462e6a6a6066679",
+  "apps/ios/Sanctuary/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@3x.png": "c45a3efccd7acdbf3ea20438ebeefa817d4f8d62f34bc4faf180636187597d62",
+  "apps/ios/Sanctuary/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@2x.png": "c45a3efccd7acdbf3ea20438ebeefa817d4f8d62f34bc4faf180636187597d62",
+  "apps/ios/Sanctuary/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@3x.png": "2b6101893e8ad9c1ac3f47330bada983b7a07b082be0213c28afe5cd29da47b0",
+  "apps/ios/Sanctuary/Assets.xcassets/AppIcon.appiconset/Icon-App-76x76@1x.png": "b6d6ade8c259fa28fa7119a0ff560a8dd6af3ee56c6fc62eb276f1eebaea3ee1",
+  "apps/ios/Sanctuary/Assets.xcassets/AppIcon.appiconset/Icon-App-76x76@2x.png": "c8c8e0b18bbc840a713bb024abe6c3d9c0d5832745a859885829f0c7348a045f",
+  "apps/ios/Sanctuary/Assets.xcassets/AppIcon.appiconset/Icon-App-83.5x83.5@2x.png": "c24654012bec0dc12d1f10e6484646ca565486cf31e69905b25e9c395fce1416"
+}

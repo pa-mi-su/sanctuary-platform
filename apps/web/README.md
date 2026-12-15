@@ -8,7 +8,7 @@ Current app version: `1.0.38`.
 
 `AppShellFacade` owns the browser experience and coordinates:
 
-- tabs/views: home, novenas, intentions, patronage, liturgical calendar, saints, prayers, rosaries, About, account access, and Me
+- tabs/views: home, novenas, intentions, patronage, saints, prayers, rosaries, About, account access, and Me
 - day/week/month selection and date paging
 - saint, novena, prayer, intention-term, and patronage-term search
 - content detail modals and shared content URLs
@@ -148,3 +148,15 @@ Deployment credentials and S3/CloudFront targets are supplied by GitHub environm
 - shell composition: `src/app/app.html`
 - share/privacy generation: `scripts/generate-share-previews.mjs`
 - deployment: `../../.github/workflows/web-dev-deploy.yml` and `../../.github/workflows/web-prod-deploy.yml`
+
+## Novena cycle progress
+
+Signed-in novena detail shows completed-day progress. The bar animates as progress
+changes and respects the platform motion preference. After the final day is saved,
+a congratulations dialog appears. Done removes that cycle's saved commitment;
+the novena returns to day one with no completed days and can be started again.
+A failed reset preserves the completed cycle for retry. Previously completed
+cycles remain removable with Stop Novena. Me no longer lists completed novenas.
+Prayer/novena reminder definitions remain separate from this cycle reset.
+
+Saints and Novenas calendars use neutral theme borders without seasonal colors or a legend. There is no Liturgical navigation tab; Home still opens Daily Readings. Feast-date and novena-window calculations remain in the API.

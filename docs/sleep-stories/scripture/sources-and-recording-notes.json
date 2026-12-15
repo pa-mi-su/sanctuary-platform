@@ -1,0 +1,38 @@
+{
+  "translation": "Douay–Rheims Bible, Challoner revision",
+  "rights_reference": "https://ebible.org/engDRA/copyright.htm",
+  "catholic_history_reference": "https://www.archbalt.org/biblical-translations/",
+  "source_note": "Scripture text checked against the linked DRBO chapter pages; no notes, headings or site design copied. Readings are public-domain Bible text. New prayers have not received a separate ecclesiastical approval.",
+  "recordings": [
+    {
+      "slug": "the-good-shepherd",
+      "title": "The Good Shepherd",
+      "reference": "Psalm 22:1–6 (Psalm 23 in many modern editions)",
+      "source": "https://www.drbo.org/chapter/21022.htm",
+      "translation": "Douay–Rheims Bible, Challoner revision",
+      "scriptureText": "The Lord ruleth me: and I shall want nothing.\n\nHe hath set me in a place of pasture. He hath brought me up, on the water of refreshment:\n\nHe hath converted my soul. He hath led me on the paths of justice, for his own name's sake.\n\nFor though I should walk in the midst of the shadow of death, I will fear no evils, for thou art with me. Thy rod and thy staff, they have comforted me.\n\nThou hast prepared a table before me against them that afflict me. Thou hast anointed my head with oil; and my chalice which inebriateth me, how goodly is it!\n\nAnd thy mercy will follow me all the days of my life. And that I may dwell in the house of the Lord unto length of days.",
+      "status": "editorial draft; not published",
+      "notes": "Opening and closing prayers are original Sanctuary text, not Bible verses. Psalm superscriptions and editorial notes are omitted. Verse wording retained; no paraphrasing inside the reading."
+    },
+    {
+      "slug": "an-evening-prayer-of-trust",
+      "title": "An Evening Prayer of Trust",
+      "reference": "Psalm 4:2–10 (Douay–Rheims verse numbering)",
+      "source": "https://www.drbo.org/chapter/21004.htm",
+      "translation": "Douay–Rheims Bible, Challoner revision",
+      "scriptureText": "When I called upon him, the God of my justice heard me: when I was in distress, thou hast enlarged me. Have mercy on me: and hear my prayer.\n\nO ye sons of men, how long will you be dull of heart? why do you love vanity, and seek after lying?\n\nKnow ye also that the Lord hath made his holy one wonderful: the Lord will hear me when I shall cry unto him.\n\nBe angry, and sin not: the things you say in your hearts, be sorry for them upon your beds.\n\nOffer up the sacrifice of justice, and trust in the Lord: many say, Who sheweth us good things?\n\nThe light of thy countenance O Lord, is signed upon us: thou hast given gladness in my heart.\n\nBy the fruit of their corn, their wine and oil, they are multiplied.\n\nIn peace in the selfsame I will sleep, and I will rest:\n\nFor thou, O Lord, singularly hast settled me in hope.",
+      "status": "editorial draft; not published",
+      "notes": "Opening and closing prayers are original Sanctuary text, not Bible verses. Psalm superscriptions and editorial notes are omitted. Verse wording retained; no paraphrasing inside the reading."
+    },
+    {
+      "slug": "rest-in-christ",
+      "title": "Rest in Christ",
+      "reference": "Matthew 11:28–30",
+      "source": "https://www.drbo.org/chapter/47011.htm",
+      "translation": "Douay–Rheims Bible, Challoner revision",
+      "scriptureText": "Come to me, all you that labour, and are burdened, and I will refresh you.\n\nTake up my yoke upon you, and learn of me, because I am meek, and humble of heart: and you shall find rest to your souls.\n\nFor my yoke is sweet and my burden light.",
+      "status": "editorial draft; not published",
+      "notes": "Opening and closing prayers are original Sanctuary text, not Bible verses. Psalm superscriptions and editorial notes are omitted. Verse wording retained; no paraphrasing inside the reading."
+    }
+  ]
+}

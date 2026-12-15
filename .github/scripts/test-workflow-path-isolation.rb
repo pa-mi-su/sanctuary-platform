@@ -168,4 +168,17 @@ class WorkflowPathIsolationTest < Minitest::Test
     assert_includes detect, 'git diff --quiet FETCH_HEAD...HEAD -- apps/ios .github/workflows/ios-pipeline.yml'
   end
 
+  def test_api_tests_never_inherit_live_shared_content_settings
+    %w[api-dev-deploy.yml api-prod-deploy.yml].each do |name|
+      workflow(name).fetch('jobs').each_value do |job|
+        steps = job.fetch('steps', []).select { |step| step.fetch('run', '').include?('mvn -q test') }
+        steps.each do |step|
+          env = step.fetch('env')
+          assert_equal 'false', env.fetch('SANCTUARY_SHARED_CONTENT_ENABLED'), "#{name}: tests must not contact the live library"
+          assert_equal '', env.fetch('SANCTUARY_SHARED_CONTENT_BUCKET'), "#{name}: tests must use isolated storage"
+        end
+      end
+    end
+  end
+
 end

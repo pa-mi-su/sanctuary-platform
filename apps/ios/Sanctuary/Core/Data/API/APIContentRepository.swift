@@ -201,7 +201,8 @@ actor APIContentRepository: ContentRepository, SaintRangeRepository {
             summaryByLocale: localizedValueMap(value: response.summary ?? "", locale: locale),
             biographyByLocale: [:],
             prayersByLocale: [:],
-            sources: []
+            sources: [],
+            observanceNoteByLocale: response.observanceNote.map { [locale: $0] }
         )
     }
 
@@ -339,7 +340,8 @@ actor APIContentRepository: ContentRepository, SaintRangeRepository {
             season: season,
             rank: response.primaryRank,
             observances: response.observances,
-            readingURL: url(from: response.readingsUrl)
+            readingURL: url(from: response.readingsUrl),
+            rosaryPrayerSlug: response.rosaryPrayerSlug
         )
     }
 
@@ -362,6 +364,8 @@ actor APIContentRepository: ContentRepository, SaintRangeRepository {
             category: response.category,
             titleByLocale: localizedValueMap(value: response.title, locale: locale),
             bodyByLocale: localizedValueMap(value: response.body, locale: locale),
+            narration: response.narration,
+            readingSections: response.readingSections,
             alternateTitleByLocale: localizedValueMap(value: response.alternateTitle ?? "", locale: locale),
             noteByLocale: localizedValueMap(value: response.note ?? "", locale: locale),
             imageURL: url(from: response.imageUrl),

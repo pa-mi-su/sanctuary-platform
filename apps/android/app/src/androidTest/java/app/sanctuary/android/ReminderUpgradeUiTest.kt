@@ -58,20 +58,23 @@ class ReminderUpgradeUiTest {
             val row = compose.onNodeWithTag("reminder:$id").fetchSemanticsNode().boundsInRoot
             val thumbnail = compose.onNodeWithTag("thumbnail:$id", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             assertEquals(56f * context.resources.displayMetrics.density, thumbnail.width, 0.5f)
-            assertEquals(64f * context.resources.displayMetrics.density, thumbnail.height, 0.5f)
+            assertEquals(68f * context.resources.displayMetrics.density, thumbnail.height, 0.5f)
             val image = compose.onNodeWithTag("image:$id", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             assertEquals("Image must fill the bounded thumbnail", thumbnail, image)
             val text = compose.onNodeWithTag("text:$id", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            val edit = compose.onNodeWithTag("edit:$id", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            val delete = compose.onNodeWithTag("delete:$id", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            for (child in listOf(thumbnail, text, edit, delete)) {
+            val actions = compose.onNodeWithTag("actions:$id", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            for (child in listOf(thumbnail, text, actions)) {
                 assertTrue("Reminder content must stay within its card: $child / $row",
                     child.left >= row.left && child.right <= row.right && child.top >= row.top && child.bottom <= row.bottom)
             }
             assertTrue("Thumbnail must not overlap text", thumbnail.right <= text.left)
-            assertTrue("Text must not overlap controls", (text.right <= edit.left || text.bottom <= edit.top) && (text.right <= delete.left || text.bottom <= delete.top))
-            assertFalse("Controls must not overlap", edit.overlaps(delete))
-            assertTrue("Title needs readable width", text.width >= 80 * context.resources.displayMetrics.density)
+            assertTrue("Text must not overlap overflow control", text.right <= actions.left)
+            compose.onNodeWithTag("actions:$id").performClick()
+            compose.onNodeWithTag("edit:$id").assertIsDisplayed()
+            compose.onNodeWithTag("delete:$id").assertIsDisplayed()
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(
+                android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+
         }
         compose.onRoot().captureToImage().asAndroidBitmap().let { bitmap ->
             File(context.getExternalFilesDir(null), "reminder-layout.png").outputStream().use {

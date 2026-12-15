@@ -1,0 +1,16 @@
+{
+  "oldTaskDefinition": "arn:aws:ecs:us-east-1:160885294528:task-definition/sanctuary-dev-sanctuary-api-dev:71",
+  "newTaskDefinition": "arn:aws:ecs:us-east-1:160885294528:task-definition/sanctuary-dev-sanctuary-api-dev:72",
+  "image": "160885294528.dkr.ecr.us-east-1.amazonaws.com/sanctuary-api-dev:43867bc14af5a12eb10c255798c090c4bc2f5d75",
+  "changedSettings": [
+    "SANCTUARY_SHARED_CONTENT_ENABLED"
+  ],
+  "devEnabled": true,
+  "productionChanged": false,
+  "rollout": "COMPLETED",
+  "verifiedAt": "2026-12-02T21:58:03Z",
+  "productionTaskDefinition": "arn:aws:ecs:us-east-1:160885294528:task-definition/sanctuary-prod-sanctuary-api-prod:37",
+  "productionUnchanged": true,
+  "devHealth": "steady",
+  "iosLiveModelVerified": true
+}

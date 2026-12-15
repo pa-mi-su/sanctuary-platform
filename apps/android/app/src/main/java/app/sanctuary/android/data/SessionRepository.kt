@@ -15,18 +15,25 @@ class SessionRepository(
     private val api: SanctuaryApiService
 ) {
     private val appContext = context.applicationContext
-    private val preferences = EncryptedSharedPreferences.create(
-        context,
-        "sanctuary_session",
-        MasterKey.Builder(context)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build(),
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    private val preferences = sessionPreferences(context)
+
+    companion object {
+        private const val languageKey = "preferred_language"
+        internal fun savedLanguage(context: Context): String? =
+            sessionPreferences(context).getString(languageKey, null)
+
+        private fun sessionPreferences(context: Context) = EncryptedSharedPreferences.create(
+            context,
+            "sanctuary_session",
+            MasterKey.Builder(context)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build(),
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+    }
 
     private val sessionKey = "primary_session"
-    private val languageKey = "preferred_language"
 
     suspend fun bootstrap(): SessionBootstrapResult = withContext(Dispatchers.IO) {
         val stored = loadSession()
@@ -135,6 +142,16 @@ class SessionRepository(
             loadProfile(session)
         }
 
+    suspend fun listSleepStories(kind: String = "story"): List<SleepStory> = withContext(Dispatchers.IO) {
+        authenticatedCall { it.listSleepStories(currentLanguage(), kind) }
+    }
+
+    suspend fun listSleepPreviews(kind: String = "story"): List<SleepStory> = withContext(Dispatchers.IO) { runApiCall { api.listSleepPreviews(currentLanguage(), kind) } }
+
+    suspend fun sleepStoryDetail(slug: String): SleepStory = withContext(Dispatchers.IO) {
+        authenticatedCall { it.sleepStoryDetail(slug, currentLanguage()) }
+    }
+
     suspend fun listSaints(query: String): List<SaintSummary> = withContext(Dispatchers.IO) {
         runApiCall { api.listSaints(lang = currentLanguage(), query = query.trim()) }
             .map {
@@ -156,7 +173,8 @@ class SessionRepository(
                     id = it.id,
                     slug = it.slug,
                     name = it.name,
-                    feastLabel = it.feastLabel,
+                    feastMonth = it.feastMonth,
+                    feastDay = it.feastDay,
                     summary = it.summary,
                     biography = it.biography,
                     imageUrl = it.imageUrl,
@@ -221,6 +239,8 @@ class SessionRepository(
                     imageUrl = prayer.imageUrl,
                     sourceTitle = prayer.sourceTitle,
                     sourceType = prayer.sourceType,
+                    narration = prayer.narration,
+                    readingSections = prayer.readingSections,
                     tags = prayer.tags.orEmpty()
                 )
             }
@@ -451,7 +471,8 @@ class SessionRepository(
                     primaryRank = day.primaryRank,
                     observances = day.observances,
                     readingsUrl = day.readingsUrl,
-                    rankType = day.rankType
+                    rankType = day.rankType,
+                    rosaryPrayerSlug = day.rosaryPrayerSlug
                 )
             }
     }
@@ -628,7 +649,8 @@ private fun SaintSummaryResponse.toDomain(): SaintSummary = SaintSummary(
     summary = summary,
     imageUrl = imageUrl,
     patronages = patronages.orEmpty(),
-    intentions = intentions.orEmpty()
+    intentions = intentions.orEmpty(),
+    observanceNote = observanceNote
 )
 
 private fun NovenaSummaryResponse.toDomain(): NovenaSummary = NovenaSummary(

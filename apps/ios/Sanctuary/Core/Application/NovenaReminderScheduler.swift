@@ -129,6 +129,20 @@ final class AccountReminders: ObservableObject {
         try await task.value
     }
 
+    func refreshNotificationLanguage(account: AccountSessionStore) async {
+        guard account.isAuthenticated, let userID = account.profile?.userID, owner == userID else { return }
+        let version = generation
+        let previous = queue
+        let task = Task { @MainActor in
+            _ = await previous?.result
+            guard self.generation == version, self.owner == userID, account.isAuthenticated else { return }
+            try await self.reconcile(self.items, owner: userID, generation: version)
+        }
+        queue = task
+        // No network request: already scheduled reminders work when offline.
+        _ = await task.result
+    }
+
     private func reconcile(_ records: [AccountContentReminder], owner: String, generation version: Int) async throws {
         let center = UNUserNotificationCenter.current()
         let desired = Set(records.map { $0.notificationID(owner: owner) })
@@ -141,19 +155,17 @@ final class AccountReminders: ObservableObject {
         guard records.isEmpty || settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
             throw SanctuaryAPIError.server(message: "Enable Sanctuary notifications in phone settings.")
         }
+        let language = LocalizationManager.savedLanguage
         for record in records {
             guard self.generation == version else { throw CancellationError() }
+            let content = record.notificationContent(language: language)
             // Preserve unchanged native triggers during quiet refreshes, including near their fire time.
             if let existing = pending.first(where: { $0.identifier == record.notificationID(owner: owner) }),
                let trigger = existing.trigger as? UNCalendarNotificationTrigger,
                trigger.repeats, trigger.dateComponents.hour == record.hour, trigger.dateComponents.minute == record.minute,
                existing.content.title == record.title,
-               existing.content.userInfo["destination"] as? String == "https://mydailysanctuary.com/\(record.kind)/\(record.slug)" { continue }
-            let content = UNMutableNotificationContent()
-            content.title = record.title
-            content.body = "Take a moment to pray in Sanctuary."
-            content.sound = .default
-            content.userInfo = ["destination": "https://mydailysanctuary.com/\(record.kind)/\(record.slug)"]
+               existing.content.body == content.body,
+               existing.content.userInfo["destination"] as? String == content.userInfo["destination"] as? String { continue }
             var components = DateComponents(); components.hour = record.hour; components.minute = record.minute
             try await center.add(UNNotificationRequest(identifier: record.notificationID(owner: owner), content: content,
                 trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: true)))
@@ -166,31 +178,56 @@ struct ContentReminderButton: View {
     let slug: String
     let title: String
     var compact = false
+    var actionRow = false
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var accountStore: AccountSessionStore
     @ObservedObject private var reminders = AccountReminders.shared
     @State private var accountRequired = false
     @State private var showing = false
-    @State private var time = Date(timeIntervalSince1970: 8 * 3600)
-    @State private var saving = false
-    @State private var loadingTime = false
-    @State private var problem: String?
     private var record: AccountContentReminder? { reminders.items.first { $0.kind == kind && $0.slug == slug } }
 
     var body: some View {
         Button {
             if accountStore.isAuthenticated { showing = true } else { accountRequired = true }
         } label: {
+            if actionRow {
+                DetailActionLabel(symbol: record != nil ? "bell.badge.fill" : "bell",
+                                  caption: localization.t(record != nil ? "action.reminderSet" : "action.remind"),
+                                  active: record != nil)
+            } else {
             Label(localization.t(record != nil ? "itemReminder.edit" : "itemReminder.add"), systemImage: compact ? "pencil" : (record != nil ? "bell.badge.fill" : "bell"))
                 .labelStyle(ReminderButtonLabelStyle(compact: compact))
                 .font(AppTheme.rounded(16, weight: .semibold)).foregroundStyle(.white)
                 .padding(.horizontal, 18).padding(.vertical, 12)
                 .background(AppTheme.cardBackgroundSoft, in: Capsule())
                 .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1))
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(localization.t(record != nil ? "itemReminder.edit" : "itemReminder.add"))
         .accountRequiredPrompt(isPresented: $accountRequired, onAuthenticated: { showing = true })
+        .modifier(ContentReminderEditor(kind: kind, slug: slug, title: title, showing: $showing))
+    }
+}
+
+/// Shared by detail-page buttons and the Scheduled reminders overflow menu.
+struct ContentReminderEditor: ViewModifier {
+    let kind: String
+    let slug: String
+    let title: String
+    @Binding var showing: Bool
+    var allowsRemoval = true
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var accountStore: AccountSessionStore
+    @ObservedObject private var reminders = AccountReminders.shared
+    @State private var time = Date(timeIntervalSince1970: 8 * 3600)
+    @State private var saving = false
+    @State private var loadingTime = false
+    @State private var problem: String?
+    private var record: AccountContentReminder? { reminders.items.first { $0.kind == kind && $0.slug == slug } }
+
+    func body(content: Content) -> some View {
+        content
         .onChange(of: accountStore.isAuthenticated) { authenticated in if !authenticated { showing = false } }
         .task { await reminders.refresh(account: accountStore) }
         .onChange(of: showing) { visible in if visible { loadingTime = true; Task {
@@ -215,7 +252,7 @@ struct ContentReminderButton: View {
                             let parts = clock.dateComponents([.hour, .minute], from: time)
                             try await reminders.save(AccountContentReminder(kind: kind, slug: slug, title: title, hour: parts.hour ?? 8, minute: parts.minute ?? 0), account: accountStore)
                         } }
-                        if let record {
+                        if allowsRemoval, let record {
                             ReminderActionButton(title: localization.t("itemReminder.remove"), symbol: "trash", destructive: true) {
                                 mutate { try await reminders.remove(record, account: accountStore) }
                             }

@@ -35,8 +35,14 @@ public final class CalendarMath {
         return sundayOnOrAfter(LocalDate.of(year, 11, 27));
     }
 
+    // U.S. Roman calendar: the Sunday between January 2 and 8, inclusive.
+    public static LocalDate epiphany(int year) {
+        return sundayOnOrAfter(LocalDate.of(year, 1, 2));
+    }
+
     public static LocalDate baptismOfTheLord(int year) {
-        return nextWeekday(LocalDate.of(year, 1, 6), DayOfWeek.SUNDAY, false);
+        LocalDate epiphany = epiphany(year);
+        return epiphany.plusDays(epiphany.getDayOfMonth() >= 7 ? 1 : 7);
     }
 
     public static LocalDate holyFamilyDate(int year) {

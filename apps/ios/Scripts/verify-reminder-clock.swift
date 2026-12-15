@@ -3,7 +3,17 @@ import UserNotifications
 
 @main
 struct ReminderClockChecks {
-    static func main() throws {
+    @MainActor static func main() throws {
+        let fixture = AccountContentReminder(kind: "prayers", slug: "clock-check", title: "QA", hour: 8, minute: 0)
+        for (language, expected): (AppLanguage, String) in [
+            (.en, "Take a moment to pray in Sanctuary."),
+            (.es, "Dedica un momento a orar en Sanctuary."),
+            (.pl, "Znajdź chwilę na modlitwę w Sanctuary.")
+        ] {
+            let content = fixture.notificationContent(language: language)
+            precondition(content.body == expected && content.title == fixture.title)
+            precondition(content.userInfo["destination"] as? String == "https://mydailysanctuary.com/prayers/clock-check")
+        }
         let legacySession = Data(#"{"accessToken":"local","idToken":"local","refreshToken":null,"tokenType":"Bearer","expiresAt":0,"email":"qa@sanctuary.invalid","displayName":"QA"}"#.utf8)
         let restored = try JSONDecoder().decode(AccountSession.self, from: legacySession)
         precondition(restored.accountUserID == nil, "Legacy sessions must not guess an account ID")

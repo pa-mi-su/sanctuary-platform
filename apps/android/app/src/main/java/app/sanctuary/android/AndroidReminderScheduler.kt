@@ -206,9 +206,12 @@ class AndroidReminderScheduler(private val context: Context) {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val content = PendingIntent.getActivity(context, 4402, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val strings = app.sanctuary.android.ui.SanctuaryStrings(app.sanctuary.android.ui.AppLanguage.fromCode(
+            app.sanctuary.android.data.SessionRepository.savedLanguage(context)
+        ))
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher_round).setContentTitle(title)
-            .setContentText("Take a moment to pray in Sanctuary.").setAutoCancel(true).setContentIntent(content).build()
+            .sanctuaryIcons(context).setContentTitle(title)
+            .setContentText(strings.t("itemReminder.notification")).setAutoCancel(true).setContentIntent(content).build()
         try { NotificationManagerCompat.from(context).notify(destination, 4402, notification) } catch (_: SecurityException) {}
     }
 
@@ -237,7 +240,7 @@ class AndroidReminderScheduler(private val context: Context) {
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher_round)
+            .sanctuaryIcons(context)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))

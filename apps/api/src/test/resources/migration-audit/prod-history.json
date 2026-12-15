@@ -1,0 +1,218 @@
+[
+  {
+    "installed_rank": 1,
+    "version": "1",
+    "description": "create platform metadata",
+    "script": "V1__create_platform_metadata.sql",
+    "checksum": 620026218,
+    "success": true
+  },
+  {
+    "installed_rank": 2,
+    "version": "2",
+    "description": "create saints tables",
+    "script": "V2__create_saints_tables.sql",
+    "checksum": 1825350001,
+    "success": true
+  },
+  {
+    "installed_rank": 3,
+    "version": "3",
+    "description": "create prayers tables",
+    "script": "V3__create_prayers_tables.sql",
+    "checksum": -1405823261,
+    "success": true
+  },
+  {
+    "installed_rank": 4,
+    "version": "4",
+    "description": "create novenas tables",
+    "script": "V4__create_novenas_tables.sql",
+    "checksum": -1065848128,
+    "success": true
+  },
+  {
+    "installed_rank": 5,
+    "version": "5",
+    "description": "create user progress tables",
+    "script": "V5__create_user_progress_tables.sql",
+    "checksum": -627112620,
+    "success": true
+  },
+  {
+    "installed_rank": 6,
+    "version": "6",
+    "description": "create users and rekey progress",
+    "script": "V6__create_users_and_rekey_progress.sql",
+    "checksum": -464215671,
+    "success": true
+  },
+  {
+    "installed_rank": 7,
+    "version": "7",
+    "description": "create user preferences and profile fields",
+    "script": "V7__create_user_preferences_and_profile_fields.sql",
+    "checksum": -189100898,
+    "success": true
+  },
+  {
+    "installed_rank": 8,
+    "version": "8",
+    "description": "create user activity events",
+    "script": "V8__create_user_activity_events.sql",
+    "checksum": 1806987228,
+    "success": true
+  },
+  {
+    "installed_rank": 9,
+    "version": "9",
+    "description": "add user name fields",
+    "script": "V9__add_user_name_fields.sql",
+    "checksum": -42548208,
+    "success": true
+  },
+  {
+    "installed_rank": 10,
+    "version": "10",
+    "description": "fix liturgical novena serving rules",
+    "script": "V10__fix_liturgical_novena_serving_rules.sql",
+    "checksum": 2055778104,
+    "success": true
+  },
+  {
+    "installed_rank": 11,
+    "version": "11",
+    "description": "add missing november saint",
+    "script": "V11__add_missing_november_saint.sql",
+    "checksum": -881891088,
+    "success": true
+  },
+  {
+    "installed_rank": 12,
+    "version": "12",
+    "description": "constrain liturgical serving rules",
+    "script": "V12__constrain_liturgical_serving_rules.sql",
+    "checksum": -1012930777,
+    "success": true
+  },
+  {
+    "installed_rank": 13,
+    "version": "13",
+    "description": "create deleted user accounts",
+    "script": "V13__create_deleted_user_accounts.sql",
+    "checksum": -625401755,
+    "success": true
+  },
+  {
+    "installed_rank": 14,
+    "version": "14",
+    "description": "create global intention links",
+    "script": "V14__create_global_intention_links.sql",
+    "checksum": -1248808735,
+    "success": true
+  },
+  {
+    "installed_rank": 15,
+    "version": "15",
+    "description": "create global patronage links",
+    "script": "V15__create_global_patronage_links.sql",
+    "checksum": 77575858,
+    "success": true
+  },
+  {
+    "installed_rank": 16,
+    "version": "16",
+    "description": "create news cms",
+    "script": "V16__create_news_cms.sql",
+    "checksum": -3840304,
+    "success": true
+  },
+  {
+    "installed_rank": 17,
+    "version": "17",
+    "description": "create news mfa sessions",
+    "script": "V17__create_news_mfa_sessions.sql",
+    "checksum": -1370833379,
+    "success": true
+  },
+  {
+    "installed_rank": 18,
+    "version": "18",
+    "description": "news placement and trash",
+    "script": "V18__news_placement_and_trash.sql",
+    "checksum": -1703414282,
+    "success": true
+  },
+  {
+    "installed_rank": 19,
+    "version": "19",
+    "description": "harden news auth",
+    "script": "V19__harden_news_auth.sql",
+    "checksum": -862712847,
+    "success": true
+  },
+  {
+    "installed_rank": 20,
+    "version": "20",
+    "description": "content admin",
+    "script": "V20__content_admin.sql",
+    "checksum": 498944745,
+    "success": true
+  },
+  {
+    "installed_rank": 21,
+    "version": "21",
+    "description": "admin user activity",
+    "script": "V21__admin_user_activity.sql",
+    "checksum": -2122991116,
+    "success": true
+  },
+  {
+    "installed_rank": 22,
+    "version": "22",
+    "description": "admin media and directory",
+    "script": "V22__admin_media_and_directory.sql",
+    "checksum": -105186309,
+    "success": true
+  },
+  {
+    "installed_rank": 23,
+    "version": "23",
+    "description": "push messaging",
+    "script": "V23__push_messaging.sql",
+    "checksum": -560620151,
+    "success": true
+  },
+  {
+    "installed_rank": 24,
+    "version": "24",
+    "description": "anonymous push installations",
+    "script": "V24__anonymous_push_installations.sql",
+    "checksum": 1570809111,
+    "success": true
+  },
+  {
+    "installed_rank": 25,
+    "version": "25",
+    "description": "hide cleared push history",
+    "script": "V25__hide_cleared_push_history.sql",
+    "checksum": 2000935178,
+    "success": true
+  },
+  {
+    "installed_rank": 26,
+    "version": "26",
+    "description": "announcement inbox",
+    "script": "V26__announcement_inbox.sql",
+    "checksum": -642660837,
+    "success": true
+  },
+  {
+    "installed_rank": 27,
+    "version": "27",
+    "description": "account content reminders",
+    "script": "V27__account_content_reminders.sql",
+    "checksum": 564568729,
+    "success": true
+  }
+]

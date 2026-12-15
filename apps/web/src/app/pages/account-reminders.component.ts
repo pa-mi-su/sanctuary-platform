@@ -15,7 +15,7 @@ interface Reminder {
   selector: 'app-account-reminders',
   standalone: true,
   imports: [FormsModule],
-  template: ` <section class="panel-card glass-subtle">
+  template: ` <section class="panel-card">
     <h3>
       {{ t('Scheduled reminders', 'Recordatorios programados', 'Zaplanowane przypomnienia') }}
     </h3>
@@ -88,9 +88,7 @@ interface Reminder {
       margin-bottom: 1rem;
     }
     .panel-card {
-      padding: 1.2rem;
-      border: 1px solid #63818e;
-      border-radius: 24px;
+      padding-block: 1.2rem;
     }
     .reminder-row {
       display: flex;
