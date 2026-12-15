@@ -8,6 +8,8 @@ actor NovenaReminderScheduler {
 actor ProgressRepositoryDouble: UserProgressRepository {
     private var calls = 0
     private var upserts = 0
+    private var removals = 0
+    private var stored: [UserNovenaCommitment]?
     private var fail = false
     private var saveGate: CheckedContinuation<Void, Never>?
     private var stopGate: CheckedContinuation<Void, Never>?
@@ -16,6 +18,7 @@ actor ProgressRepositoryDouble: UserProgressRepository {
     func setFailure(_ value: Bool) { fail = value }
     func count() -> Int { calls }
     func upsertCount() -> Int { upserts }
+    func removalCount() -> Int { removals }
     func waitForSave() async { while saveGate == nil { await Task.yield() } }
     func finishSave() { let gate = saveGate; saveGate = nil; gate?.resume() }
     func waitForStop() async { while stopGate == nil { await Task.yield() } }
@@ -23,10 +26,20 @@ actor ProgressRepositoryDouble: UserProgressRepository {
     func listFavorites(userID: String) async throws -> [UserFavorite] { [] }
     func addFavorite(userID: String, itemType: FavoriteItemType, itemID: String) async throws {}
     func removeFavorite(userID: String, itemType: FavoriteItemType, itemID: String) async throws {}
-    func listNovenaCommitments(userID: String) async throws -> [UserNovenaCommitment] { userID == "first" ? [initial] : [] }
-    func upsertNovenaCommitment(_ commitment: UserNovenaCommitment) async throws { upserts += 1 }
+    func listNovenaCommitments(userID: String) async throws -> [UserNovenaCommitment] { userID == "first" ? (stored ?? [initial]) : [] }
+    func upsertNovenaCommitment(_ commitment: UserNovenaCommitment) async throws {
+        upserts += 1
+        if commitment.status == .completed {
+            await withCheckedContinuation { saveGate = $0 }
+            if fail { throw URLError(.notConnectedToInternet) }
+        }
+        stored = [commitment]
+    }
     func removeNovenaCommitment(userID: String, novenaID: String) async throws {
+        removals += 1
         await withCheckedContinuation { stopGate = $0 }
+        if fail { throw URLError(.notConnectedToInternet) }
+        stored = []
     }
     func completeNovenaDay(userID: String, novenaID: String, day: Int, completedAt: Date) async throws -> UserNovenaCommitment {
         calls += 1
@@ -75,8 +88,23 @@ actor ProgressRepositoryDouble: UserProgressRepository {
         precondition(store.commitments.first?.status == .completed, "Final day must complete the novena")
         precondition(store.actionError == nil, "Successful retry must clear the old error")
 
-        await store.setAuthenticatedUser(id:"second")
-        await store.setAuthenticatedUser(id:"first")
+        // Regress the actual failure: stop immediately after final completion, without reloading.
+        await repository.setFailure(true)
+        let failedReset = Task { await store.stopNovena(novenaID:"novena") }
+        await repository.waitForStop(); await repository.finishStop(); await failedReset.value
+        precondition(store.commitments.first?.status == .completed, "Failed reset must preserve completed state for retry")
+        await repository.setFailure(false)
+        let reset = Task { await store.stopNovena(novenaID:"novena") }
+        await repository.waitForStop()
+        precondition(store.commitments.first?.status == .completed, "Keep full progress visible until reset succeeds")
+        await store.stopNovena(novenaID:"novena")
+        await repository.finishStop(); await reset.value
+        let removals = await repository.removalCount()
+        precondition(removals == 2, "Each reset attempt must delete once; double tap cannot duplicate it")
+        precondition(store.commitments.isEmpty, "Done must clear completed progress")
+        await store.startNovena(novenaID:"novena")
+        precondition(store.activeCommitment(for:"novena")?.currentDay == 1, "Completed cycle must be restartable at day one")
+        precondition(store.activeCommitment(for:"novena")?.completedDays == [], "A fresh cycle must not retain completed days")
         let beforeStop = await repository.upsertCount()
         let stop = Task { await store.stopNovena(novenaID:"novena") }
         await repository.waitForStop()
@@ -85,6 +113,6 @@ actor ProgressRepositoryDouble: UserProgressRepository {
         await repository.finishStop(); await stop.value
         let afterStop = await repository.upsertCount()
         precondition(beforeStop == afterStop, "Start must not race an in-flight stop")
-        print("Progress feedback: immediate update, double-tap protection, rollback, account isolation and start/stop ordering passed")
+        print("Progress feedback: completion/reset/restart, reset failure and retry, immediate update, double-tap protection, rollback, account isolation and start/stop ordering passed")
     }
 }

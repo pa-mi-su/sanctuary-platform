@@ -4,11 +4,11 @@ import UserNotifications
 struct MeView: View {
     let environment: AppEnvironment
     @Environment(\.dismiss) private var dismiss
-    var settingsMode = false
+    let settingsMode: Bool
+    let accountAccessRequest: AccountAccessRequest?
+    @State private var accountLanding: Bool
     @State private var showSettings = false
     @State private var settingsSection: String?
-    @State private var showInbox = false
-    @StateObject private var inbox = AnnouncementInboxStore()
     @State private var showLanguagePicker = false
     @ObservedObject private var push = PushNotifications.shared
     @EnvironmentObject private var localization: LocalizationManager
@@ -20,6 +20,20 @@ struct MeView: View {
     @State private var prayerDetailsByID: [String: Prayer] = [:]
     @State private var isShowingDeleteAccountConfirmation = false
     @State private var isDeletingAccount = false
+    @State private var libraryFilter: FavoriteItemType?
+    @State private var showAllFavorites = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    init(
+        environment: AppEnvironment,
+        settingsMode: Bool = false,
+        accountAccessRequest: AccountAccessRequest? = nil
+    ) {
+        self.environment = environment
+        self.settingsMode = settingsMode
+        self.accountAccessRequest = accountAccessRequest
+        _accountLanding = State(initialValue: accountAccessRequest == nil)
+    }
 
     var body: some View {
         if settingsMode { page }
@@ -29,14 +43,12 @@ struct MeView: View {
                     .navigationDestination(isPresented: $showSettings) {
                         MeView(environment: environment, settingsMode: true).toolbar(.hidden, for: .tabBar).toolbar(.hidden, for: .navigationBar)
                     }
-                    .navigationDestination(isPresented: $showInbox) {
-                        AnnouncementInboxView(environment: environment, store: inbox) { url in
-                            showInbox = false
-                            PushNotifications.shared.destination = url
-                        }.toolbar(.hidden, for: .tabBar).toolbar(.hidden, for: .navigationBar)
-                    }
                     .toolbar(.hidden, for: .navigationBar)
             }
+            // The outgoing page can retain its old height while the shell removes
+            // the bottom bar. Paint behind both navigation transition snapshots.
+            .background(AppTheme.gradientBottom.ignoresSafeArea())
+            .preference(key: SanctuaryBottomBarHiddenKey.self, value: showSettings)
         }
     }
 
@@ -49,8 +61,7 @@ struct MeView: View {
                 .foregroundStyle(AppTheme.tabActive)
         }
         .foregroundStyle(.white).padding(16).frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-        .background(AppTheme.cardBackgroundSoft, in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(AppTheme.tabBorder, lineWidth: 1))
+
         .contentShape(RoundedRectangle(cornerRadius: 18))
     }
 
@@ -78,20 +89,18 @@ struct MeView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if !settingsMode {
                         HStack {
-                            headerAction(localization.t("inbox.title"), icon: "bell.fill", unread: inbox.unread) { showInbox = true }
-                            Spacer()
                             if accountStore.isAuthenticated {
                                 HStack(spacing: 10) {
                                     SanctuaryHaloAvatar().frame(width: 44, height: 44)
-                                    Text(resolvedDisplayName).font(AppTheme.rounded(24, weight: .bold)).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
-                                }.padding(.horizontal, 10)
+                                    Text(resolvedFirstName).font(AppTheme.rounded(28, weight: .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.75)
+                                }
                             } else { Text(localization.t("tab.me")).font(AppTheme.rounded(32, weight: .bold)).foregroundStyle(.white) }
                             Spacer()
                             headerAction(localization.t("settings.title"), icon: "gearshape.fill") { showSettings = true }
                         }
                     }
-                    if !settingsMode && !accountStore.isAuthenticated {
-                        SanctuaryHaloAvatar().frame(width: 112, height: 112).frame(maxWidth: .infinity).padding(.vertical, 12)
+                    if !settingsMode && !accountStore.isAuthenticated && accountLanding {
+                        SanctuaryHaloAvatar().frame(width: 88, height: 88).frame(maxWidth: .infinity).padding(.vertical, 12)
                     }
                     if settingsMode {
                         Button { if settingsSection != nil { settingsSection = nil } else { dismiss() } } label: {
@@ -131,7 +140,7 @@ struct MeView: View {
                                         }
                                         Spacer(minLength: 0)
                                         Image(systemName: "chevron.right").foregroundStyle(AppTheme.tabActive)
-                                    }.padding(18).frame(maxWidth: .infinity, alignment: .leading).appGlassCard(cornerRadius: 20)
+                                    }.padding(.vertical, 14).frame(maxWidth: .infinity, alignment: .leading)
                                 }.buttonStyle(.plain)
                             } else { settingsRow("settings.account") { settingsSection = "settings.account" } }
                             ForEach(["settings.general", "notifications.title", "settings.support"], id: \.self) { section in
@@ -145,14 +154,15 @@ struct MeView: View {
                                 .font(AppTheme.rounded(14, weight: .medium)).foregroundStyle(AppTheme.subtitleText).frame(maxWidth: .infinity).padding()
                         }
                     } else if accountStore.isAuthenticated {
-                        ScheduledRemindersCard(environment: environment)
                         inProgressCard
-                        completedNovenasCard
-                        favoriteNovenasCard
-                        favoriteSaintsCard
-                        favoritePrayersCard
+                        favoritesLibrary
+                        ScheduledRemindersCard(environment: environment)
                     } else {
-                        AccountAccessView()
+                        AccountAccessView(
+                            startAtRegistration: accountAccessRequest?.destination == .register,
+                            startAtLogin: accountAccessRequest?.destination == .login,
+                            onLandingChange: { accountLanding = $0 }
+                        )
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -161,17 +171,14 @@ struct MeView: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
+        .leftEdgeSwipeBack(enabled: settingsMode) { if settingsSection != nil { settingsSection = nil } else { dismiss() } }
         .sheet(isPresented: $showLanguagePicker) {
             LanguagePickerSheet()
                 .presentationDetents([.height(370), .large])
                 .presentationDragIndicator(.visible)
         }
-        .task(id: accountStore.profile?.userID) { if !settingsMode { await refreshInbox() } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-            Task { await accountStore.syncPushDevice(); if !settingsMode { await refreshInbox() } }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .announcementInboxChanged)) { _ in
-            if !settingsMode { Task { await refreshInbox() } }
+            Task { await accountStore.syncPushDevice() }
         }
         .task {
             if accountStore.isAuthenticated {
@@ -279,10 +286,6 @@ struct MeView: View {
         .buttonStyle(.plain)
     }
 
-    private func refreshInbox() async {
-        await inbox.load(api: environment.apiClient, token: await accountStore.authorizationToken())
-    }
-
     private var accountHeader: some View {
         VStack(alignment: .leading, spacing: 14) {
             if !settingsMode {
@@ -341,99 +344,166 @@ struct MeView: View {
                 .buttonStyle(SecondaryPillButtonStyle())
                 }
             }
-            .padding(18)
+            .padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .appGlassCard(cornerRadius: 24)
+
         }
     }
 
     private var inProgressCard: some View {
-        MeCard(title: localization.t("me.inProgress")) {
+        VStack(alignment: .leading, spacing: 12) {
+            libraryHeading(localization.t("me.inProgress"), count: progressStore.activeCommitments.count)
             if progressStore.activeCommitments.isEmpty {
                 Text(localization.t("me.noneInProgress"))
-                    .font(AppTheme.rounded(16, weight: .medium))
-                    .foregroundStyle(AppTheme.cardText.opacity(0.85))
+                    .font(AppTheme.rounded(15, weight: .medium))
+                    .foregroundStyle(AppTheme.subtitleText)
             } else {
-                VStack(spacing: 10) {
-                    ForEach(progressStore.activeCommitments, id: \.novenaID) { commitment in
-                        let title = novenaTitle(for: commitment.novenaID)
-                        let total = novenaDuration(for: commitment.novenaID)
-                        let dayLabel = "Day \(min(commitment.currentDay, total)) of \(total)"
-                        accountLinkedRow(title: title, subtitle: dayLabel) {
-                            selectedRoute = .novena(id: commitment.novenaID)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private var favoriteNovenasCard: some View {
-        MeCard(title: localization.t("me.favoriteNovenas")) {
-            if favoriteNovenas.isEmpty {
-                Text(localization.t("me.noneFavoriteNovenas"))
-                    .font(AppTheme.rounded(16, weight: .medium))
-                    .foregroundStyle(AppTheme.cardText.opacity(0.85))
-            } else {
-                VStack(spacing: 10) {
-                    ForEach(favoriteNovenas, id: \.itemID) { favorite in
-                        accountLinkedRow(title: novenaTitle(for: favorite.itemID), subtitle: nil) {
-                            selectedRoute = .novena(id: favorite.itemID)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private var favoriteSaintsCard: some View {
-        MeCard(title: localization.t("me.favoriteSaints")) {
-            if favoriteSaints.isEmpty {
-                Text(localization.t("me.noneFavoriteSaints"))
-                    .font(AppTheme.rounded(16, weight: .medium))
-                    .foregroundStyle(AppTheme.cardText.opacity(0.85))
-            } else {
-                VStack(spacing: 10) {
-                    ForEach(favoriteSaints, id: \.itemID) { favorite in
-                        accountLinkedRow(title: saintName(for: favorite.itemID), subtitle: nil) {
-                            Task {
-                                await openFavoriteSaint(favorite.itemID)
+                ForEach(progressStore.activeCommitments, id: \.novenaID) { commitment in
+                    let total = novenaDuration(for: commitment.novenaID)
+                    let completed = Set(commitment.completedDays.filter { (1...total).contains($0) }).count
+                    Button { selectedRoute = .novena(id: commitment.novenaID) } label: {
+                        HStack(spacing: 14) {
+                            MeLibraryArtwork(url: novenaDetailsByID[commitment.novenaID]?.imageURL, symbol: "book.closed.fill")
+                                .frame(width: 64, height: 82)
+                            VStack(alignment: .leading, spacing: 7) {
+                                Text(novenaTitle(for: commitment.novenaID))
+                                    .font(AppTheme.rounded(17, weight: .bold)).foregroundStyle(.white)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text("\(localization.t("calendar.day")) \(min(max(1, commitment.currentDay), total)) / \(total)")
+                                    .font(AppTheme.rounded(14, weight: .medium)).foregroundStyle(AppTheme.subtitleText)
+                                ProgressView(value: Double(completed), total: Double(total))
+                                    .tint(AppTheme.tabActive)
+                                    .accessibilityLabel(localization.t("me.completedDays"))
+                                    .accessibilityValue("\(completed) / \(total)")
                             }
+                            Image(systemName: "chevron.right").foregroundStyle(AppTheme.tabActive)
                         }
-                    }
+                        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .overlay(alignment: .bottom) { Divider().allowsHitTesting(false) }
+                    }.buttonStyle(.plain)
                 }
             }
-        }
+        }.padding(.vertical, 8)
     }
 
-    private var favoritePrayersCard: some View {
-        MeCard(title: localization.t("me.favoritePrayers")) {
-            if favoritePrayers.isEmpty {
-                Text(localization.t("me.noneFavoritePrayers"))
-                    .font(AppTheme.rounded(16, weight: .medium))
-                    .foregroundStyle(AppTheme.cardText.opacity(0.85))
+    private var favoritesLibrary: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                libraryHeading(localization.t("me.library"), count: progressStore.favorites.count)
+                Spacer(minLength: 8)
+                if !progressStore.favorites.isEmpty && dynamicTypeSize < .xxxLarge {
+                    Button(localization.t(showAllFavorites ? "me.showShelf" : "me.seeAll")) {
+                        showAllFavorites.toggle()
+                    }
+                    .font(AppTheme.rounded(14, weight: .semibold))
+                    .foregroundStyle(AppTheme.tabActive)
+                    .padding(.vertical, 10)
+                }
+            }
+            if progressStore.favorites.isEmpty {
+                Text(localization.t("me.libraryEmpty"))
+                    .font(AppTheme.rounded(15, weight: .medium)).foregroundStyle(AppTheme.subtitleText)
             } else {
-                VStack(spacing: 10) {
-                    ForEach(favoritePrayers, id: \.itemID) { favorite in
-                        accountLinkedRow(title: prayerTitle(for: favorite.itemID), subtitle: nil) {
-                            Task {
-                                await openFavoritePrayer(favorite.itemID)
-                            }
-                        }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        libraryFilterButton(nil, key: "me.all")
+                        libraryFilterButton(.novena, key: "tab.novenas")
+                        libraryFilterButton(.saint, key: "tab.saints")
+                        libraryFilterButton(.prayer, key: "home.prayers")
                     }
                 }
+                if filteredFavorites.isEmpty {
+                    Text(localization.t("me.libraryCategoryEmpty"))
+                        .font(AppTheme.rounded(15, weight: .medium)).foregroundStyle(AppTheme.subtitleText)
+                } else if showAllFavorites || dynamicTypeSize >= .xxxLarge {
+                    LazyVStack(spacing: 10) {
+                        ForEach(filteredFavorites, id: \.libraryID) { favorite in
+                            favoriteLibraryItem(favorite, asRow: true)
+                        }
+                    }
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(alignment: .top, spacing: 14) {
+                            ForEach(filteredFavorites, id: \.libraryID) { favorite in
+                                favoriteLibraryItem(favorite, asRow: false).frame(width: 164)
+                            }
+                        }.padding(.bottom, 4)
+                    }.id(libraryFilter?.rawValue ?? "all")
+                }
             }
-        }
+        }.padding(.vertical, 8)
     }
 
-    private var completedNovenasCard: some View {
-        MeCard(title: localization.t("me.completed")) {
-            let completed=progressStore.commitments.filter { $0.status == .completed }
-            if completed.isEmpty { Text(localization.t("me.noCompleted")).foregroundStyle(AppTheme.subtitleText) }
-            ForEach(completed,id:\.novenaID) { item in
-                accountLinkedRow(title: novenaTitle(for:item.novenaID), subtitle:nil) { selectedRoute = .novena(id:item.novenaID) }
-            }
+    private var filteredFavorites: [UserFavorite] {
+        progressStore.favorites.filter { libraryFilter == nil || $0.itemType == libraryFilter }
+            .sorted { $0.createdAt > $1.createdAt }
+    }
+
+    private func libraryHeading(_ title: String, count: Int) -> some View {
+        HStack(spacing: 8) {
+            Text(title).font(AppTheme.rounded(24, weight: .bold)).foregroundStyle(.white)
+            Text("\(count)").font(AppTheme.rounded(14, weight: .semibold)).foregroundStyle(AppTheme.subtitleText)
+        }.accessibilityElement(children: .combine)
+    }
+
+    private func libraryFilterButton(_ type: FavoriteItemType?, key: String) -> some View {
+        let count = progressStore.favorites.filter { type == nil || $0.itemType == type }.count
+        return Button { libraryFilter = type } label: {
+            Text("\(localization.t(key)) · \(count)")
+                .font(AppTheme.rounded(14, weight: .semibold))
+                .foregroundStyle(libraryFilter == type ? AppTheme.gradientTop : .white)
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .background(libraryFilter == type ? AppTheme.tabActive : AppTheme.cardBackgroundSoft, in: Capsule())
+        }.buttonStyle(.plain)
+            .accessibilityAddTraits(libraryFilter == type ? .isSelected : [])
+    }
+
+    private func favoriteLibraryItem(_ favorite: UserFavorite, asRow: Bool) -> some View {
+        let title: String
+        let url: URL?
+        let symbol: String
+        let category: String
+        switch favorite.itemType {
+        case .novena:
+            title = novenaTitle(for: favorite.itemID)
+            url = novenaDetailsByID[favorite.itemID]?.imageURL
+            symbol = "book.closed.fill"; category = localization.t("tab.novenas")
+        case .saint:
+            title = saintName(for: favorite.itemID)
+            url = saintDetailsByID[favorite.itemID]?.imageURL
+            symbol = "person.fill"; category = localization.t("tab.saints")
+        case .prayer:
+            title = prayerTitle(for: favorite.itemID)
+            url = prayerDetailsByID[favorite.itemID]?.imageURL
+            symbol = "hands.sparkles.fill"; category = localization.t("home.prayers")
         }
+        return Button {
+            switch favorite.itemType {
+            case .novena: selectedRoute = .novena(id: favorite.itemID)
+            case .saint: Task { await openFavoriteSaint(favorite.itemID) }
+            case .prayer: Task { await openFavoritePrayer(favorite.itemID) }
+            }
+        } label: {
+            if asRow {
+                HStack(spacing: 14) {
+                    MeLibraryArtwork(url: url, symbol: symbol).frame(width: 56, height: 70)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(title).font(AppTheme.rounded(16, weight: .semibold)).foregroundStyle(.white)
+                        Text(category).font(AppTheme.rounded(13, weight: .medium)).foregroundStyle(AppTheme.subtitleText)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right").foregroundStyle(AppTheme.tabActive)
+                }.padding(12).contentShape(Rectangle())
+                    .overlay(alignment: .bottom) { Divider().allowsHitTesting(false) }
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    MeLibraryArtwork(url: url, symbol: symbol).frame(height: 120)
+                    Text(title).font(AppTheme.rounded(16, weight: .bold)).foregroundStyle(.white)
+                        .lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(category).font(AppTheme.rounded(13, weight: .medium)).foregroundStyle(AppTheme.subtitleText)
+                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }
+        }.buttonStyle(.plain)
     }
 
     private var deleteAccountCard: some View {
@@ -460,37 +530,6 @@ struct MeView: View {
                 .disabled(isDeletingAccount || accountStore.status == .loading)
             }
         }
-    }
-
-    private func accountLinkedRow(title: String, subtitle: String?, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .font(.system(size: 16, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
-                    if let subtitle, !subtitle.isEmpty {
-                        Text(subtitle)
-                            .font(AppTheme.rounded(13, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.82))
-                    }
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.9))
-            }
-            .padding(.vertical, 12)
-            .padding(.horizontal, 14)
-            .background(AppTheme.cardBackgroundSoft)
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        }
-        .buttonStyle(.plain)
     }
 
     private func reminderToggleRow(title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
@@ -554,6 +593,11 @@ struct MeView: View {
 
     private var favoritePrayers: [UserFavorite] {
         progressStore.favorites(for: .prayer)
+    }
+
+    private var resolvedFirstName: String {
+        firstNameForHeader([accountStore.profile?.firstName, accountStore.profile?.displayName,
+                            accountStore.session?.displayName]) ?? localization.t("tab.me")
     }
 
     private var resolvedDisplayName: String {
@@ -828,12 +872,11 @@ private struct MeCard<Content: View>: View {
                     .font(AppTheme.rounded(18, weight: .medium))
                     .foregroundStyle(AppTheme.cardText.opacity(0.84))
             }
-            Divider().background(AppTheme.cardText.opacity(0.25))
             content
         }
-        .padding(16)
+        .padding(.vertical, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .appGlassCard(cornerRadius: 24)
+
     }
 }
 
@@ -915,12 +958,17 @@ private struct ScheduledRemindersCard: View {
     @EnvironmentObject private var accountStore: AccountSessionStore
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var reminders = AccountReminders.shared
-    @State private var confirmingClear = false
     @State private var visible = false
     @State private var problem: String?
     var body: some View {
-        MeCard(title: localization.t("reminders.manage.title")) {
-            VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Text(localization.t("reminders.manage.title"))
+                    .font(AppTheme.rounded(24, weight: .bold)).foregroundStyle(.white)
+                Text("\(reminders.items.count)")
+                    .font(AppTheme.rounded(14, weight: .semibold)).foregroundStyle(AppTheme.subtitleText)
+            }.accessibilityElement(children: .combine)
+            VStack(alignment: .leading, spacing: 12) {
                 if reminders.legacyNotice {
                     Text(localization.t("reminders.manage.legacy")).foregroundStyle(AppTheme.subtitleText)
                     Button(localization.t("common.close")) { reminders.dismissLegacyNotice() }
@@ -929,27 +977,10 @@ private struct ScheduledRemindersCard: View {
                 if reminders.items.isEmpty {
                     Label(localization.t("reminders.manage.empty"), systemImage: "bell.slash").foregroundStyle(AppTheme.subtitleText).padding(.vertical, 12)
                 }
-                ForEach(reminders.items) { record in
-                    HStack(spacing: 12) {
-                        Button { open(record) } label: {
-                            AsyncImage(url: images[record.id]) { image in image.resizable().scaledToFill() } placeholder: {
-                                Image(systemName: "book.closed.fill").foregroundStyle(AppTheme.tabActive)
-                            }.frame(width: 56, height: 64).background(AppTheme.cardBackgroundSoft).clipShape(RoundedRectangle(cornerRadius: 12))
-                        }.buttonStyle(.plain).accessibilityLabel(record.title)
-                        VStack(alignment: .leading, spacing: 5) {
-                            Button { open(record) } label: { Text(record.title) }.buttonStyle(.plain).font(AppTheme.rounded(16, weight: .semibold)).foregroundStyle(.white)
-                            Text(localization.t("reminders.manage.daily") + " · " + record.formattedTime)
-                                .font(AppTheme.rounded(13, weight: .medium)).foregroundStyle(AppTheme.subtitleText)
-                        }
-                        Spacer(minLength: 0)
-                        ContentReminderButton(kind: record.kind, slug: record.slug, title: record.title, compact: true)
-                        Button(role: .destructive) { mutate { try await reminders.remove(record, account: accountStore) } } label: {
-                            Image(systemName: "trash").frame(width: 44, height: 44).foregroundStyle(Color(red: 1, green: 0.65, blue: 0.65))
-                        }.accessibilityLabel(localization.t("itemReminder.remove") + ": " + record.title)
-                    }.padding(12).background(AppTheme.cardBackgroundSoft, in: RoundedRectangle(cornerRadius: 16))
-                }
-                if !reminders.items.isEmpty {
-                    ReminderActionButton(title: localization.t("reminders.manage.clear"), symbol: "trash", destructive: true) { confirmingClear = true }
+                ForEach(reminders.items.sorted { ($0.hour, $0.minute, $0.title) < ($1.hour, $1.minute, $1.title) }) { record in
+                    ScheduledReminderRow(record: record, imageURL: images[record.id],
+                        onOpen: { open(record) },
+                        onRemove: { mutate { try await reminders.remove(record, account: accountStore) } })
                 }
             }.disabled(reminders.updating)
         }
@@ -970,9 +1001,7 @@ private struct ScheduledRemindersCard: View {
                 else { images[record.id] = try? await environment.contentRepository.fetchPrayer(slug: record.slug, locale: locale)?.imageURL }
             }
         }
-        .confirmationDialog(localization.t("reminders.manage.confirm"), isPresented: $confirmingClear, titleVisibility: .visible) {
-            Button(localization.t("reminders.manage.clear"), role: .destructive) { mutate { try await reminders.clear(account: accountStore) } }
-        } message: { Text(localization.t("reminders.manage.body")) }
+
     }
     private func open(_ record: AccountContentReminder) {
         PushNotifications.shared.destination = URL(string: "https://mydailysanctuary.com/\(record.kind)/\(record.slug)")
@@ -980,6 +1009,59 @@ private struct ScheduledRemindersCard: View {
     private func mutate(_ action: @escaping () async throws -> Void) {
         Task { @MainActor in
             do { try await action(); problem = nil } catch { problem = error.localizedDescription }
+        }
+    }
+}
+
+private struct ScheduledReminderRow: View {
+    let record: AccountContentReminder
+    let imageURL: URL?
+    let onOpen: () -> Void
+    let onRemove: () -> Void
+    @EnvironmentObject private var localization: LocalizationManager
+    @State private var showingEditor = false
+    @State private var confirmingRemoval = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: onOpen) {
+                HStack(spacing: 13) {
+                    MeLibraryArtwork(url: imageURL, symbol: "book.closed.fill")
+                        .frame(width: 56, height: 68)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(record.title).font(AppTheme.rounded(16, weight: .semibold))
+                            .foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
+                        Label(record.formattedTime, systemImage: "clock")
+                            .font(AppTheme.rounded(14, weight: .semibold)).foregroundStyle(AppTheme.tabActive)
+                        Text(localization.t("reminders.manage.daily"))
+                            .font(AppTheme.rounded(13, weight: .medium)).foregroundStyle(AppTheme.subtitleText)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            Menu {
+                Button { showingEditor = true } label: {
+                    Label(localization.t("itemReminder.edit"), systemImage: "clock")
+                }
+                Button(role: .destructive) { confirmingRemoval = true } label: {
+                    Label(localization.t("itemReminder.remove"), systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: "ellipsis").font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(AppTheme.tabActive).frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(localization.t("reminders.manage.actions") + ": " + record.title)
+        }
+        .padding(13).frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottom) { Divider().allowsHitTesting(false) }
+        .modifier(ContentReminderEditor(kind: record.kind, slug: record.slug, title: record.title,
+                                       showing: $showingEditor, allowsRemoval: false))
+        .confirmationDialog(localization.t("reminders.manage.removeConfirm"),
+                            isPresented: $confirmingRemoval, titleVisibility: .visible) {
+            Button(localization.t("itemReminder.remove"), role: .destructive, action: onRemove)
+            Button(localization.t("common.cancel"), role: .cancel) {}
+        } message: {
+            Text(record.title + "\n" + localization.t("reminders.manage.removeBody"))
         }
     }
 }
@@ -1005,5 +1087,32 @@ private struct SanctuaryHaloAvatar: View {
                 }.stroke(Color(red: 230/255, green: 197/255, blue: 117/255), style: StrokeStyle(lineWidth: w * 0.025, lineCap: .round))
             }
         }.accessibilityHidden(true)
+    }
+}
+
+private extension UserFavorite {
+    var libraryID: String { "\(itemType.rawValue):\(itemID)" }
+}
+
+private struct MeLibraryArtwork: View {
+    let url: URL?
+    let symbol: String
+
+    var body: some View {
+        GeometryReader { geometry in
+            AsyncImage(url: url) { phase in
+                if case .success(let image) = phase {
+                    image.resizable().scaledToFill()
+                } else {
+                    ZStack {
+                        LinearGradient(colors: [AppTheme.cardBackgroundSoft, AppTheme.gradientTop],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                        Image(systemName: symbol).font(.system(size: 26, weight: .medium))
+                            .foregroundStyle(AppTheme.tabActive)
+                    }
+                }
+            }.frame(width: geometry.size.width, height: geometry.size.height).clipped()
+        }.clipShape(RoundedRectangle(cornerRadius: 14))
+            .accessibilityHidden(true)
     }
 }

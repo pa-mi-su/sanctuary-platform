@@ -22,7 +22,10 @@ public class SaintContentService {
     private final SaintContentRepository repository;
     private final ContentRequestValidator validator;
 
-    public SaintContentService(SaintContentRepository repository, ContentRequestValidator validator) {
+    private final DatedSaintCalendar calendar;
+
+    public SaintContentService(SaintContentRepository repository, ContentRequestValidator validator, DatedSaintCalendar calendar) {
+        this.calendar = calendar;
         this.repository = repository;
         this.validator = validator;
     }
@@ -45,7 +48,8 @@ public class SaintContentService {
         while (!cursor.isAfter(end)) {
             response.add(new SaintDateGroupDto(
                 cursor,
-                repository.findByFeastDay(cursor.getMonthValue(), cursor.getDayOfMonth(), supportedLanguage)
+                calendar.entries(cursor, supportedLanguage, day -> repository.findByFeastDay(day.getMonthValue(), day.getDayOfMonth(), supportedLanguage),
+                    day -> repository.findByFeastDay(day.getMonthValue(), day.getDayOfMonth(), SupportedLanguage.EN))
             ));
             cursor = cursor.plusDays(1);
         }

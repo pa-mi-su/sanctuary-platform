@@ -1,6 +1,6 @@
 import { Component, input, output } from '@angular/core';
 
-type AppTab = 'home' | 'novenas' | 'intentions' | 'patronage' | 'liturgical' | 'saints' | 'prayers' | 'rosaries' | 'me';
+type AppTab = 'home' | 'novenas' | 'intentions' | 'patronage' | 'saints' | 'prayers' | 'rosaries' | 'me';
 
 @Component({
   selector: 'app-mobile-nav',
@@ -15,10 +15,6 @@ type AppTab = 'home' | 'novenas' | 'intentions' | 'patronage' | 'liturgical' | '
       <button class="tab" [class.active]="currentTab() === 'novenas'" type="button" (click)="navigate.emit('novenas')">
         <span class="tab-icon">☰</span>
         <span>Novenas</span>
-      </button>
-      <button class="tab" [class.active]="currentTab() === 'liturgical'" type="button" (click)="navigate.emit('liturgical')">
-        <span class="tab-icon">▦</span>
-        <span>Liturgical</span>
       </button>
       <button class="tab" [class.active]="currentTab() === 'saints'" type="button" (click)="navigate.emit('saints')">
         <span class="tab-icon">♁</span>

@@ -41,15 +41,24 @@ export class AnnouncementInboxService {
   );
   unread = computed(() => this.visible().some((x) => !this.state().readIds.includes(x.id)));
   constructor() {
-    effect(() => {
-      const status = this.auth.state().status;
-      void this.load(false, status === 'authenticated');
-    });
+    effect(() => { void this.load(); });
     const refresh = () => {
       if (!document.hidden && !this.busy()) void this.load();
     };
     window.addEventListener('focus', refresh);
     inject(DestroyRef).onDestroy(() => window.removeEventListener('focus', refresh));
+  }
+
+  // Existing web installations can still import receipts created before sign-in was required.
+  private readLegacyState(key: string): InboxState | null {
+    try {
+      const value = JSON.parse(localStorage.getItem(key) || 'null');
+      if (value && Array.isArray(value.readIds) && Array.isArray(value.clearedIds) &&
+          value.readIds.every((id: unknown) => typeof id === 'string') &&
+          value.clearedIds.every((id: unknown) => typeof id === 'string') &&
+          Number.isFinite(value.clearedBefore)) return value;
+    } catch {}
+    return null;
   }
 
   private request<T>(method: string, path: string, body?: unknown) {
@@ -59,9 +68,21 @@ export class AnnouncementInboxService {
         .pipe(timeout(15000)),
     );
   }
-  async load(next = false, member = this.auth.state().status === 'authenticated') {
+  async load(next = false) {
+    const account = this.auth.state();
     const generation = ++this.generation;
-    const freshInstallation = localStorage.getItem(this.baselineKey) === null && localStorage.getItem(this.key) === null;
+    if (account.status !== 'authenticated') {
+      this.items.set([]);
+      this.state.set(empty());
+      this.more.set(false);
+      this.busy.set(false);
+      this.error.set('');
+      this.undo.set(null);
+      this.page = 0;
+      return;
+    }
+    const isCurrent = () => generation === this.generation &&
+      this.auth.state().status === 'authenticated' && this.auth.state().email === account.email;
     this.busy.set(true);
     this.error.set('');
     try {
@@ -69,61 +90,38 @@ export class AnnouncementInboxService {
         this.items.set([]);
         this.state.set(empty());
         this.page = 0;
+        this.more.set(false);
         this.undo.set(null);
-        if (member) {
-          const pendingKey = this.key + ':pending:' + this.auth.state().email;
-          let guest: InboxState | null = null;
-          try {
-            const fresh = JSON.parse(localStorage.getItem(this.key) || 'null') as InboxState | null;
-            const prior = JSON.parse(
-              localStorage.getItem(pendingKey) || 'null',
-            ) as InboxState | null;
-            guest = fresh
-              ? {
-                  readIds: [...new Set([...(prior?.readIds || []), ...fresh.readIds])],
-                  clearedIds: [...new Set([...(prior?.clearedIds || []), ...fresh.clearedIds])],
-                  clearedBefore: Math.max(prior?.clearedBefore || 0, fresh.clearedBefore),
-                }
-              : prior;
-            if (guest) localStorage.setItem(pendingKey, JSON.stringify(guest));
-            localStorage.removeItem(this.key);
-          } catch {}
-          const hasGuest =
-            guest && (guest.readIds?.length || guest.clearedIds?.length || guest.clearedBefore > 0);
-          const loaded = hasGuest
-            ? await this.request<InboxState>('POST', '/me/announcements/guest', guest)
-            : await this.request<InboxState>('GET', '/me/announcements');
-          if (generation === this.generation && hasGuest) localStorage.removeItem(pendingKey);
-          if (generation !== this.generation) return;
-          this.state.set(this.displayState(loaded));
-        } else {
-          try {
-            const stored = JSON.parse(localStorage.getItem(this.key) || 'null');
-            this.state.set(
-              stored &&
-                Array.isArray(stored.readIds) &&
-                stored.readIds.every((id: unknown) => typeof id === 'string') &&
-                Array.isArray(stored.clearedIds) &&
-                stored.clearedIds.every((id: unknown) => typeof id === 'string') &&
-                Number.isFinite(stored.clearedBefore)
-                ? stored
-                : empty(),
-            );
-          } catch {
-            this.state.set(empty());
-          }
-        }
+        const pendingKey = this.key + ':pending:' + account.email;
+        let guest: InboxState | null = null;
+        try {
+          const fresh = this.readLegacyState(this.key);
+          const prior = this.readLegacyState(pendingKey);
+          guest = fresh
+            ? {
+                readIds: [...new Set([...(prior?.readIds || []), ...fresh.readIds])],
+                clearedIds: [...new Set([...(prior?.clearedIds || []), ...fresh.clearedIds])],
+                clearedBefore: Math.max(prior?.clearedBefore || 0, fresh.clearedBefore),
+              }
+            : prior;
+          if (guest) localStorage.setItem(pendingKey, JSON.stringify(guest));
+          localStorage.removeItem(this.key);
+        } catch {}
+        const hasGuest =
+          guest && (guest.readIds?.length || guest.clearedIds?.length || guest.clearedBefore > 0);
+        const loaded = hasGuest
+          ? await this.request<InboxState>('POST', '/me/announcements/guest', guest)
+          : await this.request<InboxState>('GET', '/me/announcements');
+        if (isCurrent() && hasGuest) localStorage.removeItem(pendingKey);
+        if (!isCurrent()) return;
+        this.state.set(this.displayState(loaded));
       }
       const page = next ? this.page + 1 : 0;
       const feed = await this.request<{ items: Announcement[]; hasMore: boolean }>(
         'GET',
         '/announcements?page=' + page,
       );
-      if (generation !== this.generation) return;
-      if (localStorage.getItem(this.baselineKey) === null) {
-        localStorage.setItem(this.baselineKey, String(freshInstallation ? Math.max(0, ...feed.items.map(x => x.published_at)) : 0));
-      }
-      this.state.set(this.displayState(this.state()));
+      if (!isCurrent()) return;
       this.items.set(
         next
           ? [
@@ -135,14 +133,14 @@ export class AnnouncementInboxService {
       this.page = page;
       this.more.set(feed.hasMore);
     } catch {
-      if (generation === this.generation)
+      if (isCurrent())
         this.error.set('Could not load announcements. Please try again.');
     } finally {
-      if (generation === this.generation) this.busy.set(false);
+      if (isCurrent()) this.busy.set(false);
     }
   }
   async openRequested(id: string) {
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+    if (this.auth.state().status !== 'authenticated' || !/^[0-9a-f-]{36}$/i.test(id)) return;
     const generation = this.generation;
     try {
       if (!this.items().some((row) => row.id === id)) {
@@ -152,7 +150,8 @@ export class AnnouncementInboxService {
       }
       if (generation === this.generation) await this.change('read', id);
     } catch {
-      this.error.set('This announcement is no longer available.');
+      if (generation === this.generation && this.auth.state().status === 'authenticated')
+        this.error.set('This announcement is no longer available.');
     }
   }
   latest() {
@@ -162,40 +161,16 @@ export class AnnouncementInboxService {
     );
   }
   async change(action: string, id?: string, through?: Announcement, ids?: string[]) {
-    if (this.busy()) return;
+    if (this.busy() || this.auth.state().status !== 'authenticated') return;
     const generation = this.generation;
     this.busy.set(true);
     this.error.set('');
     try {
-      let state = this.state();
-      if (this.auth.state().status === 'authenticated')
-        state = await this.request<InboxState>('POST', '/me/announcements', {
-          action,
-          ids: ids ?? (id ? [id] : []),
-          throughId: action === 'clearAll' ? (through ?? this.latest())?.id : null,
-        });
-      else {
-        // Device freshness is display-only; never upload it as another account's clear-all.
-        state = JSON.parse(localStorage.getItem(this.key) || 'null') || empty();
-        if (action === 'read')
-          state = {
-            ...state,
-            readIds: [...new Set([...state.readIds, ...(ids ?? (id ? [id] : []))])],
-          };
-        if (action === 'clear' && id)
-          state = { ...state, clearedIds: [...new Set([...state.clearedIds, id])] };
-        if (action === 'restore')
-          state = { ...state, clearedIds: state.clearedIds.filter((x) => x !== id) };
-        if (action === 'clearAll')
-          state = {
-            ...state,
-            clearedBefore: Math.max(
-              state.clearedBefore,
-              (through ?? this.latest())?.published_at || 0,
-            ),
-          };
-        localStorage.setItem(this.key, JSON.stringify(state));
-      }
+      const state = await this.request<InboxState>('POST', '/me/announcements', {
+        action,
+        ids: ids ?? (id ? [id] : []),
+        throughId: action === 'clearAll' ? (through ?? this.latest())?.id : null,
+      });
       if (generation !== this.generation) return;
       this.state.set(this.displayState(state));
       this.undo.set(action === 'clear' ? id || null : null);

@@ -1,0 +1,126 @@
+{
+  "type": "promotion-inventory-not-a-media-export",
+  "created": "2026-12-02T19:02:29.159181+00:00",
+  "source": "dev",
+  "productionChanged": false,
+  "expectedCounts": {
+    "scripture": 10,
+    "story": 3,
+    "total": 13
+  },
+  "entries": [
+    {
+      "id": "sleep-peaceful-night",
+      "slug": "the-garden-after-evening-prayer",
+      "title": "The Garden After Evening Prayer",
+      "kind": "story",
+      "devAvailability": "coming_soon",
+      "source": "DEV public preview metadata; full content and private media must be exported at promotion time"
+    },
+    {
+      "id": "sleep-rest-in-hope",
+      "slug": "the-lantern-keeper-of-galilee",
+      "title": "The Lantern Keeper of Galilee",
+      "kind": "story",
+      "devAvailability": "coming_soon",
+      "source": "DEV public preview metadata; full content and private media must be exported at promotion time"
+    },
+    {
+      "id": "sleep-quiet-with-god",
+      "slug": "a-room-in-bethlehem",
+      "title": "A Room in Bethlehem",
+      "kind": "story",
+      "devAvailability": "coming_soon",
+      "source": "DEV public preview metadata; full content and private media must be exported at promotion time"
+    },
+    {
+      "id": "scripture-good-shepherd",
+      "slug": "the-good-shepherd",
+      "title": "The Good Shepherd",
+      "kind": "scripture",
+      "devAvailability": "published",
+      "source": "DEV public preview metadata; full content and private media must be exported at promotion time"
+    },
+    {
+      "id": "scripture-evening-peace",
+      "slug": "an-evening-prayer-of-trust",
+      "title": "An Evening Prayer of Trust",
+      "kind": "scripture",
+      "devAvailability": "published",
+      "source": "DEV public preview metadata; full content and private media must be exported at promotion time"
+    },
+    {
+      "id": "scripture-rest-in-christ",
+      "slug": "rest-in-christ",
+      "title": "Rest in Christ",
+      "kind": "scripture",
+      "devAvailability": "published",
+      "source": "DEV public preview metadata; full content and private media must be exported at promotion time"
+    },
+    {
+      "id": "scripture-keeper-of-the-night",
+      "slug": "keeper-of-the-night",
+      "title": "Keeper of the Night",
+      "kind": "scripture",
+      "devAvailability": "draft",
+      "recordingPending": true
+    },
+    {
+      "id": "scripture-at-night-in-the-house-of-the-lord",
+      "slug": "at-night-in-the-house-of-the-lord",
+      "title": "At Night in the House of the Lord",
+      "kind": "scripture",
+      "devAvailability": "draft",
+      "recordingPending": true
+    },
+    {
+      "id": "scripture-known-and-held",
+      "slug": "known-and-held",
+      "title": "Known and Held",
+      "kind": "scripture",
+      "devAvailability": "draft",
+      "recordingPending": true
+    },
+    {
+      "id": "scripture-my-soul-rests-in-god",
+      "slug": "my-soul-rests-in-god",
+      "title": "My Soul Rests in God",
+      "kind": "scripture",
+      "devAvailability": "draft",
+      "recordingPending": true
+    },
+    {
+      "id": "scripture-lilies-of-the-field",
+      "slug": "lilies-of-the-field",
+      "title": "Lilies of the Field",
+      "kind": "scripture",
+      "devAvailability": "draft",
+      "recordingPending": true
+    },
+    {
+      "id": "scripture-peace-i-leave-with-you",
+      "slug": "peace-i-leave-with-you",
+      "title": "Peace I Leave with You",
+      "kind": "scripture",
+      "devAvailability": "draft",
+      "recordingPending": true
+    },
+    {
+      "id": "scripture-remain-in-my-love",
+      "slug": "remain-in-my-love",
+      "title": "Remain in My Love",
+      "kind": "scripture",
+      "devAvailability": "draft",
+      "recordingPending": true
+    }
+  ],
+  "promotionRules": [
+    "Copy the existing DEV sleep library and all referenced media once into the shared S3 library; preserve existing IDs and source rows.",
+    "Do not activate if source records changed after copying; reconcile edits first.",
+    "DEV and production use the same bucket after the compatible API deployments.",
+    "Saving a draft preserves the current approved live revision. Publishing advances it for both environments.",
+    "Keep all accounts, favorites, progress, reminders, and environment settings in their separate databases.",
+    "Verify cover images, transcripts, references, and member-only audio playback before publishing new entries."
+  ],
+  "automationStatus": "Superseded by the shared S3 library on codex/shared-sleep-library. Bucket provisioned; content copy and activation pending compatible API/Admin deployment. The inventory is still a reference, not an import package."
+}

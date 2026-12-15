@@ -33,15 +33,18 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
             .csrf(csrf -> csrf.disable())
-            .cors(Customizer.withDefaults());
+            .cors(Customizer.withDefaults())
+            .exceptionHandling(errors -> errors.authenticationEntryPoint(new org.springframework.security.web.authentication.HttpStatusEntryPoint(org.springframework.http.HttpStatus.UNAUTHORIZED)));
 
         if (!authProperties.enabled()) {
-            http.authorizeHttpRequests(requests -> requests.anyRequest().permitAll());
+            http.authorizeHttpRequests(requests -> requests.requestMatchers("/content/sleep-stories", "/content/sleep-stories/**").authenticated().anyRequest().permitAll());
             return http.build();
         }
 
         http
             .authorizeHttpRequests(requests -> requests
+                .requestMatchers("/content/sleep-stories", "/content/sleep-stories/**").authenticated()
+                .requestMatchers("/sleep-media/**").permitAll() // Each request requires a short-lived, server-issued media credential.
                 .requestMatchers("/health", "/actuator/**", "/auth/**", "/calendar/**", "/content/**", "/announcements", "/announcements/**").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.PUT,"/push/installations").permitAll()
                 .requestMatchers("/me/**").authenticated()

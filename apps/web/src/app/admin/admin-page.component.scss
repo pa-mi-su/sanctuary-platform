@@ -113,9 +113,8 @@ summary:focus-visible,
   align-items: center;
   gap: 24px;
   padding: 18px 38px;
-  border-bottom: 1px solid #86afc326;
-  background: #0a2837b3;
-  backdrop-filter: blur(20px);
+  border-bottom: 1px solid #ffffff14;
+  background: transparent;
 }
 .brand {
   display: flex;
@@ -154,7 +153,7 @@ summary:focus-visible,
   box-shadow: 0 0 10px #91d4b54d;
 }
 .admin-shell {
-  max-width: 1600px;
+  max-width: 1440px;
   margin: auto;
 }
 main {
@@ -226,13 +225,10 @@ main {
   font-size: 14px;
 }
 .panel {
-  background: linear-gradient(135deg, #ffffff09, #ffffff03), #1035479e;
-  border: 1px solid #91bbcb30;
-  border-radius: 18px;
-  padding: 25px;
-  box-shadow:
-    inset 0 1px #ffffff06,
-    0 12px 30px #0416211a;
+  background: transparent;
+  border: 0;
+  padding: 24px 0;
+  box-shadow: none;
 }
 .section-title {
   display: flex;
@@ -291,8 +287,8 @@ main {
   gap: 16px;
   min-height: 98px;
   padding: 15px;
-  background: #123e5194;
-  border-color: #84b1c329;
+  background: transparent;
+  border: 0;
   border-radius: 14px;
   text-align: left;
   width: 100%;
@@ -595,7 +591,7 @@ summary {
   justify-content: space-between;
   gap: 18px;
   padding: 16px 20px;
-  border: 1px solid #93b8c53d;
+  border: 0;
   border-radius: 14px;
   background: #0d3042ed;
   backdrop-filter: blur(18px);
@@ -739,14 +735,16 @@ dd {
   gap: 7px;
 }
 .history-card strong {
-  font-size: 13px;
+  font-size: 18px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 .history-card span span {
-  font-size: 12px;
+  font-size: 15px;
   color: #b4cdd8;
 }
 .history-card small {
-  font-size: 10px;
+  font-size: 13px;
   color: #83acbf;
 }
 .history-icon {
@@ -822,11 +820,9 @@ dd {
   max-width: 480px;
   margin: 5vh auto 30px;
   padding: 34px 36px;
-  background: linear-gradient(145deg, #234e61eb, #12374bf5);
-  border-color: #91bed53d;
-  box-shadow:
-    0 20px 80px #04182455,
-    inset 0 1px #ffffff0d;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 .login-brand {
   display: flex;
@@ -1236,5 +1232,71 @@ footer {
   }
   .user-controls admin-input {
     grid-column: auto;
+  }
+}
+
+.sleep-admin-media {
+  display: grid;
+  gap: 16px;
+}
+.sleep-admin-cover {
+  width: min(100%, 600px);
+  aspect-ratio: 1.5;
+  object-fit: cover;
+  border-radius: 16px;
+}
+.sleep-admin-media audio {
+  width: min(100%, 600px);
+}
+.sleep-admin-transcript {
+  white-space: pre-wrap;
+  line-height: 1.8;
+  max-height: 420px;
+  overflow: auto;
+}
+
+.audit-filters {
+  display: flex;
+  gap: 16px;
+  align-items: end;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+.audit-filters label:first-child {
+  flex: 1;
+  min-width: 180px;
+}
+.audit-filters input,
+.audit-filters select {
+  margin-bottom: 0;
+}
+.history-open {
+  color: #b2e3ed;
+  font-size: 14px;
+}
+.audit-comparison {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.audit-comparison > div {
+  min-width: 0;
+}
+.audit-comparison pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 400px;
+  overflow: auto;
+}
+.audit-change {
+  padding: 20px 0;
+  border-bottom: 1px solid #ffffff20;
+}
+@media (max-width: 760px) {
+  .audit-comparison {
+    grid-template-columns: 1fr;
+  }
+  .history-open {
+    display: none;
   }
 }

@@ -1,14 +1,16 @@
+import { CalendarDayFeatureComponent } from './calendar-day-feature.component';
 import { Component, input, output } from '@angular/core';
+import { DevotionalArtworkComponent } from './devotional-artwork.component';
 import { SaintSummary } from '../core/api/sanctuary-api.service';
 
 type CalendarView = 'day' | 'week' | 'month';
 type SaintsMode = 'calendar' | 'list';
-type SeasonKey = 'ADVENT' | 'CHRISTMAS' | 'LENT' | 'EASTER' | 'ORDINARY';
 type AppLanguage = 'en' | 'es' | 'pl';
 
 @Component({
   selector: 'app-saints-page',
   standalone: true,
+  imports: [DevotionalArtworkComponent, CalendarDayFeatureComponent],
   styleUrl: './saints-page.component.scss',
   template: `
     <section class="screen-card glass-card">
@@ -74,11 +76,6 @@ type AppLanguage = 'en' | 'es' | 'pl';
           <button class="chip" [class.active-blue]="saintsView() === 'month'" type="button" (click)="changeView.emit('month')">Month</button>
         </div>
 
-        <div class="season-legend">
-          @for (item of seasonLegend(); track item.key) {
-            <span class="season-pill" [attr.data-season]="item.key">{{ item.label }}</span>
-          }
-        </div>
 
         @if (saintsView() !== 'day') {
           <div class="calendar-headings">
@@ -91,7 +88,6 @@ type AppLanguage = 'en' | 'es' | 'pl';
             @for (day of calendarDays(); track day.date ?? $index) {
               <button
                 class="calendar-day calendar-button"
-                [attr.data-season]="day.seasonKey"
                 [class.empty]="!day.date"
                 [class.selected]="day.date === selectedDate()"
                 [class.today]="day.date === todayDate()"
@@ -106,15 +102,19 @@ type AppLanguage = 'en' | 'es' | 'pl';
           </div>
         }
 
-        @if (selectedSaintHeadline()) {
-          <button class="saint-highlight glass-subtle content-button" type="button" [attr.data-season]="selectedSeasonKey()" (click)="openSaint.emit(selectedSaintHeadline()!)">
-            <div class="saint-date">
-              <strong>{{ selectedDateDayNumber() }}</strong>
-              <span>{{ selectedSaintHeadline()!.name }}</span>
-            </div>
-            <div class="saint-photo" [style.background-image]="selectedSaintImageStyle()"></div>
-            <div class="saint-action">↗</div>
-          </button>
+        @if (selectedSaintHeadline(); as item) {
+          @if (saintsView() === 'day') {
+            <app-calendar-day-feature class="devotional-feature day-feature"
+              [title]="item.name" [imageUrl]="item.imageUrl"
+              [actionLabel]="t('Open details', 'Ver detalles', 'Zobacz szczegóły')"
+              (shift)="shiftDate.emit($event)" (openDetails)="openSaint.emit(item)" />
+          } @else {
+            <button class="devotional-feature" type="button" (click)="openSaint.emit(item)">
+              <app-devotional-artwork [src]="item.imageUrl" />
+              <strong>{{ item.name }}</strong>
+              <span>{{ t('Open details', 'Ver detalles', 'Zobacz szczegóły') }} ↗</span>
+            </button>
+          }
         }
 
         <section class="preview-grid">
@@ -139,7 +139,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
                     </div>
                     <div class="preview-item__body">
                       <strong>{{ saint.name }}</strong>
-                      <span>{{ saint.feastLabel }}</span>
+                      @if (saint.observanceNote) { <span>{{ saint.observanceNote }}</span> }
                     </div>
                   </button>
                 }
@@ -172,7 +172,7 @@ type AppLanguage = 'en' | 'es' | 'pl';
                     </div>
                     <div class="preview-item__body">
                       <strong>{{ saint.name }}</strong>
-                      <span>{{ saint.feastLabel }}</span>
+                      @if (saint.observanceNote) { <span>{{ saint.observanceNote }}</span> }
                     </div>
                   </button>
                 }
@@ -205,11 +205,8 @@ export class SaintsPageComponent {
   readonly saintsCountLabel = input.required<string>();
   readonly saintsView = input.required<CalendarView>();
   readonly weekdayLabels = input.required<string[]>();
-  readonly calendarDays = input.required<Array<{ date: string | null; dayNumber: number | null; label: string; seasonKey?: SeasonKey | null }>>();
-  readonly seasonLegend = input.required<Array<{ key: SeasonKey; label: string }>>();
+  readonly calendarDays = input.required<Array<{ date: string | null; dayNumber: number | null; label: string }>>();
   readonly selectedSaintHeadline = input<SaintSummary | null>(null);
-  readonly selectedSaintImageStyle = input<string | null>(null);
-  readonly selectedSeasonKey = input<SeasonKey | null>(null);
   readonly saintsLoadFailed = input<boolean>(false);
   readonly apiErrorCopy = input.required<string>();
   readonly todaySaints = input.required<SaintSummary[]>();

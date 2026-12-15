@@ -100,3 +100,13 @@ Production's pre-admin task definition used the shared `ecsTaskExecutionRole`, d
 
 
 Live verification also caught a stale cached homepage referencing an old JavaScript bundle deleted by `s3 sync --delete`. Web deployments now retain previous bundles, exclude `index.html` from the initial asset sync, and publish that entry page last with `no-cache` before invalidation. This keeps cached pages and existing sessions usable while a new release uploads. Old-bundle retention is intentional; lifecycle cleanup can be designed separately. The current production cache was refreshed once the new assets were fully uploaded.
+
+## Shared sleep content
+
+Sleep Stories and Scripture now support one private, versioned S3 library for DEV and
+production. Use **Content library** to add/edit a recording, save a draft, preview it,
+and explicitly publish. **Shared library** shows its status and recent changes.
+See [shared content storage and cutover](../../infra/shared-content/README.md).
+
+The former ZIP transfer workflow is superseded once shared mode is activated.
+Other content collections and all user state retain their existing database storage.

@@ -13,7 +13,9 @@ public record PrayerDetailDto(
     String imageUrl,
     String sourceTitle,
     String sourceType,
-    List<String> tags
+    List<String> tags,
+    RosaryNarration narration,
+    List<RosaryNarration.Section> readingSections
 ) {
     public PrayerDetailDto withTags(List<String> tags) {
         return new PrayerDetailDto(
@@ -27,7 +29,9 @@ public record PrayerDetailDto(
             imageUrl,
             sourceTitle,
             sourceType,
-            tags
+            tags,
+            narration,
+            readingSections
         );
     }
 }

@@ -127,6 +127,32 @@ class ReminderAlarmIntegrationTest {
         } finally { manager.cancel(destination, 4402) }
     }
 
+    @Test fun personalNotificationUsesCurrentAppLanguageAtDelivery() = kotlinx.coroutines.runBlocking {
+        val repository = app.sanctuary.android.data.SessionRepository(context, app.sanctuary.android.data.SanctuaryApiFactory.create { null })
+        check(repository.bootstrap().session == null) { "Use only a signed-out test installation" }
+        val previous = repository.currentLanguage() ?: "en"
+        val manager = context.getSystemService(android.app.NotificationManager::class.java)
+        scheduler.reconcile(records())
+        check(scheduler.notificationsAllowed() && scheduler.preciseTimingAllowed()) { "Grant notification and exact alarm permissions for this test" }
+        try {
+            for ((lang, body) in mapOf("en" to "Take a moment to pray in Sanctuary.",
+                "es" to "Dedica un momento a orar en Sanctuary.", "pl" to "Znajdź chwilę na modlitwę w Sanctuary.")) {
+                repository.updatePreferredLanguage(lang)
+                scheduler.showItem(destination, "QA", "local-hotfix-fixture")
+                // NotificationManager posts asynchronously, independently of UI idleness.
+                kotlinx.coroutines.withTimeout(5_000) {
+                    while (manager.activeNotifications.firstOrNull { it.tag == destination }
+                            ?.notification?.extras?.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString() != body) {
+                        kotlinx.coroutines.delay(50)
+                    }
+                }
+            }
+        } finally {
+            repository.updatePreferredLanguage(previous)
+            manager.cancel(destination, 4402)
+        }
+    }
+
     @Test fun bootUpdateAndClockChangesReconstructExactAlarms() {
         assertTrue("This scenario requires exact access granted", scheduler.preciseTimingAllowed())
         scheduler.reconcile(records())

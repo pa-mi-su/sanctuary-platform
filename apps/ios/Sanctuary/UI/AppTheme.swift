@@ -19,6 +19,7 @@ enum AppTheme {
     static let subtitleText = Color.white.opacity(0.74)
     static let heroEyebrow = Color(hex: "#8BD7EC")
 
+    static let tabBarSurface = Color(hex: "#08131D")
     static let tabBackground = Color(hex: "#08131D").opacity(0.86)
     static let tabBorder = Color(hex: "#2A5B70")
     static let tabInactive = Color(hex: "#A5C4D0")
@@ -251,8 +252,7 @@ struct NavigationCardButton: View {
                 Image(systemName: "chevron.right").foregroundStyle(AppTheme.tabActive)
             }
             .padding(18).frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-            .background(AppTheme.cardBackground).clipShape(RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius: 20).stroke(AppTheme.purpleOutline.opacity(0.6), lineWidth: 1))
+            .contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
 }

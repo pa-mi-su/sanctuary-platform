@@ -95,7 +95,7 @@ describe('Admin workspace behavior', () => {
     const pending = component.navigate('audit');
     await Promise.resolve();
     expect(component.dialog).toBeNull();
-    http.expectOne(base + '/audit?page=0').flush({ items: [], hasMore: false });
+    http.expectOne(base + '/audit?page=0&q=&entity=').flush({ items: [], hasMore: false });
     await pending;
   });
   it('warns only for real changes, preserves work on cancel, and recognizes a reverted edit', async () => {
@@ -224,6 +224,219 @@ describe('Admin workspace behavior', () => {
     expect(component.code).toBe('');
     expect(component.qrCode()).toBe('');
   });
+  it('creates sleep stories as drafts with editable media fields', async () => {
+    expect(component.collections.some(([id]) => id === 'sleep-stories')).toBe(true);
+    component.entity = 'sleep-stories';
+    component.fields = [
+      { name: 'id', type: 'text', required: true, generated: false },
+      { name: 'title_en', type: 'text', required: true, generated: false },
+      { name: 'image_url', type: 'text', required: false, generated: false },
+      { name: 'audio_url', type: 'text', required: false, generated: false },
+      { name: 'status', type: 'text', required: true, generated: true },
+      { name: 'sort_order', type: 'integer', required: true, generated: true },
+    ];
+    await component.create();
+    expect(component.values?.['status']).toBe('draft');
+    expect(component.values?.['kind']).toBe('story');
+    expect(component.longField('transcript_en')).toBe(true);
+    expect(component.isSleepDraft()).toBe(true);
+    expect(component.values?.['sort_order']).toBe(0);
+    expect(component.generalFields().map((field) => field.name)).not.toContain('audio_url');
+    expect(component.sleepSaveLabel()).toBe('Save draft');
+    expect(component.readonlyField(component.fields[3])).toBe(false);
+  });
+
+  it('shows missing publication requirements and leaves drafts saveable', () => {
+    component.entity = 'sleep-stories';
+    component.values = { title_en: 'New reading', kind: 'scripture', status: 'published' };
+    expect(component.sleepMissingFields()).toEqual([
+      'cover image',
+      'English transcript',
+      'Bible reference',
+      'Bible translation',
+      'audio recording',
+    ]);
+    component.reviewPublish();
+    expect(component.dialog).toBeNull();
+    expect(component.message()).toContain('audio recording');
+    component.values['status'] = 'draft';
+    expect(component.sleepMissingFields()).toEqual([]);
+  });
+  it('filters the entire shared library through the API and resets pagination', async () => {
+    component.entity = 'sleep-stories';
+    component.page = 2;
+    const pending = component.filterSleep('audio_needed');
+    http
+      .expectOne(base + '/content/sleep-stories?q=&page=0&filter=audio_needed')
+      .flush({
+        items: [{ id: 'draft-1', status: 'draft' }],
+        hasMore: false,
+        shared: true,
+        counts: { all: 13, audio_needed: 10 },
+      });
+    http.expectOne(base + '/schema/sleep-stories').flush([]);
+    await pending;
+    expect(component.page).toBe(0);
+    expect(component.sleepCounts['audio_needed']).toBe(10);
+    expect(component.sharedSleep).toBe(true);
+  });
+  it('uses stable cover thumbnails and distinguishes live publication from pending edits', () => {
+    component.entity = 'sleep-stories';
+    component.sharedSleep = true;
+    const row = {
+      cover_key: 'asset:00000000-0000-0000-0000-000000000001',
+      status: 'draft',
+      live_status: 'published',
+      pending_changes: true,
+      audio_media_id: null,
+    };
+    expect(component.contentImage(row)).toBe(
+      'https://api.example.org/content/sleep-covers/00000000-0000-0000-0000-000000000001',
+    );
+    expect(component.sleepPublished(row)).toBe(true);
+    expect(component.sleepAudioNeeded(row)).toBe(true);
+  });
+  it('saves and publishes a shared Rosary edition without uploading twice or changing other languages', async () => {
+    const slug='rosary_joyful_mysteries', asset='22222222-2222-2222-2222-222222222222';
+    const empty={version:'',draft:null,hasLive:false,pending:false};
+    component.entity='prayers';
+    const opening=component.edit({id:slug}); await Promise.resolve();
+    http.expectOne(base+'/content/prayers/'+slug).flush({values:{id:slug,slug,category:'rosary',body_en:'English',body_es:'Español',body_pl:'Polski'},
+      version:'local',links:{tags:[]},related:{},rosaryEditions:{en:empty,es:empty,pl:empty}});
+    await opening;
+    component.language='es';
+    const upload=component.uploadSleepMedia({target:{files:[new File(['ID3test'],'voz.mp3')],value:'selected'}} as unknown as Event,'audio','es');
+    await Promise.resolve();
+    http.expectOne(base+'/rosary-media/audio').flush({id:asset}); await upload;
+    http.expectOne(base+'/rosary-editions/'+slug+'/es/preview').flush({audioUrl:'https://example.org/spanish'});
+    component.values!['body_pl']='Unsaved Polish edit';
+    component.tags='rosary, mary';
+    for(const action of ['draft','coming_soon','published','archived'] as const) {
+      component.values!['rosary_status_es']=action;
+      expect(component.rosaryHasChanges()).toBe(true);
+      component.reviewPublish(); component.reason='Reviewed audio'; component.confirmPublish=true;
+      const saving=component.publish();await Promise.resolve();
+      const call=http.expectOne(base+'/rosary-editions/'+slug+'/es/review');
+      expect(call.request.body.edit.action).toBe(action);
+      expect(call.request.body.edit.version).toBe(({draft:'',coming_soon:'draft',published:'coming_soon',archived:'published'})[action]);
+      expect(call.request.body.edit.edition).toEqual({body:'Español',asset,playback:asset});
+      expect(call.request.body.card.tags).toEqual(['mary','rosary']);
+      expect(call.request.body.card.values.body_pl).toBeUndefined();
+      call.flush({editor:{draft:call.request.body.edit.edition,version:action,status:action},card:{version:'local',draftVersion:''}});
+      await saving;
+    }
+    expect(component.isDirty()).toBe(true); // Polish changes survived every save.
+    expect(component.rosaryHasChanges()).toBe(false); // No second metadata save.
+    component.language='pl';
+    expect(component.rosaryHasChanges()).toBe(true);
+    component.values!['rosary_status_pl']='published';
+    expect(component.rosaryNeedsAudio()).toBe(true);
+    component.values!['rosary_status_pl']='draft';
+    component.values!['body_pl']='Polski';
+    expect(component.isDirty()).toBe(false);
+    http.expectNone(base+'/content/prayers/'+slug);
+  });
+
+  it('opens the saved recording without a preview click, and ignores tickets from the previous language', async () => {
+    const slug='rosary_glorious_mysteries', empty={version:'',draft:null,pending:false,hasLive:false};
+    const edition=(id:string)=>({...empty,status:'published',hasLive:true,draft:{asset:id,body:'Amen.',playback:id+'|approved-timings'}});
+    component.entity='prayers';
+    const opening=component.edit({id:slug}); await Promise.resolve();
+    http.expectOne(base+'/content/prayers/'+slug).flush({values:{id:slug,slug,category:'rosary'},version:'v',links:{tags:[]},
+      rosaryEditions:{en:edition('en-id'),es:edition('es-id'),pl:empty}});
+    await opening;
+    expect(component.rosaryStatus()).toBe('published');
+    const en=http.expectOne(base+'/rosary-editions/'+slug+'/en/preview');
+    component.changeEditorLanguage('es');
+    const es=http.expectOne(base+'/rosary-editions/'+slug+'/es/preview');
+    es.flush({audioUrl:'https://example.org/es.mp3'}); en.flush({audioUrl:'https://example.org/en.mp3'});
+    await new Promise(resolve=>setTimeout(resolve,0));
+    expect(component.rosaryPreviewUrl()).toBe('https://example.org/es.mp3');
+    expect(component.isDirty()).toBe(false);
+    component.removeRosaryAudio();
+    expect(component.rosaryPreviewUrl()).toBe('');
+    expect(component.rosaryStatus()).toBe('coming_soon');
+    expect(component.values!['playback_en']).toBe('en-id|approved-timings');
+    component.changeEditorLanguage('pl'); expect(component.rosaryPreviewUrl()).toBe('');
+  });
+
+  it('edits a Rosary transcript and attaches, previews, or removes audio in only the selected language', async () => {
+    component.entity = 'prayers';
+    component.values = {category: 'rosary', slug: 'rosary_joyful_mysteries', audio_media_id_en: 'original', body_es: 'Recemos.'};
+    component.fields = ['body_es', 'audio_media_id_es', 'note_es'].map(name => ({name, type:'text', required:false, generated:false}));
+    component.language = 'es';
+    expect(component.localizedFields().map(f => f.name)).toEqual(['body_es', 'note_es']);
+    expect(component.label('body_es')).toBe('Guided prayer transcript');
+    const event = {target: {files: [new File(['ID3test'], 'voz.mp3')], value:'selected'}} as unknown as Event;
+    const uploaded = component.uploadSleepMedia(event, 'audio', 'es');
+    component.language = 'pl'; // Do not attach a late upload to the tab now on screen.
+    await Promise.resolve();
+    const request = http.expectOne(base + '/sleep-media/audio');
+    expect(request.request.withCredentials).toBe(true);
+    request.flush({id: '22222222-2222-2222-2222-222222222222'});
+    await uploaded;
+    expect(component.values['audio_media_id_pl']).toBeUndefined();
+    component.language = 'es';
+    const preview = component.previewRosaryAudio();
+    await Promise.resolve();
+    const ticket = http.expectOne(base + '/sleep-media/preview');
+    expect(ticket.request.body.audioId).toBe(component.values['audio_media_id_es']);
+    ticket.flush({audioUrl:'https://example.org/private-preview'}); await preview;
+    expect(component.rosaryPreviewUrl()).toContain('private-preview');
+    expect(component.rosaryPublished()).toBe(false);
+    component.toggleRosaryPublication(true);
+    expect(component.rosaryPublished()).toBe(true);
+    component.language = 'en'; expect(component.rosaryPreviewUrl()).toBe('');
+    component.language = 'es'; component.removeRosaryAudio();
+    expect(component.values['audio_media_id_en']).toBe('original');
+    expect(component.values['audio_media_id_es']).toBeNull();
+    expect(component.values['body_es']).toBe('Recemos.');
+  });
+  it('uploads private narration directly from the sleep editor and previews it', async () => {
+    component.entity = 'sleep-stories';
+    component.values = {
+      id: 'one',
+      title_en: 'One',
+      status: 'coming_soon',
+      cover_key: 'garden-v1',
+      audio_media_id: null,
+    };
+    const file = new File(['ID3synthetic'], 'narration.mp3', { type: 'audio/mpeg' });
+    const pending = component.uploadSleepMedia(
+      { target: { files: [file], value: 'selected' } } as unknown as Event,
+      'audio',
+    );
+    await Promise.resolve();
+    const upload = http.expectOne(base + '/sleep-media/audio');
+    expect(upload.request.body instanceof FormData).toBe(true);
+    expect(upload.request.withCredentials).toBe(true);
+    upload.flush({ id: '11111111-1111-1111-1111-111111111111' });
+    await vi.waitFor(() => {
+      http.expectOne(base + '/sleep-media/preview').flush({
+        imageUrl: 'https://example.org/sleep-media/cover-ticket',
+        audioUrl: 'https://example.org/sleep-media/audio-ticket',
+      });
+    });
+    await pending;
+    expect(component.values?.['audio_media_id']).toBe('11111111-1111-1111-1111-111111111111');
+    expect(component.sleepPreview()?.audioUrl).toContain('/sleep-media/');
+    component.removeSleepAudio();
+    await Promise.resolve();
+    http
+      .expectOne(base + '/sleep-media/preview')
+      .flush({ imageUrl: 'https://example.org/sleep-media/cover-ticket', audioUrl: '' });
+    await Promise.resolve();
+    expect(component.values?.['audio_media_id']).toBeNull();
+  });
+  it('archives through the existing reviewed save flow and can be restored', () => {
+    component.entity = 'sleep-stories';
+    component.values = { status: 'published' };
+    component.archiveSleepRecording();
+    expect(component.values?.['status']).toBe('archived');
+    expect(component.sleepSaveLabel()).toBe('Archive recording');
+    component.values!['status'] = 'coming_soon';
+    expect(component.sleepSaveLabel()).toBe('Save members-only preview');
+  });
   it('keeps days inside their parent and preserves dirty edits on cancelled navigation', async () => {
     expect(component.collections.some(([id]) => id === 'novena-days')).toBe(false);
     component.entity = 'novenas';
@@ -244,19 +457,17 @@ describe('Admin workspace behavior', () => {
     expect(component.dayTitle(component.novenaDays[0])).toBe('Day 30');
     const editing = component.editNovenaDay(component.novenaDays[0]);
     await Promise.resolve();
-    http
-      .expectOne(base + '/content/novena-days/30')
-      .flush({
-        values: {
-          id: 30,
-          novena_id: 'joseph',
-          day_number: 30,
-          title_en: '',
-          prayer_en: 'Original',
-        },
-        version: 'd1',
-        links: {},
-      });
+    http.expectOne(base + '/content/novena-days/30').flush({
+      values: {
+        id: 30,
+        novena_id: 'joseph',
+        day_number: 30,
+        title_en: '',
+        prayer_en: 'Original',
+      },
+      version: 'd1',
+      links: {},
+    });
     http.expectOne(base + '/schema/novena-days').flush([]);
     await editing;
     expect(component.editorTitle()).toBe('Day 30');

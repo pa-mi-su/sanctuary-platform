@@ -27,6 +27,7 @@ struct Saint: Codable, Identifiable, Hashable, Sendable {
     let biographyByLocale: [ContentLocale: String]
     let prayersByLocale: [ContentLocale: [String]]
     let sources: [String]
+    var observanceNoteByLocale: [ContentLocale: String]? = nil
 
     func displayName(locale: ContentLocale) -> String {
         let localized = nameByLocale[locale] ?? nameByLocale[.en] ?? name
@@ -78,7 +79,28 @@ struct NovenaServingWindowInfo: Hashable, Sendable {
     let feastDate: Date
 }
 
+struct RosarySection: Codable, Hashable, Sendable {
+    let title: String
+    let start, end: Int
+    func text(in body: String) -> String {
+        let raw = body as NSString
+        guard start >= 0, end >= start, end <= raw.length else { return "" }
+        return raw.substring(with: NSRange(location: start, length: end-start)).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+struct RosaryNarration: Codable, Hashable, Sendable {
+    struct Cue: Codable, Hashable, Sendable { let startMs: Int; let text, heading, bead: String }
+    struct Line: Codable, Hashable, Sendable { let start, end: Int; let cue, section: Int?; let title: String? }
+    let audioUrl: URL
+    let language: String
+    let cues: [Cue]
+    var lines: [Line]? = nil
+}
+
 struct Prayer: Codable, Identifiable, Hashable, Sendable {
+    var narration: RosaryNarration? = nil
+    var readingSections: [RosarySection]? = nil
     let id: String
     let slug: String
     let category: String
@@ -97,6 +119,8 @@ struct Prayer: Codable, Identifiable, Hashable, Sendable {
         category: String,
         titleByLocale: [ContentLocale: String],
         bodyByLocale: [ContentLocale: String],
+        narration: RosaryNarration? = nil,
+        readingSections: [RosarySection]? = nil,
         alternateTitleByLocale: [ContentLocale: String] = [:],
         noteByLocale: [ContentLocale: String] = [:],
         imageURL: URL? = nil,
@@ -109,6 +133,8 @@ struct Prayer: Codable, Identifiable, Hashable, Sendable {
         self.category = category
         self.titleByLocale = titleByLocale
         self.bodyByLocale = bodyByLocale
+        self.narration = narration
+        self.readingSections = readingSections
         self.alternateTitleByLocale = alternateTitleByLocale
         self.noteByLocale = noteByLocale
         self.imageURL = imageURL
@@ -132,6 +158,7 @@ struct LiturgicalDay: Codable, Hashable, Sendable {
     let rank: String
     let observances: [String]
     let readingURL: URL?
+    var rosaryPrayerSlug: String? = nil
 }
 
 enum FavoriteItemType: String, Codable, CaseIterable, Sendable {

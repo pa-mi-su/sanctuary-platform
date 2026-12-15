@@ -29,7 +29,7 @@ class NovenaServingWindowResolverTest {
         );
 
         var result = resolver.resolve(rule, 2026);
-        assertEquals(LocalDate.of(2026, 3, 11), result.startDate());
+        assertEquals(LocalDate.of(2026, 3, 10), result.startDate());
         assertEquals(LocalDate.of(2026, 3, 19), result.feastDate());
         assertEquals(LocalDate.of(2026, 3, 18), result.endDate());
     }
@@ -51,11 +51,11 @@ class NovenaServingWindowResolverTest {
     }
 
     @Test
-    void resolvesTransferredFixedMarchFeastDates() {
+    void resolvesTransferredMarchAnchor() {
         NovenaServingRule rule = new NovenaServingRule(
             "annunciation",
             "before_feast", null, null, "annunciation", null, null, null, null, 9,
-            "fixed", 3, 25, null, null, null, null, null, null,
+            "anchor", null, null, "annunciation", null, null, null, null, null,
             9,
             9
         );

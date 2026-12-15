@@ -16,11 +16,10 @@ Current release identity:
 
 - Home
 - Novenas
-- Liturgical
 - Saints
 - Me/account access
 
-Home opens saints, novenas, liturgical calendar, prayers, rosaries, intention search, patronage search, and daily readings. Calendar screens support day/week/month display. Horizontal day navigation uses an `80.dp` threshold converted with `toPx()` at runtime, so the interaction is density-independent; vertical scrolling remains the screen container's responsibility.
+Home opens saints, novenas, prayers, rosaries, intention search, patronage search, and daily readings. Calendar screens support day/week/month display. Horizontal day navigation uses an `80.dp` threshold converted with `toPx()` at runtime, so the interaction is density-independent; vertical scrolling remains the screen container's responsibility.
 
 `MainViewModel` owns session/content/detail/search/progress state and delegates persistence/network work to `SessionRepository`. It supports:
 
@@ -174,3 +173,31 @@ Markdown-only changes under `apps/android` do not start this workflow. Updating 
 - `../../docs/android-play-console-setup.md`
 - `../../docs/android-rollout-plan.md`
 - `../../.github/workflows/android-pipeline.yml`
+
+## Novena cycle progress
+
+Signed-in novena detail shows completed-day progress. The bar animates as progress
+changes and respects the platform motion preference. After the final day is saved,
+a congratulations dialog appears. Done removes that cycle's saved commitment;
+the novena returns to day one with no completed days and can be started again.
+A failed reset preserves the completed cycle for retry. Previously completed
+cycles remain removable with Stop Novena. Me no longer lists completed novenas.
+Prayer/novena reminder definitions remain separate from this cycle reset.
+
+## Compact search screens
+
+Prayer, rosary, saint and novena search use one compact header with a 52 dp Back
+control and centered title, followed by a rounded search field with a leading
+search icon. Results filter while typing; the keyboard Search action submits and
+dismisses the keyboard. Clear restores the empty query. There is no additional
+Search card or submit button. The results list owns scrolling and fills the
+remaining viewport, including when the keyboard is visible.
+
+`SearchListSheetTest` exercises the isolated Compose controls without launching
+MainActivity or accessing accounts/content APIs. With a disposable emulator:
+
+```bash
+./gradlew connectedDevDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.sanctuary.android.SearchListSheetTest
+```
+
+Saints and Novenas retain day/week/month calendars without seasonal color coding or a season legend. The Liturgical tab is not shown; Daily Readings and API feast/novena date calculations remain available.

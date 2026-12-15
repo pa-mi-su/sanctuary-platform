@@ -5,7 +5,7 @@ import { AnnouncementInboxService, Announcement } from '../core/state/announceme
   selector: 'app-announcements-page',
   standalone: true,
   imports: [DatePipe],
-  template: ` <section class="screen-card glass-card">
+  template: ` <section class="announcement-feed">
     <h2>{{ t('Announcements', 'Anuncios', 'Ogłoszenia') }}</h2>
     <div class="actions">
       <button (click)="inbox.load()" [disabled]="inbox.busy()">
@@ -42,7 +42,7 @@ import { AnnouncementInboxService, Announcement } from '../core/state/announceme
       <p role="status">{{ t('Loading…', 'Cargando…', 'Wczytywanie…') }}</p>
     }
     @for (row of displayed(); track row.id) {
-      <article class="glass-subtle">
+      <article>
         <h3>{{ row.title }}</h3>
         <small>{{ row.published_at | date: 'mediumDate' }}</small>
         <p>{{ row.body }}</p>
@@ -78,6 +78,23 @@ import { AnnouncementInboxService, Announcement } from '../core/state/announceme
         max-width: 680px;
         margin: 0 auto;
       }
+      .announcement-feed {
+        padding: 16px 12px;
+      }
+      button:focus-visible,
+      a:focus-visible {
+        outline: 2px solid #e5c66a;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      [role='alertdialog'] {
+        padding: 20px;
+        background: #102738;
+        border-radius: 16px;
+      }
       h2 {
         text-align: center;
         font-size: 1.875rem;
@@ -88,18 +105,16 @@ import { AnnouncementInboxService, Announcement } from '../core/state/announceme
         line-height: 1.4;
       }
       article {
-        padding: 20px;
-        background: #102738;
-        border: 1px solid #7cc7de99;
-        border-radius: 22px;
-        margin: 1rem 0;
+        padding: 24px 0;
+        border-bottom: 1px solid #ffffff18;
+        margin: 0;
       }
       button,
       a {
         font: inherit;
-        color: inherit;
-        border: 1px solid #7cc7de99;
-        background: #2a4153;
+        color: #8ee0f2;
+        border: 0;
+        background: transparent;
         border-radius: 14px;
         padding: 0.8rem;
         min-height: 48px;
@@ -109,6 +124,7 @@ import { AnnouncementInboxService, Announcement } from '../core/state/announceme
       .heading {
         display: flex;
         gap: 1rem;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
       }

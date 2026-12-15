@@ -64,6 +64,8 @@ jobs:
         env:
           ADMIN_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/sanctuary_admin_test
           SANCTUARY_PUSH_ENABLED: 'false'
+          SANCTUARY_SHARED_CONTENT_ENABLED: 'false'
+          SANCTUARY_SHARED_CONTENT_BUCKET: ''
         run: mvn -q test
         working-directory: apps/api
 
@@ -106,6 +108,9 @@ jobs:
       SANCTUARY_AUTH_COOKIE_DOMAIN: ${{ vars.API_PROD_AUTH_COOKIE_DOMAIN || '.mydailysanctuary.com' }}
       SANCTUARY_AUTH_COOKIE_SAME_SITE: ${{ vars.API_PROD_AUTH_COOKIE_SAME_SITE || 'Lax' }}
       API_PUBLIC_HEALTH_URL: ${{ vars.API_PROD_PUBLIC_HEALTH_URL || 'https://api.mydailysanctuary.com/health' }}
+      SANCTUARY_SHARED_CONTENT_BUCKET: ${{ vars.SHARED_SLEEP_CONTENT_BUCKET }}
+      SANCTUARY_SHARED_CONTENT_ENABLED: ${{ vars.SHARED_SLEEP_CONTENT_ENABLED || 'false' }}
+      SANCTUARY_SHARED_ROSARY_ENABLED: ${{ vars.SHARED_ROSARY_ENABLED || (vars.SHARED_SLEEP_CONTENT_BUCKET != '' && 'true' || 'false') }}
       IMAGE_TAG: ${{ github.sha }}
 
     steps:
@@ -123,6 +128,8 @@ jobs:
         env:
           ADMIN_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/sanctuary_admin_test
           SANCTUARY_PUSH_ENABLED: 'false'
+          SANCTUARY_SHARED_CONTENT_ENABLED: 'false'
+          SANCTUARY_SHARED_CONTENT_BUCKET: ''
         run: mvn -q test
         working-directory: apps/api
 
@@ -277,6 +284,9 @@ jobs:
 
           jq \
             --arg image "${EXPECTED_API_IMAGE}" \
+            --arg shared_bucket "${SANCTUARY_SHARED_CONTENT_BUCKET}" \
+            --arg shared_enabled "${SANCTUARY_SHARED_CONTENT_ENABLED}" \
+            --arg shared_rosary_enabled "${SANCTUARY_SHARED_ROSARY_ENABLED}" \
             --arg db_url "${SANCTUARY_DB_URL}" \
             --arg db_username "${SANCTUARY_DB_USERNAME}" \
             --arg execution_role "${API_EXECUTION_ROLE_ARN}" \
@@ -311,6 +321,9 @@ jobs:
                 | .environment = [
                   {"name": "SPRING_PROFILES_ACTIVE", "value": "prod"},
                   {"name": "SANCTUARY_API_PORT", "value": "8080"},
+                  {"name": "SANCTUARY_SHARED_CONTENT_BUCKET", "value": $shared_bucket},
+                  {"name": "SANCTUARY_SHARED_CONTENT_ENABLED", "value": $shared_enabled},
+                  {"name": "SANCTUARY_SHARED_ROSARY_ENABLED", "value": $shared_rosary_enabled},
                   {"name": "SANCTUARY_DB_URL", "value": $db_url},
                   {"name": "SANCTUARY_DB_USERNAME", "value": $db_username},
                   {"name": "SANCTUARY_ADMIN_ENABLED", "value": $admin_enabled},

@@ -1,12 +1,13 @@
+import { AccountPromptPanelComponent } from './pages/account-prompt-panel.component';
+import { EdgeBackDirective } from './core/navigation/edge-back.directive';
 import { AnnouncementsPageComponent } from './pages/announcements-page.component';
 import { AnnouncementInboxService } from './core/state/announcement-inbox.service';
 import { RouterOutlet } from '@angular/router';
-import { Component, Injector, inject, signal } from '@angular/core';
+import { Component, Injector, effect, inject, signal, viewChild, ElementRef } from '@angular/core';
 import { HomePageComponent } from './pages/home-page.component';
 import { AppHeaderComponent } from './pages/app-header.component';
 import { AppFooterComponent } from './pages/app-footer.component';
 import { SaintsPageComponent } from './pages/saints-page.component';
-import { LiturgicalPageComponent } from './pages/liturgical-page.component';
 import { NovenasPageComponent } from './pages/novenas-page.component';
 import { PrayersPageComponent } from './pages/prayers-page.component';
 import { MePageComponent } from './pages/me-page.component';
@@ -21,13 +22,14 @@ import { AppShellFacade } from './core/state/app-shell.facade';
   selector: 'app-root',
   standalone: true,
   imports: [
+    AccountPromptPanelComponent,
+    EdgeBackDirective,
     RouterOutlet,
     HomePageComponent,
     AppHeaderComponent,
     AppFooterComponent,
     AnnouncementsPageComponent,
     SaintsPageComponent,
-    LiturgicalPageComponent,
     NovenasPageComponent,
     PrayersPageComponent,
     AuthPageComponent,
@@ -41,6 +43,12 @@ import { AppShellFacade } from './core/state/app-shell.facade';
   styleUrl: './app.scss',
 })
 export class App {
+  protected backOneScreen(): void {
+    if (this.overlay() === 'settings' && this.settingsSection()) { this.settingsSection.set(null); return; }
+    if (this.overlay()) { this.overlay.set(null); return; }
+    if (this.facade.activeLegalDocument()) { this.facade.closeLegalDocument(); return; }
+    if (['about','intentions','patronage','prayers','rosaries','auth'].includes(this.facade.currentTab())) this.facade.setTab('home');
+  }
   protected settingsText(en: string, es: string, pl: string): string {
     return this.facade.language() === 'es' ? es : this.facade.language() === 'pl' ? pl : en;
   }
@@ -50,12 +58,34 @@ export class App {
   }
   protected settingsSection = signal<string | null>(null);
   protected overlay = signal<'settings' | 'announcements' | null>(
-    typeof window !== 'undefined' && window.location.pathname.startsWith('/announcements')
+    typeof window !== 'undefined' && /^\/announcements(?:\/|$)/.test(window.location.pathname)
       ? 'announcements'
       : null,
   );
   protected requestedAnnouncement =
     typeof window !== 'undefined' ? window.location.pathname.split('/')[2] || '' : '';
+  private hasAuthenticated = false;
+  private readonly accountRequiredDialog = viewChild<ElementRef<HTMLDialogElement>>('accountRequiredDialog');
+  constructor() {
+    effect(() => {
+      const dialog = this.accountRequiredDialog()?.nativeElement;
+      if (dialog && !dialog.open && typeof dialog.showModal === 'function') dialog.showModal();
+    });
+    if (this.isAdmin) return;
+    effect(() => {
+      if (this.facade.isAuthenticated()) {
+        this.hasAuthenticated = true;
+      } else if (this.hasAuthenticated && this.overlay() === 'announcements') {
+        this.requestedAnnouncement = '';
+        this.overlay.set(null);
+      }
+    });
+  }
+  protected openAnnouncements(): void {
+    if (!this.facade.isAuthenticated()) return;
+    this.requestedAnnouncement = '';
+    this.overlay.set('announcements');
+  }
   protected get inbox() {
     return this.injector.get(AnnouncementInboxService);
   }

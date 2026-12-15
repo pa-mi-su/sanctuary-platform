@@ -81,15 +81,6 @@ declare global {
             <li>
               {{
                 t(
-                  'Liturgical: day, week, and month calendar views with season context and direct daily readings links.',
-                  'Litúrgico: vistas de calendario por día, semana y mes con contexto de temporada y enlaces directos a las lecturas diarias.',
-                  'Liturgia: widoki kalendarza dziennego, tygodniowego i miesięcznego z kontekstem okresu oraz bezpośrednimi linkami do codziennych czytań.'
-                )
-              }}
-            </li>
-            <li>
-              {{
-                t(
                   'Saints: date-aware saint listings, detailed profiles, and searchable content.',
                   'Santos: listados de santos según la fecha, perfiles detallados y contenido con búsqueda.',
                   'Święci: listy świętych zależne od daty, szczegółowe profile i przeszukiwalne treści.'

@@ -1,8 +1,29 @@
 package app.sanctuary.android
 
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+
+import app.sanctuary.android.data.SleepStory
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import android.annotation.SuppressLint
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.DropdownMenu
@@ -16,6 +37,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -27,6 +49,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material3.Slider
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -40,11 +66,18 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,14 +85,17 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -111,9 +147,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -124,6 +161,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -136,6 +174,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
@@ -154,7 +196,6 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
@@ -168,6 +209,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import androidx.lifecycle.findViewTreeViewModelStoreOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.findViewTreeSavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import androidx.compose.ui.semantics.dialog
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.core.content.ContextCompat
@@ -204,12 +254,28 @@ import app.sanctuary.android.ui.LocalSanctuaryStrings
 import app.sanctuary.android.ui.SanctuaryStrings
 import app.sanctuary.android.ui.sanctuaryStrings
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 
 private fun Modifier.sanctuaryCardShadow(shape: RoundedCornerShape = RoundedCornerShape(24.dp)) =
     this.shadow(14.dp, shape, clip = false)
+
+internal fun Modifier.leftEdgeSwipeBack(enabled: Boolean = true, onBack: () -> Unit): Modifier =
+    if (!enabled) this else pointerInput(onBack) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (down.position.x > 24.dp.toPx()) return@awaitEachGesture
+            val start = down.position
+            val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
+                if (over > 0 && kotlin.math.abs(change.position.y - start.y) < change.position.x - start.x) change.consume()
+            } ?: return@awaitEachGesture
+            var last = drag.position
+            val completed = horizontalDrag(drag.id) { change -> last = change.position; change.consume() }
+            if (completed && completesLeftEdgeBack(start.x / density, (last.x - start.x) / density, (last.y - start.y) / density)) onBack()
+        }
+    }
 
 private fun Modifier.calendarDaySwipe(
     enabled: Boolean,
@@ -304,7 +370,7 @@ private fun shareContent(context: android.content.Context, title: String, messag
     context.startActivity(Intent.createChooser(sendIntent, "Share"))
 }
 
-private enum class AuthStep {
+internal enum class AuthStep {
     Landing,
     Login,
     Register,
@@ -313,9 +379,10 @@ private enum class AuthStep {
     ResetPassword
 }
 
-private enum class AppTab {
+internal enum class AppTab {
     Home,
     Novenas,
+    // Retained solely so Android can deserialize navigation saved by older app versions.
     Liturgical,
     Saints,
     Me
@@ -334,7 +401,7 @@ private sealed interface DeferredAccountAction {
     data class StartNovena(val novenaId: String) : DeferredAccountAction
 }
 
-private enum class CalendarMode {
+internal enum class CalendarMode {
     Day,
     Week,
     Month
@@ -345,7 +412,7 @@ private enum class AboutDocument {
     Privacy
 }
 
-private enum class HomeAction(
+internal enum class HomeAction(
     val titleKey: String,
     val subtitleKey: String,
     val icon: ImageVector,
@@ -418,7 +485,7 @@ private enum class HomeAction(
     )
 }
 
-private enum class TermSearchMode {
+internal enum class TermSearchMode {
     Intentions,
     Patronage
 }
@@ -426,9 +493,42 @@ private enum class TermSearchMode {
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 private fun SanctuaryApp(viewModel: MainViewModel) {
+    val featuredContext = LocalContext.current
+    val featuredLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var featuredClockRevision by remember { mutableStateOf(0) }
+    var localHomeDay by remember { mutableStateOf(LocalDate.now()) }
+    DisposableEffect(featuredContext) {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                viewModel.refreshDailyFeaturedSaint()
+                featuredClockRevision++
+            }
+        }
+        val filter = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        androidx.core.content.ContextCompat.registerReceiver(featuredContext, receiver, filter,
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { featuredContext.unregisterReceiver(receiver) }
+    }
+    LaunchedEffect(featuredClockRevision, featuredLifecycle) {
+        featuredLifecycle.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                localHomeDay = LocalDate.now()
+                viewModel.refreshDailyFeaturedSaint()
+                delay(millisUntilFeaturedSaintMidnight(java.time.ZonedDateTime.now()))
+            }
+        }
+    }
     val session by viewModel.session.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
     val saints by viewModel.saints.collectAsState()
+    val featuredSaint by viewModel.featuredSaint.collectAsState()
+    val sleepStories by viewModel.sleepStories.collectAsState()
+    val sleepScripture by viewModel.sleepScripture.collectAsState()
+    PrefetchSleepCovers((sleepStories + sleepScripture).map { it.imageUrl })
     val novenas by viewModel.novenas.collectAsState()
     val intentionTerms by viewModel.intentionTerms.collectAsState()
     val patronageTerms by viewModel.patronageTerms.collectAsState()
@@ -439,6 +539,12 @@ private fun SanctuaryApp(viewModel: MainViewModel) {
     val prayerDetail by viewModel.prayerDetail.collectAsState()
     val novenaProgress by viewModel.novenaProgress.collectAsState()
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.Home) }
+    LaunchedEffect(selectedTab, session.session?.email, appLanguage) {
+        if (selectedTab == AppTab.Home) viewModel.loadSleepLibrary()
+    }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == AppTab.Liturgical) selectedTab = AppTab.Home
+    }
     val announcementRequest by viewModel.announcementRequest.collectAsState()
     val homeNavigation by viewModel.homeNavigation.collectAsState()
     LaunchedEffect(homeNavigation) { if (homeNavigation > 0) selectedTab = AppTab.Home }
@@ -463,6 +569,10 @@ private fun SanctuaryApp(viewModel: MainViewModel) {
                     consumeAnnouncement = viewModel::consumeAnnouncement,
                     session = session,
                     saints = saints,
+                    featuredSaint = featuredSaint,
+                    localHomeDay = localHomeDay,
+                    sleepStories = sleepStories,
+                    sleepScripture = sleepScripture,
                     novenas = novenas,
                     intentionTerms = intentionTerms,
                     patronageTerms = patronageTerms,
@@ -578,17 +688,19 @@ private fun BrandedLaunchScreen() {
 }
 
 @Composable
-private fun AccountAccessScreen(
+internal fun AccountAccessScreen(
     session: SessionUiState,
     onAction: MainViewModel,
     embedded: Boolean = false,
-    initialStep: AuthStep = AuthStep.Landing
+    initialStep: AuthStep = AuthStep.Landing,
+    onLandingChange: (Boolean) -> Unit = {}
 ) {
     var step by remember(initialStep) {
         mutableStateOf(
             if (session.status == SessionStatus.AwaitingConfirmation) AuthStep.Confirm else initialStep
         )
     }
+    LaunchedEffect(step) { onLandingChange(step == AuthStep.Landing) }
     var loginEmail by remember { mutableStateOf(session.pendingConfirmationEmail.orEmpty()) }
     var loginPassword by remember { mutableStateOf("") }
     var firstName by remember { mutableStateOf("") }
@@ -611,7 +723,9 @@ private fun AccountAccessScreen(
         newPassword = ""; resetPasswordConfirmation = ""
     }
     fun navigate(next: AuthStep) {
+        val recoveryEmail = if (next == AuthStep.ForgotPassword && step == AuthStep.Login) loginEmail.trim() else ""
         clearForm()
+        forgotEmail = recoveryEmail
         onAction.abandonAccountForm()
         step = next
     }
@@ -645,7 +759,7 @@ private fun AccountAccessScreen(
     }
 
     val isBusy = session.status == SessionStatus.Loading
-    BackHandler(enabled = step != AuthStep.Landing && !isBusy) {
+    fun goBack() {
         navigate(when (step) {
             AuthStep.Confirm -> AuthStep.Register
             AuthStep.ResetPassword -> AuthStep.ForgotPassword
@@ -653,6 +767,7 @@ private fun AccountAccessScreen(
             else -> AuthStep.Landing
         })
     }
+    BackHandler(enabled = step != AuthStep.Landing && !isBusy, onBack = ::goBack)
     val l10n = sanctuaryStrings()
     val introTitle = if (embedded) l10n.t("auth.chooseWay") else l10n.t("auth.androidTitle")
     val introBody = if (embedded) {
@@ -661,8 +776,12 @@ private fun AccountAccessScreen(
         l10n.t("auth.androidIntro")
     }
 
-    if (embedded) {
-        MeAccountCard {
+    Box(Modifier.fillMaxWidth().leftEdgeSwipeBack(enabled = step != AuthStep.Landing && !isBusy, onBack = ::goBack)) {
+    if (embedded && step == AuthStep.Landing) {
+        GuestAccountWelcome(isBusy, session.message, session.isErrorMessage,
+            onLogin = { navigate(AuthStep.Login) }, onRegister = { navigate(AuthStep.Register) })
+    } else if (embedded) {
+        Column(Modifier.fillMaxWidth()) {
             AccountAccessContent(
                 step = step,
                 introTitle = introTitle,
@@ -696,8 +815,7 @@ private fun AccountAccessScreen(
                 resetPasswordConfirmation = resetPasswordConfirmation,
                 onResetPasswordConfirmationChange = { resetPasswordConfirmation = it },
                 onStepChange = { navigate(it) },
-                onAction = onAction,
-                showAccountEyebrow = true
+                onAction = onAction
             )
         }
     } else {
@@ -740,11 +858,11 @@ private fun AccountAccessScreen(
                     resetPasswordConfirmation = resetPasswordConfirmation,
                     onResetPasswordConfirmationChange = { resetPasswordConfirmation = it },
                     onStepChange = { navigate(it) },
-                    onAction = onAction,
-                    showAccountEyebrow = true
+                    onAction = onAction
                 )
             }
         }
+    }
     }
 }
 
@@ -782,8 +900,7 @@ private fun AccountAccessContent(
     resetPasswordConfirmation: String,
     onResetPasswordConfirmationChange: (String) -> Unit,
     onStepChange: (AuthStep) -> Unit,
-    onAction: MainViewModel,
-    showAccountEyebrow: Boolean
+    onAction: MainViewModel
 ) {
     val l10n = sanctuaryStrings()
     val loginReady = loginEmail.trim().isNotEmpty() && loginPassword.isNotEmpty()
@@ -803,13 +920,16 @@ private fun AccountAccessContent(
             resetRules.all { it.met } &&
             resetPasswordsMatch
 
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (showAccountEyebrow) {
-            Text(
-                text = l10n.t("auth.sanctuaryAccount"),
-                color = Color(0xFF8EDBE5),
-                style = MaterialTheme.typography.labelLarge
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        if (step != AuthStep.Landing) {
+            TextButton(onClick = { onStepChange(when (step) {
+                AuthStep.Login, AuthStep.Register -> AuthStep.Landing
+                else -> AuthStep.Login
+            }) }, enabled = !isBusy) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(l10n.t("auth.back"))
+            }
         }
 
         Text(
@@ -822,15 +942,22 @@ private fun AccountAccessContent(
                 AuthStep.ResetPassword -> l10n.t("auth.chooseNewPassword")
             },
             color = Color.White,
-            fontSize = 34.sp,
+            fontSize = 32.sp,
             lineHeight = 38.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
         )
 
         Text(
-            text = if (step == AuthStep.Landing) introBody else l10n.t("auth.accountBody"),
+            text = if (step == AuthStep.Landing) introBody else l10n.t(when (step) {
+                AuthStep.Login -> "auth.loginIntro"
+                AuthStep.Register -> "auth.registerIntro"
+                AuthStep.ForgotPassword -> "auth.forgotIntro"
+                AuthStep.ResetPassword -> "auth.resetIntro"
+                else -> "auth.confirmIntro"
+            }),
             color = Color(0xFFD0DFEA),
-            lineHeight = 22.sp
+            lineHeight = 24.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
         )
 
         if (!session.message.isNullOrBlank()) {
@@ -844,13 +971,10 @@ private fun AccountAccessContent(
                 onRegister = { onStepChange(AuthStep.Register) }
             )
 
-            AuthStep.Login -> AuthCard {
-                TextButton(onClick = { onStepChange(AuthStep.Landing) }, enabled = !isBusy) {
-                    Text(l10n.t("auth.back"))
-                }
+            AuthStep.Login -> AuthFields {
                 TextFieldBlock(l10n.t("auth.email"), loginEmail, keyboardType = KeyboardType.Email, onValueChange = onLoginEmailChange)
                 TextFieldBlock(l10n.t("auth.password"), loginPassword, secure = true, onValueChange = onLoginPasswordChange)
-                PrimaryButton(l10n.t("auth.login"), isBusy, enabled = loginReady) {
+                AccountPrimaryButton(l10n.t("auth.login"), isBusy, enabled = loginReady) {
                     onAction.login(loginEmail.trim(), loginPassword)
                 }
                 TextButton(onClick = { onStepChange(AuthStep.ForgotPassword) }, enabled = !isBusy) {
@@ -858,10 +982,7 @@ private fun AccountAccessContent(
                 }
             }
 
-            AuthStep.Register -> AuthCard {
-                TextButton(onClick = { onStepChange(AuthStep.Landing) }, enabled = !isBusy) {
-                    Text(l10n.t("auth.back"))
-                }
+            AuthStep.Register -> AuthFields {
                 TextFieldBlock(l10n.t("auth.firstName"), firstName, onValueChange = onFirstNameChange)
                 TextFieldBlock(l10n.t("auth.lastName"), lastName, onValueChange = onLastNameChange)
                 TextFieldBlock(l10n.t("auth.email"), registerEmail, keyboardType = KeyboardType.Email, onValueChange = onRegisterEmailChange)
@@ -873,7 +994,7 @@ private fun AccountAccessContent(
                     matches = registerPasswordsMatch,
                     confirmationWarning = l10n.t("auth.passwordsMustMatchCreate")
                 )
-                PrimaryButton(l10n.t("auth.createAccountCta"), isBusy, enabled = canSubmitRegistration) {
+                AccountPrimaryButton(l10n.t("auth.createAccountCta"), isBusy, enabled = canSubmitRegistration) {
                     onAction.register(
                         firstName = firstName.trim(),
                         lastName = lastName.trim(),
@@ -883,35 +1004,26 @@ private fun AccountAccessContent(
                 }
             }
 
-            AuthStep.Confirm -> AuthCard {
-                TextButton(onClick = { onStepChange(AuthStep.Login) }, enabled = !isBusy) {
-                    Text(l10n.t("auth.back"))
-                }
+            AuthStep.Confirm -> AuthFields {
                 Text(
                     text = "${l10n.t("auth.confirmationSentPrefix")} ${session.pendingConfirmationEmail ?: registerEmail.trim()}.",
                     color = Color(0xFFD0DFEA)
                 )
                 TextFieldBlock(l10n.t("auth.verificationCode"), confirmationCode, keyboardType = KeyboardType.Number, onValueChange = onConfirmationCodeChange)
-                PrimaryButton(l10n.t("auth.confirmAccountCta"), isBusy, enabled = confirmationCode.trim().isNotEmpty()) {
+                AccountPrimaryButton(l10n.t("auth.confirmAccountCta"), isBusy, enabled = confirmationCode.trim().isNotEmpty()) {
                     onAction.confirmRegistration(confirmationCode.trim(), registerPassword)
                 }
                 SecondaryButton(l10n.t("auth.sendNewCode"), isBusy, enabled = true, onClick = onAction::resendConfirmation)
             }
 
-            AuthStep.ForgotPassword -> AuthCard {
-                TextButton(onClick = { onStepChange(AuthStep.Login) }, enabled = !isBusy) {
-                    Text(l10n.t("auth.back"))
-                }
+            AuthStep.ForgotPassword -> AuthFields {
                 TextFieldBlock(l10n.t("auth.email"), forgotEmail, keyboardType = KeyboardType.Email, onValueChange = onForgotEmailChange)
-                PrimaryButton(l10n.t("auth.sendResetCode"), isBusy, enabled = forgotEmail.trim().isNotEmpty()) {
+                AccountPrimaryButton(l10n.t("auth.sendResetCode"), isBusy, enabled = forgotEmail.trim().isNotEmpty()) {
                     onAction.forgotPassword(forgotEmail.trim())
                 }
             }
 
-            AuthStep.ResetPassword -> AuthCard {
-                TextButton(onClick = { onStepChange(AuthStep.Login) }, enabled = !isBusy) {
-                    Text(l10n.t("auth.back"))
-                }
+            AuthStep.ResetPassword -> AuthFields {
                 Text(
                     text = "${l10n.t("auth.resetSentPrefix")} ${session.pendingPasswordResetEmail ?: forgotEmail.trim()}.",
                     color = Color(0xFFD0DFEA)
@@ -926,7 +1038,7 @@ private fun AccountAccessContent(
                     matches = resetPasswordsMatch,
                     confirmationWarning = l10n.t("auth.passwordsMustMatchSave")
                 )
-                PrimaryButton(l10n.t("auth.saveNewPassword"), isBusy, enabled = canSubmitReset) {
+                AccountPrimaryButton(l10n.t("auth.saveNewPassword"), isBusy, enabled = canSubmitReset) {
                     onAction.resetPassword(resetEmail.trim(), resetCode.trim(), newPassword)
                 }
                 SecondaryButton(l10n.t("auth.sendNewResetCode"), isBusy, enabled = resetEmail.trim().isNotEmpty()) {
@@ -944,6 +1056,10 @@ private fun AuthenticatedShell(
     consumeAnnouncement: () -> Unit,
     session: SessionUiState,
     saints: ContentListUiState<SaintSummary>,
+    featuredSaint: SaintSummary?,
+    localHomeDay: LocalDate,
+    sleepStories: List<SleepStory>,
+    sleepScripture: List<SleepStory>,
     novenas: ContentListUiState<NovenaSummary>,
     intentionTerms: TermSearchUiState,
     patronageTerms: TermSearchUiState,
@@ -995,9 +1111,11 @@ private fun AuthenticatedShell(
 ) {
     val l10n = sanctuaryStrings()
     val context = LocalContext.current
+    var accountLanding by rememberSaveable { mutableStateOf(true) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var settingsSection by rememberSaveable { mutableStateOf<String?>(null) }
     var showInbox by rememberSaveable { mutableStateOf(false) }
+    var selectedSleepStory by remember { mutableStateOf<SleepStory?>(null) }
     var inboxRequestedID by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(requestedAnnouncement) { if(requestedAnnouncement!=null){inboxRequestedID=requestedAnnouncement.lowercase();showInbox=true;consumeAnnouncement()} }
     var inboxUnread by remember { mutableStateOf(false) }
@@ -1018,7 +1136,6 @@ private fun AuthenticatedShell(
     var deferredAccountAction by remember { mutableStateOf<DeferredAccountAction?>(null) }
     var accountReturnTab by rememberSaveable { mutableStateOf<AppTab?>(null) }
     var saintsCalendarMode by rememberSaveable { mutableStateOf(CalendarMode.Day) }
-    var novenaDetailYear by rememberSaveable { mutableStateOf(LocalDate.now().year) }
     var novenasCalendarMode by rememberSaveable { mutableStateOf(CalendarMode.Day) }
     fun openSupportEmail() {
         val intent = Intent(Intent.ACTION_SENDTO).apply {
@@ -1032,7 +1149,6 @@ private fun AuthenticatedShell(
             Toast.makeText(context, l10n.t("about.emailUnavailable"), Toast.LENGTH_LONG).show()
         }
     }
-    var liturgicalCalendarMode by rememberSaveable { mutableStateOf(CalendarMode.Month) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(session.status, novenaProgress.isLoading) {
@@ -1089,55 +1205,62 @@ private fun AuthenticatedShell(
         onTabSelected(AppTab.Me)
     }
 
+    fun openHomeFeature(action: HomeAction) {
+        when (action) {
+            HomeAction.Daily -> {
+                isLoadingDailyReadings = true
+                scope.launch {
+                    val today = LocalDate.now().toString()
+                    runCatching { fetchLiturgicalRange(today, today) }
+                        .onSuccess { days ->
+                            isLoadingDailyReadings = false
+                            val readingsUrl = days.firstOrNull()?.readingsUrl
+                            if (!readingsUrl.isNullOrBlank()) {
+                                dailyReadingsUrl = readingsUrl
+                            } else {
+                                dailyReadingError = l10n.t("calendar.dailyReadingsMissing")
+                            }
+                        }
+                        .onFailure {
+                            isLoadingDailyReadings = false
+                            dailyReadingError = it.message ?: l10n.t("calendar.dailyReadingsOpenError")
+                        }
+                }
+            }
+            HomeAction.Prayers -> {
+                showPrayerSearch = true
+                if (prayers.items.isEmpty() && !prayers.isLoading) {
+                    onReloadPrayers()
+                }
+            }
+            HomeAction.Patronage -> {
+                showPatronageSearch = true
+                if (patronageTerms.terms.isEmpty() && !patronageTerms.isLoading) {
+                    onReloadPatronageTerms()
+                }
+            }
+            HomeAction.Intentions -> {
+                showIntentionsSearch = true
+                if (intentionTerms.terms.isEmpty() && !intentionTerms.isLoading) {
+                    onReloadIntentionTerms()
+                }
+            }
+            HomeAction.Rosary -> {
+                showRosarySearch = true
+                if (rosaries.items.isEmpty() && !rosaries.isLoading) {
+                    onReloadRosaries()
+                }
+            }
+            else -> Unit
+        }
+    }
+
     Scaffold(
         containerColor = Color.Transparent,
         bottomBar = {
-            if (!showSettings && !showInbox) Surface(
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .shadow(18.dp, RoundedCornerShape(26.dp), clip = false),
-                shape = RoundedCornerShape(26.dp),
-                color = SanctuaryTabBackground,
-                border = androidx.compose.foundation.BorderStroke(1.dp, SanctuaryTabBorder.copy(alpha = 0.55f))
-            ) {
-                NavigationBar(
-                    containerColor = Color.Transparent,
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                    tonalElevation = 0.dp
-                ) {
-                    AppTab.entries.forEach { tab ->
-                        NavigationBarItem(
-                            modifier = Modifier.weight(1f),
-                            selected = selectedTab == tab,
-                            onClick = { onTabSelected(tab) },
-                            label = {
-                                Text(
-                                    tab.label(l10n),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    fontSize = 11.sp,
-                                    lineHeight = 12.sp,
-                                    textAlign = TextAlign.Center
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = SanctuaryTabActive,
-                                selectedTextColor = SanctuaryTabActive,
-                                indicatorColor = SanctuaryTabActive.copy(alpha = 0.16f),
-                                unselectedIconColor = SanctuaryTabInactive,
-                                unselectedTextColor = SanctuaryTabInactive
-                            ),
-                            icon = {
-                                Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-                                    Icon(imageVector = tab.icon(), contentDescription = tab.label(l10n), modifier = Modifier.size(26.dp))
-                                    if (tab != AppTab.Home && tab != AppTab.Me) Icon(Icons.Filled.Schedule, contentDescription = null,
-                                        modifier = Modifier.align(Alignment.BottomEnd).size(12.dp).background(SanctuaryTabBackground, CircleShape))
-                                }
-                            }
-                        )
-                    }
-                }
+            val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            if (!showSettings && !showInbox && !keyboardVisible) {
+                SanctuaryBottomNavigation(selectedTab = selectedTab, onTabSelected = onTabSelected)
             }
         }
     ) { padding ->
@@ -1146,83 +1269,43 @@ private fun AuthenticatedShell(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(if (selectedTab == AppTab.Home || selectedTab == AppTab.Liturgical) 0.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             when (selectedTab) {
-                AppTab.Home -> {
+                AppTab.Home, AppTab.Liturgical -> {
                     item {
-                        HomeHeroCard(session)
+                        HomeHeader(inboxUnread) { inboxRequestedID = null; showInbox = true }
                     }
                     item {
-                        HomeFeatureCard(
-                            action = HomeAction.Daily,
-                            onClick = {
-                                isLoadingDailyReadings = true
-                                scope.launch {
-                                    val today = LocalDate.now().toString()
-                                    runCatching { fetchLiturgicalRange(today, today) }
-                                        .onSuccess { days ->
-                                            isLoadingDailyReadings = false
-                                            val readingsUrl = days.firstOrNull()?.readingsUrl
-                                            if (!readingsUrl.isNullOrBlank()) {
-                                                dailyReadingsUrl = readingsUrl
-                                            } else {
-                                                dailyReadingError = l10n.t("calendar.dailyReadingsMissing")
-                                            }
-                                        }
-                                        .onFailure {
-                                            isLoadingDailyReadings = false
-                                            dailyReadingError = it.message ?: l10n.t("calendar.dailyReadingsOpenError")
-                                        }
+                        var rosarySlug by remember(localHomeDay) { mutableStateOf<String?>(null) }
+                        val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+                        LaunchedEffect(localHomeDay, lifecycle) {
+                            lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                                if (rosarySlug == null) {
+                                    val day = localHomeDay.toString()
+                                    rosarySlug = runCatching { fetchLiturgicalRange(day, day) }.getOrNull()
+                                        ?.firstOrNull { it.date == day }?.rosaryPrayerSlug
                                 }
                             }
+                        }
+                        HomeFeaturedCarousel(
+                            isObscured = selectedSleepStory != null || showSettings || showInbox || showPrayerSearch || showRosarySearch
+                                || prayerDetail.isLoading || prayerDetail.item != null || prayerDetail.error != null
+                                || showPatronageSearch || showIntentionsSearch || dailyReadingsUrl != null,
+                            rosarySlug = rosarySlug,
+                            onOpen = { action ->
+                                val slug = rosarySlug
+                                if (action == HomeAction.Rosary && slug != null && localHomeDay == LocalDate.now()) onOpenPrayer(slug)
+                                else openHomeFeature(action)
+                            },
+                            featuredSaint = featuredSaint,
+                            onOpenSaint = onOpenSaint
                         )
                     }
-                    item {
-                        HomeFeatureCard(
-                            action = HomeAction.Prayers,
-                            onClick = {
-                                showPrayerSearch = true
-                                if (prayers.items.isEmpty() && !prayers.isLoading) {
-                                    onReloadPrayers()
-                                }
-                            }
-                        )
-                    }
-                    item {
-                        HomeFeatureCard(
-                            action = HomeAction.Patronage,
-                            onClick = {
-                                showPatronageSearch = true
-                                if (patronageTerms.terms.isEmpty() && !patronageTerms.isLoading) {
-                                    onReloadPatronageTerms()
-                                }
-                            }
-                        )
-                    }
-                    item {
-                        HomeFeatureCard(
-                            action = HomeAction.Intentions,
-                            onClick = {
-                                showIntentionsSearch = true
-                                if (intentionTerms.terms.isEmpty() && !intentionTerms.isLoading) {
-                                    onReloadIntentionTerms()
-                                }
-                            }
-                        )
-                    }
-                    item {
-                        HomeFeatureCard(
-                            action = HomeAction.Rosary,
-                            onClick = {
-                                showRosarySearch = true
-                                if (rosaries.items.isEmpty() && !rosaries.isLoading) {
-                                    onReloadRosaries()
-                                }
-                            }
-                        )
-                    }
+                    item(key = "discover") { HomeFeatureShelf("home.discover", listOf(HomeAction.Daily, HomeAction.Patronage, HomeAction.Intentions), ::openHomeFeature) }
+                    item(key = "stories") { HomeSleepShelf(sleepStories + sleepScripture) { selectedSleepStory = it } }
+                    item(key = "routines") { HomeFeatureShelf("home.routines", listOf(HomeAction.Rosary, HomeAction.Prayers), ::openHomeFeature) }
                 }
 
                 AppTab.Novenas -> {
@@ -1231,24 +1314,12 @@ private fun AuthenticatedShell(
                             NovenasCalendarScreen(
                                 mode = novenasCalendarMode,
                                 onModeChange = { novenasCalendarMode = it },
-                                onSearch = { showNovenaSearch = true },
+                                onSearch = {
+                                    showNovenaSearch = true
+                                    if (novenas.items.isEmpty() && !novenas.isLoading) onReloadNovenas()
+                                },
                                 onOpenNovena = onOpenNovena,
-                                onYearChanged = { novenaDetailYear = it },
-                                fetchNovenasInRange = fetchNovenasInRange,
-                                fetchLiturgicalRange = fetchLiturgicalRange
-                            )
-                        }
-                    }
-                }
-
-                AppTab.Liturgical -> {
-                    item {
-                        Box(modifier = Modifier.fillParentMaxHeight()) {
-                            LiturgicalCalendarScreen(
-                                mode = liturgicalCalendarMode,
-                                onModeChange = { liturgicalCalendarMode = it },
-                                fetchLiturgicalRange = fetchLiturgicalRange,
-                                onOpenReadings = { dailyReadingsUrl = it }
+                                fetchNovenasInRange = fetchNovenasInRange
                             )
                         }
                     }
@@ -1260,10 +1331,12 @@ private fun AuthenticatedShell(
                             SaintsCalendarScreen(
                                 mode = saintsCalendarMode,
                                 onModeChange = { saintsCalendarMode = it },
-                                onSearch = { showSaintSearch = true },
+                                onSearch = {
+                                    showSaintSearch = true
+                                    if (saints.items.isEmpty() && !saints.isLoading) onReloadSaints()
+                                },
                                 onOpenSaint = onOpenSaint,
-                                fetchSaintsInRange = fetchSaintsInRange,
-                                fetchLiturgicalRange = fetchLiturgicalRange
+                                fetchSaintsInRange = fetchSaintsInRange
                             )
                         }
                     }
@@ -1272,17 +1345,16 @@ private fun AuthenticatedShell(
                 AppTab.Me -> {
                     item {
                         Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.SpaceBetween) {
-                            MeHeaderAction(sanctuaryStrings().t("inbox.title"), Icons.Filled.NotificationsNone, inboxUnread) { inboxRequestedID=null; showInbox=true }
                             if (session.status == SessionStatus.Authenticated) {
-                                Row(Modifier.weight(1f).padding(horizontal=10.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                Row(Modifier.weight(1f), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                                     SanctuaryHaloAvatar(Modifier.size(44.dp))
-                                    Text(session.profile?.displayName ?: session.session?.displayName ?: sanctuaryStrings().t("me.title"), color=Color.White, fontSize=24.sp, fontWeight=FontWeight.Bold, modifier=Modifier.weight(1f))
+                                    Text(firstNameForHeader(session.profile?.firstName, session.profile?.displayName, session.session?.displayName) ?: sanctuaryStrings().t("me.title"), color=Color.White, fontSize=28.sp, fontWeight=FontWeight.Bold, modifier=Modifier.weight(1f))
                                 }
                             } else Text(sanctuaryStrings().t("me.title"), color=Color.White, fontSize=32.sp, fontWeight=FontWeight.Bold)
                             MeHeaderAction(sanctuaryStrings().t("settings.title"), Icons.Filled.Settings) { settingsSection=null; showSettings=true }
                         }
                     }
-                    if (session.status != SessionStatus.Authenticated) { item { MeIdentityHero() } }
+                    if (session.status != SessionStatus.Authenticated && accountLanding) { item(key = "me-identity") { MeIdentityHero() } }
                     if (session.status == SessionStatus.Authenticated) {
                         item {
                             MeScreen(
@@ -1298,12 +1370,13 @@ private fun AuthenticatedShell(
                     } else if (session.status == SessionStatus.Loading && session.session != null) {
                         item { LoadingCard() }
                     } else {
-                        item {
+                        item(key = "me-account-access") {
                             AccountAccessScreen(
                                 session = session,
                                 onAction = onAction,
                                 embedded = true,
-                                initialStep = requestedAuthStep ?: AuthStep.Landing
+                                initialStep = requestedAuthStep ?: AuthStep.Landing,
+                                onLandingChange = { accountLanding = it }
                             )
                         }
                     }
@@ -1318,6 +1391,8 @@ private fun AuthenticatedShell(
         LaunchedEffect(selectedTab,session.session?.email) {
             runCatching { announcementUnread(context,session.status == SessionStatus.Authenticated) }.onSuccess { inboxUnread=it }
         }
+        LaunchedEffect(session.session?.email) { if (session.session == null) selectedSleepStory = null }
+        selectedSleepStory?.let { story -> SleepStoryAudioPlayer(story, member = session.session != null, onUnlock = { step -> selectedSleepStory = null; openAccountAccess(step) }, load = { onAction.sleepStoryDetail(it.slug) }) { selectedSleepStory = null } }
         SanctuarySlidePage(visible=showInbox, onBack={showInbox=false;inboxRequestedID=null}) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top=64.dp,bottom=32.dp)) {
                 AnnouncementInboxSheet(initialID=inboxRequestedID,authenticated=session.status == SessionStatus.Authenticated,onUnread={inboxUnread=it},onOpen={url ->
@@ -1406,8 +1481,10 @@ private fun AuthenticatedShell(
         }
 
         if (showSaintSearch) {
-            SanctuaryModalSheet(onDismissRequest = { showSaintSearch = false }) {
+            SanctuaryModalSheet(onDismissRequest = { showSaintSearch = false }, scrollContent = false, showBackControl = false) {
                 SearchListSheet(
+                    onBack = { showSaintSearch = false },
+                    placeholder = l10n.t("search.saintsPrompt"),
                     title = l10n.t("search.saintsTitle"),
                     query = saints.query,
                     onQueryChanged = onSaintQueryChanged,
@@ -1431,8 +1508,10 @@ private fun AuthenticatedShell(
         }
 
         if (showNovenaSearch) {
-            SanctuaryModalSheet(onDismissRequest = { showNovenaSearch = false }) {
+            SanctuaryModalSheet(onDismissRequest = { showNovenaSearch = false }, scrollContent = false, showBackControl = false) {
                 SearchListSheet(
+                    onBack = { showNovenaSearch = false },
+                    placeholder = l10n.t("search.novenasPrompt"),
                     title = l10n.t("search.novenasTitle"),
                     query = novenas.query,
                     onQueryChanged = onNovenaQueryChanged,
@@ -1456,8 +1535,10 @@ private fun AuthenticatedShell(
         }
 
         if (showPrayerSearch) {
-            SanctuaryModalSheet(onDismissRequest = { showPrayerSearch = false }) {
+            SanctuaryModalSheet(onDismissRequest = { showPrayerSearch = false }, scrollContent = false, showBackControl = false) {
                 SearchListSheet(
+                    onBack = { showPrayerSearch = false },
+                    placeholder = l10n.t("search.prayersPrompt"),
                     title = l10n.t("search.prayersTitle"),
                     query = prayers.query,
                     onQueryChanged = onPrayerQueryChanged,
@@ -1472,6 +1553,7 @@ private fun AuthenticatedShell(
                         subtitle = item.bodyPreview,
                         detail = visiblePrayerCategory(item.category),
                         imageUrl = item.imageUrl,
+                        usePrayerPortrait = true,
                         onClick = {
                             onOpenPrayer(item.slug)
                         }
@@ -1481,8 +1563,10 @@ private fun AuthenticatedShell(
         }
 
         if (showRosarySearch) {
-            SanctuaryModalSheet(onDismissRequest = { showRosarySearch = false }) {
+            SanctuaryModalSheet(onDismissRequest = { showRosarySearch = false }, scrollContent = false, showBackControl = false) {
                 SearchListSheet(
+                    onBack = { showRosarySearch = false },
+                    placeholder = l10n.t("search.rosaryPrompt"),
                     title = l10n.t("search.rosaryTitle"),
                     query = rosaries.query,
                     onQueryChanged = onRosaryQueryChanged,
@@ -1497,6 +1581,7 @@ private fun AuthenticatedShell(
                         subtitle = null,
                         detail = item.bodyPreview,
                         imageUrl = item.imageUrl,
+                        usePrayerPortrait = true,
                         onClick = {
                             onOpenPrayer(item.slug)
                         }
@@ -1511,9 +1596,10 @@ private fun AuthenticatedShell(
                 onClearSelectedIntentionTerm()
             }
 
-            SanctuaryModalSheet(onDismissRequest = { closeIntentionsSearch() }) {
+            SanctuaryModalSheet(onDismissRequest = { closeIntentionsSearch() }, scrollContent = false, showBackControl = false) {
                 TermSearchSheet(
                     title = l10n.t("search.intentionsTitle"),
+                    onBack = { closeIntentionsSearch() },
                     query = intentionTerms.query,
                     prompt = l10n.t("search.intentionsPrompt"),
                     state = intentionTerms,
@@ -1542,9 +1628,10 @@ private fun AuthenticatedShell(
                 onClearSelectedPatronageTerm()
             }
 
-            SanctuaryModalSheet(onDismissRequest = { closePatronageSearch() }) {
+            SanctuaryModalSheet(onDismissRequest = { closePatronageSearch() }, scrollContent = false, showBackControl = false) {
                 TermSearchSheet(
                     title = l10n.t("search.patronageTitle"),
+                    onBack = { closePatronageSearch() },
                     query = patronageTerms.query,
                     prompt = l10n.t("search.patronagePrompt"),
                     state = patronageTerms,
@@ -1600,7 +1687,6 @@ private fun AuthenticatedShell(
                         onRequireAccount = { detail -> requireAccount(detail) },
                         resumeReminder = resumeReminder,
                         onReminderResumed = { resumeReminder = null },
-                        displayYear = if (selectedTab == AppTab.Novenas) novenaDetailYear else LocalDate.now().year,
                         onDismiss = onCloseNovenaDetail
                     )
                 }
@@ -1608,52 +1694,56 @@ private fun AuthenticatedShell(
         }
 
         if (requestedAuthStep == null && (prayerDetail.isLoading || prayerDetail.item != null || prayerDetail.error != null)) {
-            SanctuaryModalSheet(onDismissRequest = onClosePrayerDetail, heroContent = prayerDetail.item != null) {
+            val track = prayerDetail.item?.narration?.takeIf { it.language == l10n.language.code }
+            val guided = prayerDetail.item?.slug in guidedRosarySlugs
+            var following by remember(track?.audioUrl) { mutableStateOf(true) }
+            var activeCue by remember(track?.audioUrl) { mutableIntStateOf(-1) }
+            var seek by remember(track?.audioUrl) { mutableStateOf<RosarySeek?>(null) }
+            var speed by remember(track?.audioUrl) { mutableFloatStateOf(1f) }
+            SanctuaryModalSheet(onDismissRequest = onClosePrayerDetail, heroContent = prayerDetail.item != null, scrollContent = !guided && track == null, showBackControl = !guided) {
                 when {
                     prayerDetail.isLoading -> DetailLoadingSheet(l10n.t("common.loading"))
                     prayerDetail.error != null -> DetailErrorSheet(prayerDetail.error, onClosePrayerDetail)
-                    prayerDetail.item != null -> PrayerDetailSheet(
-                        detail = prayerDetail.item,
-                        session = session,
-                        progress = novenaProgress,
-                        onToggleFavorite = onToggleFavorite,
-                        onRequireAccount = { detail -> requireAccount(detail) },
-                        resumeReminder = resumeReminder,
-                        onReminderResumed = { resumeReminder = null },
-                        onDismiss = onClosePrayerDetail
-                    )
+                    prayerDetail.item != null -> {
+                        Column(if (guided) Modifier.weight(1f) else if (track == null) Modifier else Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
+                            if (guided) key(prayerDetail.item.slug, l10n.language) {
+                                val prayer = prayerDetail.item
+                                val destination = sharedContentUrl(SharedContentKind.Prayer, prayer.slug)
+                                val authenticated = session.status == SessionStatus.Authenticated
+                                GuidedRosaryReader(prayer, authenticated, novenaProgress.favorites.any { it.itemType == FavoriteItemType.Prayer && it.itemId == prayer.id },
+                                    onFavorite = {
+                                        if (authenticated) onToggleFavorite(FavoriteItemType.Prayer,prayer.id,prayer.title,prayer.slug,null)
+                                        else requireAccount(DeferredAccountAction.Favorite(FavoriteItemType.Prayer,prayer.id,prayer.title,prayer.slug,null))
+                                    }, requireReminder = { requireAccount(DeferredAccountAction.Reminder(destination)) },
+                                    resumeReminder == destination, { resumeReminder = null }, onClosePrayerDetail,activeCue,following,
+                                    onSeek = { activeCue=it; seek=RosarySeek(it) }, speed=speed, onSpeed={ speed=it })
+                            } else PrayerDetailSheet(
+                                detail = prayerDetail.item,
+                                session = session,
+                                progress = novenaProgress,
+                                onToggleFavorite = onToggleFavorite,
+                                onRequireAccount = { detail -> requireAccount(detail) },
+                                resumeReminder = resumeReminder,
+                                onReminderResumed = { resumeReminder = null },
+                                onDismiss = onClosePrayerDetail
+                            )
+                        }
+                        if (track != null) key(track.audioUrl) { RosaryPlayerBar(track,following,{following=!following},{activeCue=it},seek,speed,prayerDetail.item.title) }
+                    }
                 }
             }
         }
 
         if (showAccountRequiredPrompt) {
-            AlertDialog(
-                onDismissRequest = {
+            AccountUnlockDialog(
+                onUnlock = ::openAccountAccess,
+                onDismiss = {
                     showAccountRequiredPrompt = false
                     deferredAccountAction = null
                     accountReturnTab = null
                 },
-                title = { Text(l10n.t("accountRequired.title")) },
-                text = { Text(l10n.t("accountRequired.body")) },
-                confirmButton = {
-                    TextButton(onClick = { openAccountAccess(AuthStep.Register) }) {
-                        Text(l10n.t("accountRequired.createAccount"))
-                    }
-                },
-                dismissButton = {
-                    Row {
-                        TextButton(onClick = { openAccountAccess(AuthStep.Login) }) {
-                            Text(l10n.t("accountRequired.signIn"))
-                        }
-                        TextButton(onClick = {
-                            showAccountRequiredPrompt = false
-                            deferredAccountAction = null
-                            accountReturnTab = null
-                        }) {
-                            Text(l10n.t("accountRequired.dismiss"))
-                        }
-                    }
-                }
+                bodyKey = "accountRequired.body",
+                promptTag = "account-required-prompt"
             )
         }
         }
@@ -1713,21 +1803,8 @@ private fun ChoiceCard(
 }
 
 @Composable
-private fun AuthCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        modifier = Modifier.sanctuaryCardShadow(),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCardElevated),
-        shape = RoundedCornerShape(24.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = content
-        )
-    }
+private fun AuthFields(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
 }
 
 @Composable
@@ -1768,7 +1845,15 @@ private fun TextFieldBlock(
         onValueChange = onValueChange,
         modifier = Modifier.fillMaxWidth(),
         label = { Text(label) },
-        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboardType),
+        // Revealing the characters must not switch the IME back to ordinary text.
+        keyboardOptions = if (secure) {
+            androidx.compose.foundation.text.KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                autoCorrectEnabled = false
+            )
+        } else {
+            androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboardType)
+        },
         singleLine = true,
         visualTransformation = visualTransformation,
         trailingIcon = {
@@ -1893,53 +1978,46 @@ private fun PasswordPanel(
     confirmationWarning: String
 ) {
     val l10n = sanctuaryStrings()
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCardSoft),
-        shape = RoundedCornerShape(22.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = l10n.t("auth.passwordStrength"),
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                Text(
-                    text = strengthLabel,
-                    color = if (rules.all { it.met }) Color(0xFF7AC8EA) else Color(0xFFD0DFEA),
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-
-            rules.forEach { rule ->
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (rule.met) "✓" else "•",
-                        color = if (rule.met) Color(0xFF7AC8EA) else Color(0xFFD0DFEA),
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = rule.label,
-                        color = if (rule.met) Color.White else Color(0xFFD0DFEA)
-                    )
-                }
-            }
-
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = if (matches) l10n.t("auth.passwordsMatch") else confirmationWarning,
-                color = if (matches) Color(0xFF7AC8EA) else Color(0xFFD0DFEA)
+                text = l10n.t("auth.passwordStrength"),
+                color = Color.White,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = strengthLabel,
+                color = if (rules.all { it.met }) Color(0xFF7AC8EA) else Color(0xFFD0DFEA),
+                fontWeight = FontWeight.SemiBold
             )
         }
+
+        rules.forEach { rule ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (rule.met) "✓" else "•",
+                    color = if (rule.met) Color(0xFF7AC8EA) else Color(0xFFD0DFEA),
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = rule.label,
+                    color = if (rule.met) Color.White else Color(0xFFD0DFEA)
+                )
+            }
+        }
+
+        Text(
+            text = if (matches) l10n.t("auth.passwordsMatch") else confirmationWarning,
+            color = if (matches) Color(0xFF7AC8EA) else Color(0xFFD0DFEA)
+        )
     }
 }
 
@@ -1994,13 +2072,13 @@ private fun SanctuaryHaloAvatar(modifier: Modifier = Modifier) {
 @Composable
 private fun MeIdentityHero() {
     Column(Modifier.fillMaxWidth().padding(vertical=12.dp), horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        SanctuaryHaloAvatar(Modifier.size(112.dp))
+        SanctuaryHaloAvatar(Modifier.size(88.dp))
     }
 }
 
 @Composable
 private fun SettingsProfileCard(session: SessionUiState, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(SanctuaryCard).border(1.dp,SanctuaryCardBorder,RoundedCornerShape(20.dp)).clickable(onClick=onClick).padding(18.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(onClick=onClick).padding(18.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(14.dp)) {
         SanctuaryHaloAvatar(Modifier.size(60.dp))
         Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(session.profile?.displayName ?: session.session?.displayName ?: sanctuaryStrings().t("settings.account"), color=Color.White, fontSize=22.sp, fontWeight=FontWeight.Bold)
@@ -2024,16 +2102,13 @@ private fun MeScreen(
     val l10n = sanctuaryStrings()
     val context = LocalContext.current
     val profile = session.profile
-    val favoriteNovenas = progress.favorites.filter { it.itemType == FavoriteItemType.Novena }
-    val favoriteSaints = progress.favorites.filter { it.itemType == FavoriteItemType.Saint }
-    val favoritePrayers = progress.favorites.filter { it.itemType == FavoriteItemType.Prayer }
     var showDeleteAccountDialog by rememberSaveable { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (settingsMode) {
         Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-            colors = CardDefaults.cardColors(containerColor = SanctuaryCard),
+
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             shape = RoundedCornerShape(24.dp)
         ) {
             Column(
@@ -2073,7 +2148,7 @@ private fun MeScreen(
                 }
                 if(settingsMode) {
                 Button(
-                    border = BorderStroke(1.dp, SanctuaryCardBorder),
+
                     onClick = onLogout,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A4153)),
                     shape = RoundedCornerShape(18.dp),
@@ -2088,83 +2163,13 @@ private fun MeScreen(
 
 
         if(!settingsMode) {
+        MeLibrary(
+            progress = progress,
+            onOpenNovena = onOpenNovena,
+            onOpenSaint = onOpenSaint,
+            onOpenPrayer = onOpenPrayer
+        )
         ScheduledRemindersCard(onOpenNovena = onOpenNovena, onOpenPrayer = onOpenPrayer)
-
-        MeSectionCard(title = l10n.t("me.inProgress")) {
-            if (progress.commitments.none { it.status == CommitmentStatus.Active }) {
-                Text(l10n.t("me.noInProgress"), color = Color(0xFFD0DFEA))
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    progress.commitments
-                        .filter { it.status == CommitmentStatus.Active }
-                        .sortedByDescending { it.updatedAt }
-                        .forEach { commitment ->
-                            LinkedMeRow(
-                                title = progress.novenaTitles[commitment.novenaId]
-                                    ?: commitment.novenaId.replace("_", " ").replace("-", " ").replaceFirstChar { it.uppercase() },
-                                subtitle = "${l10n.t("calendar.dayNumberPrefix")} ${commitment.currentDay} / ${progress.novenaDurations[commitment.novenaId] ?: 9}",
-                                onClick = { onOpenNovena(commitment.novenaId) }
-                            )
-                        }
-                }
-            }
-        }
-
-        MeSectionCard(title = l10n.t("me.favoriteNovenas")) {
-            if (favoriteNovenas.isEmpty()) {
-                Text(l10n.t("me.noneFavoriteNovenas"), color = Color(0xFFD0DFEA))
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    favoriteNovenas.forEach { favorite ->
-                        LinkedMeRow(
-                            title = progress.novenaTitles[favorite.itemId]
-                                ?: favorite.itemId.replace("_", " ").replace("-", " ").replaceFirstChar { it.uppercase() },
-                            subtitle = null,
-                            onClick = { onOpenNovena(favorite.itemId) }
-                        )
-                    }
-                }
-            }
-        }
-
-        MeSectionCard(title=l10n.t("me.completed")) {
-            val completed=progress.commitments.filter { it.status == CommitmentStatus.Completed }
-            if(completed.isEmpty())Text(l10n.t("me.noCompleted"),color=Color.LightGray)
-            completed.forEach { item -> LinkedMeRow(title=progress.novenaTitles[item.novenaId] ?: item.novenaId,subtitle=null,onClick={onOpenNovena(item.novenaId)}) }
-        }
-        MeSectionCard(title = l10n.t("me.favoriteSaints")) {
-            if (favoriteSaints.isEmpty()) {
-                Text(l10n.t("me.noneFavoriteSaints"), color = Color(0xFFD0DFEA))
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    favoriteSaints.forEach { favorite ->
-                        LinkedMeRow(
-                            title = progress.saintNames[favorite.itemId]
-                                ?: favorite.itemId.replace("_", " ").replace("-", " ").replaceFirstChar { it.uppercase() },
-                            subtitle = null,
-                            onClick = { onOpenSaint(progress.saintSlugs[favorite.itemId] ?: favorite.itemId) }
-                        )
-                    }
-                }
-            }
-        }
-
-        MeSectionCard(title = l10n.t("me.favoritePrayers")) {
-            if (favoritePrayers.isEmpty()) {
-                Text(l10n.t("me.noneFavoritePrayers"), color = Color(0xFFD0DFEA))
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    favoritePrayers.forEach { favorite ->
-                        LinkedMeRow(
-                            title = progress.prayerTitles[favorite.itemId]
-                                ?: favorite.itemId.replace("_", " ").replace("-", " ").replaceFirstChar { it.uppercase() },
-                            subtitle = null,
-                            onClick = { onOpenPrayer(progress.prayerSlugs[favorite.itemId] ?: favorite.itemId) }
-                        )
-                    }
-                }
-            }
-        }
 
         }
         if(settingsMode) {
@@ -2175,7 +2180,7 @@ private fun MeScreen(
                 lineHeight = 20.sp
             )
             Button(
-                border = BorderStroke(1.dp, SanctuaryCardBorder),
+
                 onClick = { showDeleteAccountDialog = true },
                 enabled = !session.isDeletingAccount,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9C2630)),
@@ -2233,33 +2238,10 @@ private fun MeScreen(
 }
 
 @Composable
-private fun MeSectionCard(
-    title: String,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF173340)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF49616F)),
-        shape = RoundedCornerShape(24.dp)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(title, color = Color.White, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold)
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF3B5562)))
-            content()
-        }
-    }
-}
-
-@Composable
-private fun MeAccountCard(content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF173340)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF49616F)),
-        shape = RoundedCornerShape(24.dp)
-    ) {
-        Box(Modifier.fillMaxWidth().padding(20.dp)) { content() }
+private fun MeSectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(title, color = Color.White, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold)
+        content()
     }
 }
 
@@ -2308,8 +2290,8 @@ private fun ReminderToggleRow(
 @Composable
 private fun SettingsNavigationRow(title: String, onClick: () -> Unit) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, SanctuaryCardBorder),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCardSoft)) {
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(title, Modifier.weight(1f), color = Color.White, fontSize = 18.sp,
@@ -2319,105 +2301,10 @@ private fun SettingsNavigationRow(title: String, onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun LinkedMeRow(
-    title: String,
-    subtitle: String?,
-    onClick: () -> Unit
-) {
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF2A4153)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    title,
-                    color = Color.White,
-                    textAlign = TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth(),
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                subtitle?.let {
-                    Text(it, color = Color(0xFFD0DFEA), fontSize = 13.sp, modifier = Modifier.fillMaxWidth())
-                }
-            }
-            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = 0.85f))
-        }
-    }
-}
-
 private fun initialsFor(name: String): String {
     val parts = name.split(" ").filter { it.isNotBlank() }
     if (parts.isEmpty()) return "S"
     return parts.take(2).mapNotNull { it.firstOrNull()?.uppercase() }.joinToString("").ifBlank { "S" }
-}
-
-@Composable
-private fun HomeHeroCard(session: SessionUiState) {
-    val l10n = sanctuaryStrings()
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCard),
-        shape = RoundedCornerShape(28.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = l10n.t("home.eyebrow"),
-                modifier = Modifier.fillMaxWidth(),
-                color = Color(0xFF7AC8EA),
-                style = MaterialTheme.typography.labelLarge,
-                textAlign = TextAlign.Center
-            )
-            Box(
-                modifier = Modifier
-                    .size(156.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                BrandLogoMark(size = 132.dp, corner = 30.dp, glowExtra = 44.dp)
-            }
-            Text(
-                text = l10n.t("home.welcome"),
-                modifier = Modifier.fillMaxWidth(),
-                color = Color.White,
-                fontSize = 34.sp,
-                lineHeight = 38.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = l10n.t("home.connect"),
-                modifier = Modifier.fillMaxWidth(),
-                color = Color(0xFFE7F2FA),
-                fontSize = 22.sp,
-                lineHeight = 28.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = l10n.t("home.supporting"),
-                modifier = Modifier.fillMaxWidth(),
-                color = Color(0xFFD0DFEA),
-                lineHeight = 22.sp,
-                textAlign = TextAlign.Center
-            )
-        }
-    }
 }
 
 @Composable
@@ -2474,7 +2361,6 @@ private fun AboutOverviewSheet(
         }
 
         AboutInfoCard(title = l10n.t("about.whatsInApp")) {
-            Text("• ${l10n.t("about.whatsInApp.liturgical")}", color = Color(0xFFD0DFEA), lineHeight = 21.sp)
             Text("• ${l10n.t("about.whatsInApp.saints")}", color = Color(0xFFD0DFEA), lineHeight = 21.sp)
             Text("• ${l10n.t("about.whatsInApp.novenas")}", color = Color(0xFFD0DFEA), lineHeight = 21.sp)
         }
@@ -2555,64 +2441,22 @@ private fun AboutDocumentSheet(
 }
 
 @Composable
-private fun AboutInfoCard(
-    title: String,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCard),
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            content = {
-                Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                content()
-            }
-        )
+private fun AboutInfoCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        content()
     }
 }
 
 @Composable
 private fun PrimarySheetButton(title: String, onClick: () -> Unit) {
-    Button(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(12.dp, RoundedCornerShape(20.dp), clip = false)
-            .background(
-                brush = Brush.linearGradient(
-                    listOf(Color(0xFF3E9FC1), Color(0xFF195E78))
-                ),
-                shape = RoundedCornerShape(20.dp)
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
-    ) {
-        Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text(title, color = SanctuaryTabActive, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
-private fun SecondarySheetButton(title: String, onClick: () -> Unit) {
-    Button(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
-            .border(1.dp, Color(0xFF7CC7DE).copy(alpha = 0.6f), RoundedCornerShape(20.dp))
-    ) {
-        Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
-    }
-}
+private fun SecondarySheetButton(title: String, onClick: () -> Unit) = PrimarySheetButton(title, onClick)
 
 @Composable
 private fun BrandLogoMark(
@@ -2664,7 +2508,7 @@ private fun MeHeaderAction(title: String, icon: ImageVector, unread: Boolean = f
 private fun SanctuarySlidePage(visible: Boolean, onBack: () -> Unit, content: @Composable () -> Unit) {
     BackHandler(enabled=visible, onBack=onBack)
     AnimatedVisibility(visible=visible, enter=slideInHorizontally(tween(280)) { it }, exit=slideOutHorizontally(tween(280)) { it }) {
-        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(SanctuaryGradientTop,SanctuaryGradientMid,SanctuaryGradientBottom))).statusBarsPadding().navigationBarsPadding()) {
+        Box(Modifier.fillMaxSize().leftEdgeSwipeBack(onBack = onBack).background(Brush.linearGradient(listOf(SanctuaryGradientTop,SanctuaryGradientMid,SanctuaryGradientBottom))).statusBarsPadding().navigationBarsPadding()) {
             content()
             Surface(onClick=onBack, modifier=Modifier.align(Alignment.TopStart).padding(start=18.dp,top=12.dp).size(42.dp),
                 color=SanctuaryCard, shape=CircleShape, border=BorderStroke(1.dp,SanctuaryCardBorder)) {
@@ -2687,74 +2531,11 @@ private fun NavigationCardAction(title: String, icon: ImageVector, onClick: () -
 }
 
 @Composable
-private fun CalendarSearchButton(
-    label: String,
-    onClick: () -> Unit
-) {
-    val shape = RoundedCornerShape(26.dp)
-    Button(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(58.dp)
-            .shadow(22.dp, shape, clip = false),
-        contentPadding = PaddingValues(0.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-        shape = shape
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(shape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            Color(0xFF55C0E1),
-                            Color(0xFF2B8DAA),
-                            SanctuaryCardSoft
-                        )
-                    )
-                )
-                .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
-                .padding(horizontal = 18.dp),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .background(Color.White.copy(alpha = 0.14f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Search,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Text(
-                    label,
-                    modifier = Modifier.weight(1f),
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Icon(
-                    imageVector = Icons.Filled.ChevronRight,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.78f),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
+private fun CalendarSearchButton(label: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Icon(Icons.Filled.Search, contentDescription = null, tint = SanctuaryTabActive)
+        Spacer(Modifier.width(10.dp))
+        Text(label, color = SanctuaryTabActive, style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -2763,8 +2544,8 @@ private fun LanguageSettingsButton(language: AppLanguage, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCardSoft),
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+
         shape = RoundedCornerShape(20.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically,
@@ -3452,26 +3233,19 @@ private fun HomeActionIllustration(
 @Composable
 private fun LoadingCard() {
     val l10n = sanctuaryStrings()
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        modifier = Modifier.shadow(12.dp, RoundedCornerShape(24.dp), clip = false),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCard),
-        shape = RoundedCornerShape(24.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(20.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                color = Color(0xFF7AC8EA),
-                strokeWidth = 2.dp
-            )
-            Spacer(modifier = Modifier.size(12.dp))
-            Text(l10n.t("common.loading"), color = Color.White)
-        }
+        CircularProgressIndicator(
+            modifier = Modifier.size(20.dp),
+            color = Color(0xFF7AC8EA),
+            strokeWidth = 2.dp
+        )
+        Spacer(modifier = Modifier.size(12.dp))
+        Text(l10n.t("common.loading"), color = Color.White)
     }
 }
 
@@ -3487,27 +3261,6 @@ private fun ProfileMetric(label: String, value: Any) {
     }
 }
 
-@Composable
-private fun SearchCard(
-    title: String,
-    query: String,
-    onQueryChanged: (String) -> Unit,
-    onSubmit: () -> Unit
-) {
-    val l10n = sanctuaryStrings()
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        modifier = Modifier.sanctuaryCardShadow(),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCardElevated),
-        shape = RoundedCornerShape(24.dp)
-    ) {
-        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-            TextFieldBlock(label = l10n.t("search.field"), value = query, onValueChange = onQueryChanged)
-            PrimaryButton(l10n.t("common.search"), false, onClick = onSubmit)
-        }
-    }
-}
 
 @Composable
 private fun ContentCard(
@@ -3516,58 +3269,61 @@ private fun ContentCard(
     detail: String?,
     imageUrl: String? = null,
     imageUrls: List<String> = emptyList(),
+    compact: Boolean = false,
+    usePrayerPortrait: Boolean = false,
     onClick: () -> Unit
 ) {
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        modifier = Modifier.sanctuaryCardShadow(RoundedCornerShape(22.dp)),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCard),
-        shape = RoundedCornerShape(22.dp),
-        onClick = onClick
-    ) {
-        Row(
-            modifier = Modifier.padding(18.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            if (imageUrls.isNotEmpty()) {
-                ThumbnailStack(
-                    imageUrls = imageUrls,
-                    contentDescription = title,
-                    modifier = Modifier.size(82.dp)
-                )
-            } else {
-                ThumbnailImage(
-                    imageUrl = imageUrl,
-                    contentDescription = title,
-                    modifier = Modifier.size(82.dp),
-                    shape = RoundedCornerShape(18.dp)
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+    Column {
+        Surface(onClick = onClick, color = Color.Transparent) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = if (compact) 16.dp else 18.dp, vertical = if (compact) 15.dp else 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.Top
             ) {
-                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-                detail?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, color = Color(0xFF7AC8EA), style = MaterialTheme.typography.labelLarge)
-                }
-                subtitle?.takeIf { it.isNotBlank() }?.let {
-                    Text(
-                        text = it,
-                        color = Color(0xFFD0DFEA),
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = 20.sp
+                if (imageUrls.isNotEmpty()) {
+                    ThumbnailStack(
+                        imageUrls = imageUrls,
+                        contentDescription = title,
+                        modifier = if (compact) Modifier.width(82.dp).height(88.dp) else Modifier.size(82.dp)
+                    )
+                } else if (usePrayerPortrait && !imageUrl.isNullOrBlank()) {
+                    Box(Modifier.width(80.dp)) {
+                        DevotionalArtwork(imageUrl, height = 104.dp, widthFraction = 1f)
+                    }
+                } else {
+                    ThumbnailImage(
+                        imageUrl = imageUrl,
+                        contentDescription = title,
+                        modifier = if (compact) Modifier.width(64.dp).height(88.dp) else Modifier.size(82.dp),
+                        shape = RoundedCornerShape(18.dp)
                     )
                 }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
+                ) {
+                    Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = if (compact) 20.sp else 18.sp, maxLines = if (compact) 2 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
+                    detail?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, color = Color(0xFF7AC8EA), style = MaterialTheme.typography.labelLarge, maxLines = if (compact) 3 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
+                    }
+                    subtitle?.takeIf { it.isNotBlank() }?.let {
+                        Text(
+                            text = it,
+                            color = Color(0xFFD0DFEA),
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 20.sp
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = if (compact) Icons.Filled.ChevronRight else Icons.Filled.SouthEast,
+                    contentDescription = null,
+                    tint = Color(0xFFBCC9D6)
+                )
             }
-            Icon(
-                imageVector = Icons.Filled.SouthEast,
-                contentDescription = null,
-                tint = Color(0xFFBCC9D6)
-            )
         }
+        HorizontalDivider(color = SanctuaryCardBorder)
     }
 }
 
@@ -3627,23 +3383,85 @@ private fun DetailSheetScaffold(
 }
 
 @Composable
+private fun SanctuaryFullScreenDialog(onDismissRequest: () -> Unit, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val parentView = LocalView.current
+    val parentComposition = androidx.compose.runtime.rememberCompositionContext()
+    val dialogViewId = rememberSaveable { View.generateViewId() }
+    val currentContent by androidx.compose.runtime.rememberUpdatedState(content)
+    val currentDismiss by androidx.compose.runtime.rememberUpdatedState(onDismissRequest)
+    val page = remember(context, parentView) {
+        val dialog = androidx.activity.ComponentDialog(context, R.style.Theme_Sanctuary_FullScreenDialog)
+        val window = requireNotNull(dialog.window)
+        window.requestFeature(android.view.Window.FEATURE_NO_TITLE)
+        window.setBackgroundDrawableResource(android.R.color.transparent)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        // Preserve a secure parent window; changing presentation must not expose it.
+        val parentFlags = (parentView.rootView.layoutParams as? android.view.WindowManager.LayoutParams)?.flags ?: 0
+        if (parentFlags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        val compose = object : androidx.compose.ui.platform.AbstractComposeView(dialog.context), DialogWindowProvider {
+            override val window: android.view.Window get() = requireNotNull(dialog.window)
+            @Composable override fun Content() { Box(Modifier.semantics { dialog() }) { BlendedDialogSystemBars(); currentContent() } }
+        }
+        compose.id = dialogViewId
+        compose.setParentCompositionContext(parentComposition)
+        dialog.setContentView(compose)
+        compose.setViewTreeLifecycleOwner(parentView.findViewTreeLifecycleOwner())
+        compose.setViewTreeViewModelStoreOwner(parentView.findViewTreeViewModelStoreOwner())
+        compose.setViewTreeSavedStateRegistryOwner(parentView.findViewTreeSavedStateRegistryOwner())
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.setOnCancelListener { currentDismiss() }
+        dialog.onBackPressedDispatcher.addCallback(object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { currentDismiss() }
+        })
+        Pair(dialog, compose)
+    }
+    DisposableEffect(page) {
+        page.first.show()
+        page.first.window?.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+        onDispose { page.first.dismiss(); page.second.disposeComposition() }
+    }
+}
+
+@Suppress("DEPRECATION")
+@Composable
+private fun BlendedDialogSystemBars() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = (view.parent as? DialogWindowProvider)?.window
+        val status = window?.statusBarColor
+        val navigation = window?.navigationBarColor
+        val contrast = if (Build.VERSION.SDK_INT >= 29) window?.isStatusBarContrastEnforced else null
+        if (window != null) {
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            if (Build.VERSION.SDK_INT >= 29) window.isStatusBarContrastEnforced = false
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
+        }
+        onDispose {
+            if (window != null) {
+                if (status != null) window.statusBarColor = status
+                if (navigation != null) window.navigationBarColor = navigation
+                if (contrast != null && Build.VERSION.SDK_INT >= 29) window.isStatusBarContrastEnforced = contrast
+            }
+        }
+    }
+}
+
+@Composable
 private fun SanctuaryModalSheet(
     onDismissRequest: () -> Unit,
     heroContent: Boolean = false,
     scrollContent: Boolean = true,
+    showBackControl: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Dialog(
-        onDismissRequest = onDismissRequest,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = false
-        )
-    ) {
+    SanctuaryFullScreenDialog(onDismissRequest = onDismissRequest) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .leftEdgeSwipeBack(onBack = onDismissRequest)
                 .background(
                     Brush.linearGradient(
                         listOf(
@@ -3666,7 +3484,7 @@ private fun SanctuaryModalSheet(
             ) {
                 content()
             }
-            Surface(
+            if (showBackControl) Surface(
         border = BorderStroke(1.dp, SanctuaryCardBorder),
                 color = Color(0xCC102232),
                 shape = CircleShape,
@@ -3717,83 +3535,35 @@ private fun SaintDetailSheet(
     val isFavorite = progress.favorites.any { it.itemType == FavoriteItemType.Saint && it.itemId == detail.id }
     DetailSheetScaffold(
         title = detail.name,
-        subtitle = detail.feastLabel,
         showHeading = false
     ) {
-        if (!detail.imageUrl.isNullOrBlank()) ContentHeroImage(detail.imageUrl, detail.name)
-        DetailSectionCard(title = detail.name, prominentTitle = true) {
-            Text(detail.feastLabel, color = Color(0xFF8BD7EC), fontSize = 14.sp)
-
-        Button(
-            border = BorderStroke(1.dp, SanctuaryCardBorder),
-            onClick = {
-                if (session.status == SessionStatus.Authenticated) {
-                    onToggleFavorite(FavoriteItemType.Saint, detail.id, detail.name, detail.slug, null)
-                } else {
-                    onRequireAccount(
-                        DeferredAccountAction.Favorite(
-                            FavoriteItemType.Saint,
-                            detail.id,
-                            detail.name,
-                            detail.slug,
-                            null
-                        )
-                    )
-                }
-            },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (isFavorite) Color(0xFF2B728D) else SanctuaryCardSoft,
-                contentColor = Color.White
-            ),
-            shape = RoundedCornerShape(99.dp),
-            modifier = Modifier.wrapContentWidth(Alignment.Start)
-        ) {
-            Icon(if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, contentDescription = null, tint = Color.White)
-            Spacer(Modifier.width(8.dp))
-            Text(if (isFavorite) l10n.t("detail.favorite.saved") else l10n.t("detail.favorite.add"))
-        }
-        Button(
-            border = BorderStroke(1.dp, SanctuaryCardBorder),
-            onClick = {
-                shareContent(
-                    context = context,
-                    title = detail.name,
-                    message = "Look at this saint in Sanctuary: ${detail.name}",
-                    url = sharedContentUrl(SharedContentKind.Saint, detail.slug)
-                )
-            },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = SanctuaryCardSoft,
-                contentColor = Color.White
-            ),
-            shape = RoundedCornerShape(99.dp),
-            modifier = Modifier.wrapContentWidth(Alignment.Start)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Share,
-                contentDescription = null,
-                tint = Color.White
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Share")
+        if (!detail.imageUrl.isNullOrBlank()) DevotionalArtwork(detail.imageUrl)
+        ReadingSection(title = detail.name, prominentTitle = true, centerTitle = true) {
+            val destination = sharedContentUrl(SharedContentKind.Saint, detail.slug)
+            DetailActionRow(favorite = isFavorite,
+                onFavorite = {
+                    if (session.status == SessionStatus.Authenticated) {
+                        onToggleFavorite(FavoriteItemType.Saint, detail.id, detail.name, detail.slug, null)
+                    } else onRequireAccount(DeferredAccountAction.Favorite(FavoriteItemType.Saint, detail.id, detail.name, detail.slug, null))
+                },
+                onShare = { shareContent(context, detail.name, "Look at this saint in Sanctuary: " + detail.name, destination) })
         }
         if (detail.patronages.isNotEmpty()) {
-            DetailSectionCard(title = l10n.t("detail.patronages")) {
+            ReadingSection(title = l10n.t("detail.patronages")) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    }
-        detail.patronages.forEach { patronage ->
+                    detail.patronages.forEach { patronage ->
                         Text("• $patronage", color = Color(0xFFD0DFEA), lineHeight = 20.sp)
                     }
                 }
             }
         }
         detail.summary?.takeIf { it.isNotBlank() }?.let { summary ->
-            DetailSectionCard(title = l10n.t("detail.summary")) {
+            ReadingSection(title = l10n.t("detail.summary")) {
                 Text(summary, color = Color(0xFFD0DFEA), lineHeight = 22.sp)
             }
         }
         detail.biography?.takeIf { it.isNotBlank() }?.let { biography ->
-            DetailSectionCard(title = l10n.t("detail.biography")) {
+            ReadingSection(title = l10n.t("detail.biography")) {
                 Text(biography, color = Color(0xFFD0DFEA), lineHeight = 22.sp)
             }
         }
@@ -3812,14 +3582,10 @@ private fun NovenaDetailSheet(
     onRequireAccount: (DeferredAccountAction) -> Unit,
     resumeReminder: String?,
     onReminderResumed: () -> Unit,
-    displayYear: Int,
     onDismiss: () -> Unit
 ) {
     val l10n = sanctuaryStrings()
     val context = LocalContext.current
-    val window by produceState<app.sanctuary.android.data.NovenaWindowResponse?>(null, detail.id, displayYear) {
-        value = runCatching { app.sanctuary.android.data.SanctuaryApiFactory.create { null }.novenaWindow(detail.id, displayYear) }.getOrNull()
-    }
     val activeCommitment = progress.commitments.firstOrNull {
         it.novenaId == detail.id && it.status == CommitmentStatus.Active
     }
@@ -3829,7 +3595,7 @@ private fun NovenaDetailSheet(
         .filter { it.novenaId == detail.id }
         .maxByOrNull { it.updatedAt }
     val orderedDays = detail.days.sortedBy { it.dayNumber }
-    var selectedDay by rememberSaveable(detail.id) {
+    var selectedDay by rememberSaveable(detail.id, session.profile?.userId) {
         mutableStateOf(activeCommitment?.currentDay?.coerceIn(1, maxOf(1, detail.durationDays)) ?: orderedDays.firstOrNull()?.dayNumber ?: 1)
     }
     val selectedDayDetail = orderedDays.firstOrNull { it.dayNumber == selectedDay }
@@ -3837,6 +3603,26 @@ private fun NovenaDetailSheet(
         !isStarting &&
         activeCommitment == null &&
         latestCommitment?.status != CommitmentStatus.Completed
+    val isStopping = detail.id in progress.pendingNovenaStops
+    val isCompleting = detail.id in progress.pendingNovenaCompletions
+    var completionRequested by rememberSaveable(detail.id, session.profile?.userId) { mutableStateOf(false) }
+    var showCongratulations by rememberSaveable(detail.id, session.profile?.userId) { mutableStateOf(false) }
+    LaunchedEffect(latestCommitment?.status, isCompleting, progress.error) {
+        if (completionRequested && !isCompleting) {
+            showCongratulations = latestCommitment?.status == CommitmentStatus.Completed && progress.error == null
+            completionRequested = false
+        }
+    }
+    LaunchedEffect(latestCommitment, isStopping) {
+        if (!isStopping && latestCommitment == null) {
+            showCongratulations = false
+            selectedDay = 1
+        }
+    }
+    val total = maxOf(1, detail.durationDays)
+    val completedDays = (latestCommitment?.completedDays?.distinct()?.size ?: 0).coerceIn(0, total)
+    // Compose animation uses the system animator duration scale (zero disables motion).
+    val displayedProgress by animateFloatAsState(completedDays.toFloat() / total, label = "Novena progress")
     val completionLabel = when {
         latestCommitment?.status == CommitmentStatus.Completed -> l10n.t("detail.completed")
         activeCommitment != null -> "${l10n.t("detail.completeDay")} ${activeCommitment.currentDay}"
@@ -3855,83 +3641,27 @@ private fun NovenaDetailSheet(
         subtitle = "${detail.durationDays}-day novena",
         showHeading = false
     ) {
-        if (!detail.imageUrl.isNullOrBlank()) ContentHeroImage(detail.imageUrl, detail.title)
-        DetailSectionCard(title = detail.title, prominentTitle = true) {
-        progress.error?.let { Banner(it, true) }
+        if (!detail.imageUrl.isNullOrBlank()) DevotionalArtwork(detail.imageUrl)
+        ReadingSection(title = detail.title, prominentTitle = true, centerTitle = true) {
+            progress.error?.let { Banner(it, true) }
+            val destination = sharedContentUrl(SharedContentKind.Novena, detail.slug)
+            DetailActionRow(favorite = isFavorite,
+                onFavorite = {
+                    if (session.status == SessionStatus.Authenticated) {
+                        onToggleFavorite(FavoriteItemType.Novena, detail.id, detail.title, detail.slug, detail.durationDays)
+                    } else onRequireAccount(DeferredAccountAction.Favorite(FavoriteItemType.Novena, detail.id, detail.title, detail.slug, detail.durationDays))
+                },
+                onShare = { shareContent(context, detail.title, "Pray this novena with me in Sanctuary: " + detail.title, destination) }) {
+                ContentReminderControl(destination, detail.title, session.status == SessionStatus.Authenticated,
+                    { onRequireAccount(DeferredAccountAction.Reminder(destination)) }, resumeReminder == destination, onReminderResumed)
+            }
 
-
-
-        Button(
-            border = BorderStroke(1.dp, SanctuaryCardBorder),
-            onClick = {
-                if (session.status == SessionStatus.Authenticated) {
-                    onToggleFavorite(FavoriteItemType.Novena, detail.id, detail.title, detail.slug, detail.durationDays)
-                } else {
-                    onRequireAccount(
-                        DeferredAccountAction.Favorite(
-                            FavoriteItemType.Novena,
-                            detail.id,
-                            detail.title,
-                            detail.slug,
-                            detail.durationDays
-                        )
-                    )
-                }
-            },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (isFavorite) Color(0xFF2B728D) else SanctuaryCardSoft,
-                contentColor = Color.White
-            ),
-            shape = RoundedCornerShape(99.dp),
-            modifier = Modifier.wrapContentWidth(Alignment.Start)
-        ) {
-            Icon(if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, contentDescription = null, tint = Color.White)
-            Spacer(Modifier.width(8.dp))
-            Text(if (isFavorite) l10n.t("detail.favorite.saved") else l10n.t("detail.favorite.add"))
-        }
-        ContentReminderControl(destination = sharedContentUrl(SharedContentKind.Novena, detail.slug), title = detail.title,
-                authenticated = session.status == SessionStatus.Authenticated,
-                onRequireAccount = { onRequireAccount(DeferredAccountAction.Reminder(sharedContentUrl(SharedContentKind.Novena, detail.slug))) },
-                resume = resumeReminder == sharedContentUrl(SharedContentKind.Novena, detail.slug), onResumed = onReminderResumed)
-        Button(
-            border = BorderStroke(1.dp, SanctuaryCardBorder),
-            onClick = {
-                shareContent(
-                    context = context,
-                    title = detail.title,
-                    message = "Pray this novena with me in Sanctuary: ${detail.title}",
-                    url = sharedContentUrl(SharedContentKind.Novena, detail.slug)
-                )
-            },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = SanctuaryCardSoft,
-                contentColor = Color.White
-            ),
-            shape = RoundedCornerShape(99.dp),
-            modifier = Modifier.wrapContentWidth(Alignment.Start)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Share,
-                contentDescription = null,
-                tint = Color.White
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Share")
-        }
-
-        DetailMetaChip(l10n.t("detail.duration") + ": " + detail.durationDays + " " + l10n.t("detail.days"))
-        window?.let { dates ->
-            runCatching { LocalDate.parse(dates.startDate) }.getOrNull()?.let { date -> DetailMetaChip(l10n.t("detail.startDate") + ": " + l10n.formatMonthDayYear(date)) }
-            runCatching { LocalDate.parse(dates.feastDate) }.getOrNull()?.let { date -> DetailMetaChip(l10n.t("detail.endDate") + ": " + l10n.formatMonthDayYear(date)) }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             detail.description.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = Color.White, lineHeight = 24.sp)
             }
         }
-        }
         if (detail.intentions.isNotEmpty()) {
-            DetailSectionCard(title = l10n.t("detail.intentions")) {
+            ReadingSection(title = l10n.t("detail.intentions")) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     detail.intentions.forEach { intention ->
                         Text("• $intention", color = Color(0xFFD0DFEA), lineHeight = 20.sp)
@@ -3940,7 +3670,7 @@ private fun NovenaDetailSheet(
             }
         }
 
-        DetailSectionCard(title = l10n.t("calendar.chooseDay")) {
+        ReadingSection(title = l10n.t("calendar.chooseDay")) {
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
             columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 92.dp),
             modifier = Modifier
@@ -3983,15 +3713,19 @@ private fun NovenaDetailSheet(
             isStarting -> {
                 PrimaryButton(l10n.t("detail.startNovena"), true, onClick = {})
             }
-            activeCommitment != null -> {
-                PrimaryButton(l10n.t("detail.stopNovena"), false, onClick = { onStop(detail.id) })
+            activeCommitment != null || latestCommitment?.status == CommitmentStatus.Completed -> {
+                PrimaryButton(l10n.t("detail.stopNovena"), isStopping || isCompleting, onClick = { onStop(detail.id) })
             }
             canStart -> {
                 PrimaryButton(l10n.t("detail.startNovena"), false, onClick = { onStart(detail.id) })
             }
         }
 
-        DetailSectionCard(title = "${l10n.t("calendar.dayNumberPrefix")} $selectedDay") {
+        if (session.status == SessionStatus.Authenticated) {
+            Text("$completedDays / $total", color = Color.White)
+            LinearProgressIndicator(progress = { displayedProgress }, modifier = Modifier.fillMaxWidth())
+        }
+        ReadingSection(title = l10n.t("detail.dayOfTotal").format(l10n.language.locale, selectedDay, total)) {
             if (selectedDayDetail == null) {
                 Text(l10n.t("detail.noDayContent"), color = Color(0xFFD0DFEA), lineHeight = 22.sp)
             } else if (!selectedDayDetail.hasVisibleDayContent()) {
@@ -4021,8 +3755,8 @@ private fun NovenaDetailSheet(
         if (session.status == SessionStatus.Authenticated && (activeCommitment != null || latestCommitment?.status == CommitmentStatus.Completed)) {
             Button(
                 border = BorderStroke(1.dp, SanctuaryCardBorder),
-                onClick = { onCompleteDay(detail.id, detail.durationDays) },
-                enabled = latestCommitment?.status != CommitmentStatus.Completed && detail.id !in progress.pendingNovenaCompletions,
+                onClick = { completionRequested = true; onCompleteDay(detail.id, detail.durationDays) },
+                enabled = latestCommitment?.status != CommitmentStatus.Completed && !isCompleting && !isStopping,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2B728D)),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -4031,6 +3765,19 @@ private fun NovenaDetailSheet(
             }
         }
 
+    }
+    if (showCongratulations) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text(l10n.t("novena.congratulations")) },
+            text = { Column {
+                Text(l10n.t("novena.finished"))
+                progress.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            } },
+            confirmButton = {
+                Button(enabled = !isStopping, onClick = { onStop(detail.id) }) { Text(l10n.t("novena.done")) }
+            }
+        )
     }
 }
 
@@ -4056,113 +3803,42 @@ private fun PrayerDetailSheet(
         subtitle = visiblePrayerCategory(detail.category),
         showHeading = false
     ) {
-        if (!detail.imageUrl.isNullOrBlank()) Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),colors = CardDefaults.cardColors(containerColor = SanctuaryCard), shape = RoundedCornerShape(24.dp)) {
-        Box {
-            ThumbnailImage(
-                imageUrl = detail.imageUrl,
-                contentDescription = detail.title,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1.4f)
-                    .then(
-                        if (canExpandHeroImage) {
-                            Modifier.clickable { isShowingExpandedImage = true }
-                        } else {
-                            Modifier
-                        }
-                    ),
-                shape = RoundedCornerShape(24.dp)
-            )
-            if (canExpandHeroImage) {
-                Surface(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-                    color = Color(0xCC102232),
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.SouthEast,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .padding(8.dp)
-                    )
+        if (!detail.imageUrl.isNullOrBlank()) {
+            Box(Modifier.fillMaxWidth()) {
+                DevotionalArtwork(detail.imageUrl)
+                if (canExpandHeroImage) {
+                    Box(Modifier.matchParentSize().clickable(role = Role.Button,
+                        onClickLabel = l10n.t("common.openDetails")) { isShowingExpandedImage = true }) {
+                        Icon(Icons.Filled.SouthEast, detail.title, tint = Color.White,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                                .size(44.dp).background(Color(0xCC102232), CircleShape).padding(10.dp))
+                    }
                 }
             }
         }
-        }
-        DetailSectionCard(title = detail.title, prominentTitle = true) {
-            Button(
-                border = BorderStroke(1.dp, SanctuaryCardBorder),
-                onClick = {
+        ReadingSection(title = detail.title, prominentTitle = true, centerTitle = true) {
+            val destination = sharedContentUrl(SharedContentKind.Prayer, detail.slug)
+            DetailActionRow(favorite = isFavorite,
+                onFavorite = {
                     if (session.status == SessionStatus.Authenticated) {
                         onToggleFavorite(FavoriteItemType.Prayer, detail.id, detail.title, detail.slug, null)
-                    } else {
-                        onRequireAccount(
-                            DeferredAccountAction.Favorite(
-                                FavoriteItemType.Prayer,
-                                detail.id,
-                                detail.title,
-                                detail.slug,
-                                null
-                            )
-                        )
-                    }
+                    } else onRequireAccount(DeferredAccountAction.Favorite(FavoriteItemType.Prayer, detail.id, detail.title, detail.slug, null))
                 },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isFavorite) Color(0xFF2B728D) else SanctuaryCardSoft,
-                    contentColor = Color.White
-                ),
-                shape = RoundedCornerShape(99.dp),
-                modifier = Modifier.wrapContentWidth(Alignment.Start)
-            ) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    contentDescription = null,
-                    tint = Color.White
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(if (isFavorite) l10n.t("detail.favorite.saved") else l10n.t("detail.favorite.add"))
-            }
-            ContentReminderControl(destination = sharedContentUrl(SharedContentKind.Prayer, detail.slug), title = detail.title,
-                authenticated = session.status == SessionStatus.Authenticated,
-                onRequireAccount = { onRequireAccount(DeferredAccountAction.Reminder(sharedContentUrl(SharedContentKind.Prayer, detail.slug))) },
-                resume = resumeReminder == sharedContentUrl(SharedContentKind.Prayer, detail.slug), onResumed = onReminderResumed)
-            Button(
-                border = BorderStroke(1.dp, SanctuaryCardBorder),
-                onClick = {
-                    shareContent(
-                        context = context,
-                        title = detail.title,
-                        message = "Pray this with me in Sanctuary: ${detail.title}",
-                        url = sharedContentUrl(SharedContentKind.Prayer, detail.slug)
-                    )
-                },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = SanctuaryCardSoft,
-                    contentColor = Color.White
-                ),
-                shape = RoundedCornerShape(99.dp),
-                modifier = Modifier.wrapContentWidth(Alignment.Start)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Share,
-                    contentDescription = null,
-                    tint = Color.White
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Share")
+                onShare = { shareContent(context, detail.title, "Pray this with me in Sanctuary: " + detail.title, destination) }) {
+                ContentReminderControl(destination, detail.title, session.status == SessionStatus.Authenticated,
+                    { onRequireAccount(DeferredAccountAction.Reminder(destination)) }, resumeReminder == destination, onReminderResumed)
             }
             detail.note?.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = Color(0xFFD0DFEA), lineHeight = 22.sp)
             }
         }
-        DetailSectionCard(title = l10n.t("detail.prayer")) {
-            Text(bodyText, color = Color(0xFFD0DFEA), lineHeight = 24.sp)
+        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val sections = detail.readingSections.orEmpty()
+            if (sections.isEmpty() || sections.any { it.start !in 0 until it.end || it.end > detail.body.length }) Text(bodyText, color = Color(0xFFD0DFEA), lineHeight = 24.sp)
+            else for (section in sections) key(detail.id, section.title, section.start) {
+                Text(section.title, Modifier.semantics { heading() }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(detail.body.substring(section.start, section.end).trim(), color = Color(0xFFD0DFEA), lineHeight = 24.sp)
+            }
         }
     }
 
@@ -4172,6 +3848,108 @@ private fun PrayerDetailSheet(
             contentDescription = detail.title,
             onDismiss = { isShowingExpandedImage = false }
         )
+    }
+}
+
+private val guidedRosarySlugs = setOf("rosary_joyful_mysteries","rosary_sorrowful_mysteries","rosary_glorious_mysteries","rosary_luminous_mysteries")
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun GuidedRosaryReader(detail: PrayerDetail, signedIn: Boolean, favorite: Boolean,
+    onFavorite: () -> Unit, requireReminder: () -> Unit, resumeReminder: Boolean, onResumed: () -> Unit, onBack: () -> Unit,
+    activeCue: Int = -1, following: Boolean = false, onSeek: (Int) -> Unit = {},
+    speed: Float = 1f, onSpeed: (Float) -> Unit = {}) {
+    val l10n = sanctuaryStrings()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val lines = remember(detail,l10n.language) { detail.narration?.takeIf { it.language==l10n.language.code }?.lines.orEmpty().takeIf { rows ->
+        rows.all { it.start in 0..it.end && it.end<=detail.body.length }
+    }.orEmpty() }
+    val dragged by list.interactionSource.collectIsDraggedAsState()
+    var browseToken by remember { mutableStateOf<Any?>(null) }
+    LaunchedEffect(dragged, browseToken) {
+        if (dragged) browseToken=Unit
+        else if (browseToken != null) { delay(3000); browseToken=null }
+    }
+    // Keep tracking the playhead in manual mode, but never use it to style or move the reader.
+    val followedCue = activeCue.takeIf { following && it >= 0 }
+    LaunchedEffect(followedCue,lines,dragged,browseToken) {
+        if(followedCue != null && !dragged && browseToken==null) {
+            val i=lines.indexOfFirst { it.cue==followedCue }
+            if(i>=0 && list.layoutInfo.visibleItemsInfo.none { it.index==i+1 && it.offset>=list.layoutInfo.viewportStartOffset && it.offset+it.size<=list.layoutInfo.viewportEndOffset })
+                list.animateScrollToItem(i+1)
+        }
+    }
+    val sections = detail.readingSections.orEmpty().takeIf { parts ->
+        parts.all { it.start in 0..it.end && it.end <= detail.body.length }
+    }.orEmpty()
+    var showContents by remember { mutableStateOf(false) }
+    val destination = sharedContentUrl(SharedContentKind.Prayer, detail.slug)
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.Top) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, l10n.t("common.back"), tint = Color.White) }
+            FlowRow(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                detail.narration?.takeIf { it.language==l10n.language.code }?.let {
+                    NarrationSpeedMenu(it.language,speed,onSpeed)
+                }
+                if (sections.isNotEmpty()) Box {
+                    TextButton(onClick = { showContents = true }) {
+                        Icon(Icons.Filled.Menu, null, tint = Color.White, modifier = Modifier.size(28.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(l10n.t("rosary.contents"), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    DropdownMenu(expanded = showContents, onDismissRequest = { showContents = false }) {
+                        sections.forEachIndexed { index, section ->
+                            DropdownMenuItem(text = { Text(section.title) }, onClick = {
+                                showContents = false
+                                browseToken=Any()
+                                val row=if(lines.isEmpty()) index else lines.indexOfFirst { it.section==index }
+                                if(row>=0) scope.launch { list.scrollToItem(row + 1) }
+                            })
+                        }
+                    }
+                }
+            }
+        }
+        LazyColumn(state = list, modifier = Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            item {
+                Column(Modifier.widthIn(max = 680.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (!detail.imageUrl.isNullOrBlank()) {
+                        DevotionalArtwork(detail.imageUrl)
+                    }
+                    Text(detail.title, Modifier.fillMaxWidth().semantics { heading() }, textAlign = TextAlign.Center,
+                        color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                    detail.note?.takeIf { it.isNotBlank() }?.let { Text(it,color = Color.White,style = MaterialTheme.typography.bodyLarge) }
+                    DetailActionRow(favorite, onFavorite,
+                        onShare = { shareContent(context, detail.title, "Pray this with me in Sanctuary: " + detail.title, destination) }) {
+                        ContentReminderControl(destination, detail.title, signedIn, requireReminder, resumeReminder, onResumed)
+                    }
+                    HorizontalDivider(color = SanctuaryCardBorder)
+                }
+            }
+            if(lines.isNotEmpty()) items(lines.size) { i ->
+                val line=lines[i]
+                val active=followedCue != null && line.cue==followedCue
+                val cue = line.cue?.takeIf { detail.narration?.cues?.getOrNull(it) != null }
+                Text(line.title ?: detail.body.substring(line.start,line.end).trim(),
+                    Modifier.widthIn(max=680.dp).fillMaxWidth().background(if(active) Color.White.copy(alpha=.17f) else Color.Transparent)
+                        .then(if(cue != null) Modifier.clickable(role=Role.Button) { browseToken=null; onSeek(cue) } else Modifier)
+                        .then(if(active) Modifier.semantics { selected = true } else Modifier)
+                        .then(if(line.title!=null) Modifier.semantics { heading() } else Modifier).padding(6.dp),
+                    color=Color.White,style=if(line.title!=null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyLarge,
+                    fontWeight=if(active || line.title!=null) FontWeight.SemiBold else FontWeight.Normal)
+            } else if (sections.isEmpty()) item {
+                Text(displayPrayerBody(detail),Modifier.widthIn(max = 680.dp).fillMaxWidth(),color = Color.White,style = MaterialTheme.typography.bodyLarge)
+            } else items(sections.size) { i ->
+                val section = sections[i]
+                Column(Modifier.widthIn(max = 680.dp).fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(section.title,Modifier.semantics { heading() },color = Color.White,style = MaterialTheme.typography.headlineSmall,fontWeight = FontWeight.SemiBold)
+                    Text(detail.body.substring(section.start,section.end).trim(),color = Color.White,style = MaterialTheme.typography.bodyLarge,lineHeight = 26.sp)
+                }
+            }
+        }
     }
 }
 
@@ -4220,6 +3998,7 @@ private fun ExpandedPrayerImageDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .leftEdgeSwipeBack(onBack = onDismiss)
                 .background(Color.Black.copy(alpha = 0.94f))
                 .clickable { onDismiss() },
             contentAlignment = Alignment.Center
@@ -4258,29 +4037,19 @@ private fun ExpandedPrayerImageDialog(
 }
 
 @Composable
-private fun DetailSectionCard(
-    title: String,
-    prominentTitle: Boolean = false,
+private fun ReadingSection(
+    title: String, prominentTitle: Boolean = false, centerTitle: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        modifier = Modifier
-            .fillMaxWidth()
-            .sanctuaryCardShadow(),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCardElevated),
-        shape = RoundedCornerShape(24.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (prominentTitle) 40.sp else 22.sp, lineHeight = if (prominentTitle) 44.sp else 28.sp)
-            if (!prominentTitle) Box(Modifier.fillMaxWidth().height(1.dp).background(SanctuaryCardBorder))
-            content()
-        }
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(title, Modifier.fillMaxWidth().semantics { heading() },
+            textAlign = if (centerTitle) TextAlign.Center else TextAlign.Start, color = Color.White,
+            style = if (prominentTitle) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold)
+        content()
     }
 }
+
 
 @Composable
 private fun DetailSectionLabel(text: String) {
@@ -4292,18 +4061,47 @@ private fun DetailSectionLabel(text: String) {
     )
 }
 
+@Composable
+internal fun SanctuaryBottomNavigation(selectedTab: AppTab, onTabSelected: (AppTab) -> Unit) {
+    val strings = sanctuaryStrings()
+    val density = LocalDensity.current
+    // Match iOS: visually balance the system strip, but keep the whole hit target above it.
+    val inset = WindowInsets.navigationBars.getBottom(density)
+    val opticalPadding = with(density) { inset.toDp().coerceAtMost(20.dp) }
+    Surface(color = SanctuaryTabBackground.copy(alpha = 1f), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.navigationBarsPadding()) {
+            HorizontalDivider(color = SanctuaryTabBorder.copy(alpha = 0.45f), thickness = 0.5.dp)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).selectableGroup()) {
+                AppTab.entries.filter { it != AppTab.Liturgical }.forEach { tab ->
+                    val selected = tab == selectedTab
+                    val color = if (selected) SanctuaryTabActive else SanctuaryTabInactive
+                    Column(
+                        Modifier.weight(1f).selectable(selected, role = Role.Tab, onClick = { onTabSelected(tab) })
+                            .heightIn(min = 64.dp).padding(top = opticalPadding),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+                    ) {
+                        Icon(tab.icon(), contentDescription = null, modifier = Modifier.size(24.dp), tint = color)
+                        Text(tab.label(strings), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            fontSize = 11.sp, lineHeight = 14.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                    }
+                }
+            }
+        }
+    }
+}
+
 private fun AppTab.icon(): ImageVector = when (this) {
-    AppTab.Home -> Icons.Filled.Home
-    AppTab.Novenas -> Icons.Filled.CalendarMonth
-    AppTab.Liturgical -> Icons.Filled.CalendarMonth
-    AppTab.Saints -> Icons.Filled.CalendarMonth
+    AppTab.Home, AppTab.Liturgical -> Icons.Filled.Home
+    AppTab.Novenas -> Icons.AutoMirrored.Filled.MenuBook
+    AppTab.Saints -> Icons.Filled.People
     AppTab.Me -> Icons.Filled.Person
 }
 
 private fun AppTab.label(l10n: SanctuaryStrings): String = when (this) {
-    AppTab.Home -> l10n.t("tab.home")
+    AppTab.Home, AppTab.Liturgical -> l10n.t("tab.home")
     AppTab.Novenas -> l10n.t("tab.novenas")
-    AppTab.Liturgical -> l10n.t("tab.liturgical")
     AppTab.Saints -> l10n.t("tab.saints")
     AppTab.Me -> l10n.t("tab.me")
 }
@@ -4329,16 +4127,9 @@ private fun InlineLoading(message: String) {
 
 @Composable
 private fun SectionHint(title: String, body: String) {
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        modifier = Modifier.sanctuaryCardShadow(RoundedCornerShape(22.dp)),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCard),
-        shape = RoundedCornerShape(22.dp)
-    ) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text(body, color = Color(0xFFD0DFEA), lineHeight = 22.sp)
-        }
+    Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+        Text(body, color = Color(0xFFD0DFEA), lineHeight = 22.sp)
     }
 }
 
@@ -4385,8 +4176,9 @@ private fun resolveImageUrl(imageUrl: String?): String? =
     }
 
 @Composable
-private fun TermSearchSheet(
+internal fun TermSearchSheet(
     title: String,
+    onBack: () -> Unit,
     query: String,
     prompt: String,
     state: TermSearchUiState,
@@ -4400,84 +4192,56 @@ private fun TermSearchSheet(
 ) {
     val l10n = sanctuaryStrings()
 
-    LaunchedEffect(query) {
-        delay(250)
-        onSubmit()
+    // Reuse the same header, live search field and bounded list as Saints/Novenas.
+    val rows: List<Any> = when {
+        state.selectedTerm == null -> state.terms
+        mode == TermSearchMode.Intentions -> state.novenas
+        else -> state.saints
     }
-
-    DetailSheetScaffold(title = title) {
-        SearchCard(
-            title = prompt,
-            query = query,
-            onQueryChanged = onQueryChanged,
-            onSubmit = onSubmit
-        )
-        state.selectedTerm?.let { term ->
-            DetailSectionCard(title = term.label) {
-                SecondaryButton(
-                    title = l10n.t("common.back"),
-                    isBusy = false,
-                    onClick = onClearSelectedTerm
-                )
+    SearchListSheet(
+        title = title,
+        onBack = onBack,
+        placeholder = prompt,
+        query = query,
+        onQueryChanged = onQueryChanged,
+        onSubmit = onSubmit,
+        isLoading = state.isLoading,
+        error = state.error,
+        emptyLabel = title,
+        items = rows,
+        selectionHeader = {
+            state.selectedTerm?.let { term ->
+                Surface(onClick = onClearSelectedTerm, color = Color.Transparent) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(Icons.Filled.ArrowBack,
+                            contentDescription = l10n.t("common.back"), tint = Color.White,
+                            modifier = Modifier.size(34.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(term.label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text(termResultLabel(term, l10n), color = Color(0xFFD0DFEA), fontSize = 13.sp,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
             }
         }
-        when {
-            state.isLoading -> InlineLoading(l10n.t("inline.loading"))
-            state.error != null -> Banner(state.error, isError = true)
-            state.selectedTerm == null && state.terms.isEmpty() -> Text(title, color = Color(0xFFD0DFEA))
-            state.selectedTerm == null -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 560.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 8.dp)
-            ) {
-                items(state.terms) { term ->
-                    ContentCard(
-                        title = term.label,
-                        subtitle = termResultLabel(term, l10n),
-                        detail = null,
-                        imageUrls = term.imageUrls,
-                        onClick = { onSelectTerm(term) }
-                    )
-                }
-            }
-            mode == TermSearchMode.Intentions && state.novenas.isEmpty() -> Text(title, color = Color(0xFFD0DFEA))
-            mode == TermSearchMode.Intentions -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 560.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 8.dp)
-            ) {
-                items(state.novenas) { novena ->
-                    ContentCard(
-                        title = novena.title,
-                        subtitle = novena.description,
-                        detail = novena.intentions.take(3).joinToString(" • ").ifBlank { "${novena.durationDays}-day novena" },
-                        imageUrl = novena.imageUrl,
-                        onClick = { onOpenNovena(novena.slug) }
-                    )
-                }
-            }
-            state.saints.isEmpty() -> Text(title, color = Color(0xFFD0DFEA))
-            else -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 560.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 8.dp)
-            ) {
-                items(state.saints) { saint ->
-                    ContentCard(
-                        title = saint.name,
-                        subtitle = saint.summary ?: l10n.t("home.saintsSubtitle"),
-                        detail = saint.patronages.take(3).joinToString(" • ").ifBlank { saint.feastLabel },
-                        imageUrl = saint.imageUrl,
-                        onClick = { onOpenSaint(saint.slug) }
-                    )
-                }
-            }
+    ) { item ->
+        when (item) {
+            is SearchTerm -> ContentCard(
+                title = item.label, subtitle = termResultLabel(item, l10n), detail = null,
+                imageUrls = item.imageUrls, compact = true, onClick = { onSelectTerm(item) })
+            is app.sanctuary.android.data.NovenaSummary -> ContentCard(
+                title = item.title, subtitle = item.description,
+                detail = "${item.durationDays}-day novena", imageUrl = item.imageUrl,
+                compact = true, onClick = { onOpenNovena(item.slug) })
+            is app.sanctuary.android.data.SaintSummary -> ContentCard(
+                title = item.name, subtitle = item.summary,
+                detail = item.patronages.take(3).joinToString(" • "), imageUrl = item.imageUrl,
+                compact = true, onClick = { onOpenSaint(item.slug) })
         }
     }
 }
@@ -4493,8 +4257,10 @@ private fun termResultLabel(term: SearchTerm, l10n: SanctuaryStrings): String {
 }
 
 @Composable
-private fun <T> SearchListSheet(
+internal fun <T> SearchListSheet(
     title: String,
+    onBack: () -> Unit,
+    placeholder: String,
     query: String,
     onQueryChanged: (String) -> Unit,
     onSubmit: () -> Unit,
@@ -4502,37 +4268,88 @@ private fun <T> SearchListSheet(
     error: String?,
     emptyLabel: String,
     items: List<T>,
+    selectionHeader: @Composable () -> Unit = {},
     itemContent: @Composable (T) -> Unit
 ) {
     val l10n = sanctuaryStrings()
-    LaunchedEffect(query) {
-        delay(250)
-        onSubmit()
-    }
+    // Opening loads belong to the caller; term-query debounce belongs to the
+    // view model. A mounted search must not refresh an already populated list.
 
-    DetailSheetScaffold(title = title) {
-        SearchCard(
-            title = title,
-            query = query,
-            onQueryChanged = onQueryChanged,
-            onSubmit = onSubmit
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    Column(
+        modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                onClick = onBack,
+                shape = CircleShape,
+                color = SanctuaryCardSoft,
+                border = BorderStroke(1.dp, SanctuaryCardBorder),
+                modifier = Modifier.size(52.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = l10n.t("common.back"), tint = Color.White)
+                }
+            }
+            Text(title, modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center)
+            Spacer(Modifier.size(52.dp))
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChanged,
+            placeholder = { Text(placeholder) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = {
+                if (query.isNotEmpty()) IconButton(onClick = { onQueryChanged("") }) {
+                    Icon(Icons.Filled.Cancel, contentDescription = l10n.t("search.clear"))
+                }
+            },
+            singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
+            keyboardActions = KeyboardActions(onSearch = {
+                onSubmit()
+                keyboard?.hide()
+                focus.clearFocus()
+            }),
+            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier.fillMaxWidth()
         )
-        Text(
-            text = "${items.size} ${l10n.t("search.results")}",
-            color = Color.White.copy(alpha = 0.92f),
-            fontWeight = FontWeight.Medium,
-            fontSize = 17.sp
-        )
+        selectionHeader()
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "${items.size} ${l10n.t("search.results")}",
+                color = Color.White.copy(alpha = 0.92f),
+                fontWeight = FontWeight.Medium,
+                fontSize = 17.sp
+            )
+            Spacer(Modifier.weight(1f))
+            // Reserve the indicator's space so refreshing never shifts the list.
+            Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+                if (isLoading && items.isNotEmpty()) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.fillMaxSize().semantics { contentDescription = l10n.t("inline.loading") },
+                        strokeWidth = 2.dp, color = SanctuaryTabActive
+                    )
+                }
+            }
+        }
         when {
-            isLoading -> InlineLoading(l10n.t("inline.loading"))
+            isLoading && items.isEmpty() -> InlineLoading(l10n.t("inline.loading"))
             error != null -> Banner(error, isError = true)
             items.isEmpty() -> Text(emptyLabel, color = Color(0xFFD0DFEA))
             else -> LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 520.dp),
+                    .weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 8.dp)
+                contentPadding = PaddingValues(bottom = 24.dp)
             ) {
                 items(items) { item -> itemContent(item) }
             }
@@ -4541,13 +4358,12 @@ private fun <T> SearchListSheet(
 }
 
 @Composable
-private fun SaintsCalendarScreen(
+internal fun SaintsCalendarScreen(
     mode: CalendarMode,
     onModeChange: (CalendarMode) -> Unit,
     onSearch: () -> Unit,
     onOpenSaint: (String) -> Unit,
-    fetchSaintsInRange: suspend (String, String) -> List<app.sanctuary.android.data.SaintDateGroup>,
-    fetchLiturgicalRange: suspend (String, String) -> List<app.sanctuary.android.data.LiturgicalDay>
+    fetchSaintsInRange: suspend (String, String) -> List<app.sanctuary.android.data.SaintDateGroup>
 ) {
     val l10n = sanctuaryStrings()
     val today = LocalDate.now()
@@ -4555,25 +4371,7 @@ private fun SaintsCalendarScreen(
     var selectedMonth by rememberSaveable { mutableStateOf(today.monthValue) }
     var selectedYear by rememberSaveable { mutableStateOf(today.year) }
     val month = remember(selectedYear, selectedMonth) { YearMonth.of(selectedYear, selectedMonth) }
-    val state by produceState<CalendarLoadState<List<app.sanctuary.android.data.SaintDateGroup>>>(
-        initialValue = CalendarLoadState.Loading,
-        month, selectedYear, selectedMonth
-    ) {
-        value = runCatching { fetchSaintsInRange(month.atDay(1).toString(), month.atEndOfMonth().toString()) }
-            .fold(
-                onSuccess = { CalendarLoadState.Ready(it) },
-                onFailure = { CalendarLoadState.Error(it.message ?: l10n.t("search.saintsTitle")) }
-            )
-    }
-    val seasonByDate by produceState<Map<LocalDate, String>>(
-        initialValue = emptyMap(),
-        month, selectedYear, selectedMonth
-    ) {
-        value = runCatching { fetchLiturgicalRange(month.atDay(1).toString(), month.atEndOfMonth().toString()) }
-            .getOrDefault(emptyList())
-            .associate { LocalDate.parse(it.date) to it.season }
-    }
-
+    val state = calendarMonthState(month, l10n.t("search.saintsTitle"), fetchSaintsInRange)
     LaunchedEffect(selectedMonth, selectedYear) {
         selectedDay = selectedDay.coerceIn(1, month.lengthOfMonth())
     }
@@ -4640,7 +4438,6 @@ private fun SaintsCalendarScreen(
         onDateSelected = { date -> selectedYear = date.year; selectedMonth = date.monthValue; selectedDay = date.dayOfMonth },
         footer = {
             CalendarSearchButton(label = l10n.t("calendar.searchSaints"), onClick = onSearch)
-            SeasonLegend()
         }
     ) {
         when (val current = state) {
@@ -4656,14 +4453,15 @@ private fun SaintsCalendarScreen(
                         val preview = saintByDate[previewDate]
                         if (preview != null) {
                             DayPreviewCard(
-                                date = previewDate,
                                 title = preview.name,
-                                subtitle = preview.feastLabel,
                                 imageUrl = preview.imageUrl,
                                 buttonLabel = l10n.t("common.openDetails"),
-                                borderColor = liturgicalBorderColor(seasonByDate[previewDate]),
                                 onClick = { onOpenSaint(preview.slug) }
                             )
+                            preview.observanceNote?.takeIf { it.isNotBlank() }?.let { note ->
+                                Text(note, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                                    color = Color(0xFFD0DFEA), style = MaterialTheme.typography.bodySmall)
+                            }
                         } else {
                             SectionHint(l10n.t("search.saintsTitle"), l10n.t("calendar.noLiturgicalBody"))
                         }
@@ -4673,7 +4471,6 @@ private fun SaintsCalendarScreen(
                             month = month,
                             selectedDay = selectedDay,
                             labelForDay = { day -> saintByDate[month.atDay(day)]?.let { shortLabel(sanitizedSaintName(it.name)) } ?: "·" },
-                            borderColorForDay = { day -> liturgicalBorderColor(seasonByDate[month.atDay(day)]) },
                             onDaySelected = {
                                 selectedDay = it
                                 onModeChange(CalendarMode.Day)
@@ -4685,7 +4482,6 @@ private fun SaintsCalendarScreen(
                             month = month,
                             selectedDay = selectedDay,
                             labelForDay = { day -> saintByDate[month.atDay(day)]?.let { shortLabel(sanitizedSaintName(it.name)) } ?: "·" },
-                            borderColorForDay = { day -> liturgicalBorderColor(seasonByDate[month.atDay(day)]) },
                             onDaySelected = {
                                 selectedDay = it
                                 onModeChange(CalendarMode.Day)
@@ -4699,41 +4495,20 @@ private fun SaintsCalendarScreen(
 }
 
 @Composable
-private fun NovenasCalendarScreen(
+internal fun NovenasCalendarScreen(
     mode: CalendarMode,
     onModeChange: (CalendarMode) -> Unit,
     onSearch: () -> Unit,
     onOpenNovena: (String) -> Unit,
-    onYearChanged: (Int) -> Unit,
-    fetchNovenasInRange: suspend (String, String) -> List<app.sanctuary.android.data.NovenaCalendarDate>,
-    fetchLiturgicalRange: suspend (String, String) -> List<app.sanctuary.android.data.LiturgicalDay>
+    fetchNovenasInRange: suspend (String, String) -> List<app.sanctuary.android.data.NovenaCalendarDate>
 ) {
     val l10n = sanctuaryStrings()
     val today = LocalDate.now()
     var selectedDay by rememberSaveable { mutableStateOf(today.dayOfMonth) }
     var selectedMonth by rememberSaveable { mutableStateOf(today.monthValue) }
     var selectedYear by rememberSaveable { mutableStateOf(today.year) }
-    LaunchedEffect(selectedYear) { onYearChanged(selectedYear) }
     val month = remember(selectedYear, selectedMonth) { YearMonth.of(selectedYear, selectedMonth) }
-    val state by produceState<CalendarLoadState<List<app.sanctuary.android.data.NovenaCalendarDate>>>(
-        initialValue = CalendarLoadState.Loading,
-        month, selectedYear, selectedMonth
-    ) {
-        value = runCatching { fetchNovenasInRange(month.atDay(1).toString(), month.atEndOfMonth().toString()) }
-            .fold(
-                onSuccess = { CalendarLoadState.Ready(it) },
-                onFailure = { CalendarLoadState.Error(it.message ?: l10n.t("search.novenasTitle")) }
-            )
-    }
-    val seasonByDate by produceState<Map<LocalDate, String>>(
-        initialValue = emptyMap(),
-        month, selectedYear, selectedMonth
-    ) {
-        value = runCatching { fetchLiturgicalRange(month.atDay(1).toString(), month.atEndOfMonth().toString()) }
-            .getOrDefault(emptyList())
-            .associate { LocalDate.parse(it.date) to it.season }
-    }
-
+    val state = calendarMonthState(month, l10n.t("search.novenasTitle"), fetchNovenasInRange)
     LaunchedEffect(selectedMonth, selectedYear) {
         selectedDay = selectedDay.coerceIn(1, month.lengthOfMonth())
     }
@@ -4800,7 +4575,6 @@ private fun NovenasCalendarScreen(
         onDateSelected = { date -> selectedYear = date.year; selectedMonth = date.monthValue; selectedDay = date.dayOfMonth },
         footer = {
             CalendarSearchButton(label = l10n.t("calendar.searchNovenas"), onClick = onSearch)
-            SeasonLegend()
         }
     ) {
         when (val current = state) {
@@ -4816,24 +4590,17 @@ private fun NovenasCalendarScreen(
                         val preview = novenaByDate[previewDate]
                         if (preview != null) {
                             DayPreviewCard(
-                                date = previewDate,
                                 title = preview.title,
-                                subtitle = preview.description,
                                 imageUrl = preview.imageUrl,
                                 buttonLabel = l10n.t("common.openDetails"),
-                                borderColor = liturgicalBorderColor(seasonByDate[previewDate]),
                                 onClick = { onOpenNovena(preview.slug) }
                             )
                         } else {
                             DayPreviewCard(
-                                date = previewDate,
                                 title = l10n.t("calendar.noNovenaStarting"),
-                                subtitle = "",
                                 imageUrl = null,
                                 buttonLabel = null,
                                 enabled = false,
-                                showImage = false,
-                                borderColor = liturgicalBorderColor(seasonByDate[previewDate]),
                                 onClick = {}
                             )
                         }
@@ -4843,7 +4610,6 @@ private fun NovenasCalendarScreen(
                             month = month,
                             selectedDay = selectedDay,
                             labelForDay = { day -> novenaByDate[month.atDay(day)]?.let { shortLabel(it.title) } ?: "·" },
-                            borderColorForDay = { day -> liturgicalBorderColor(seasonByDate[month.atDay(day)]) },
                             onDaySelected = {
                                 selectedDay = it
                                 onModeChange(CalendarMode.Day)
@@ -4855,7 +4621,6 @@ private fun NovenasCalendarScreen(
                             month = month,
                             selectedDay = selectedDay,
                             labelForDay = { day -> novenaByDate[month.atDay(day)]?.let { shortLabel(it.title) } ?: "·" },
-                            borderColorForDay = { day -> liturgicalBorderColor(seasonByDate[month.atDay(day)]) },
                             onDaySelected = {
                                 selectedDay = it
                                 onModeChange(CalendarMode.Day)
@@ -4865,165 +4630,6 @@ private fun NovenasCalendarScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun LiturgicalCalendarScreen(
-    mode: CalendarMode,
-    onModeChange: (CalendarMode) -> Unit,
-    fetchLiturgicalRange: suspend (String, String) -> List<app.sanctuary.android.data.LiturgicalDay>,
-    onOpenReadings: (String) -> Unit
-) {
-    val l10n = sanctuaryStrings()
-    val today = LocalDate.now()
-    var selectedDay by rememberSaveable { mutableStateOf(today.dayOfMonth) }
-    var selectedMonth by rememberSaveable { mutableStateOf(today.monthValue) }
-    var selectedYear by rememberSaveable { mutableStateOf(today.year) }
-    var readingError by rememberSaveable { mutableStateOf<String?>(null) }
-    val month = remember(selectedYear, selectedMonth) { YearMonth.of(selectedYear, selectedMonth) }
-    val state by produceState<CalendarLoadState<List<app.sanctuary.android.data.LiturgicalDay>>>(
-        initialValue = CalendarLoadState.Loading,
-        month, selectedYear, selectedMonth
-    ) {
-        value = runCatching {
-            fetchLiturgicalRange(month.atDay(1).toString(), month.atEndOfMonth().toString())
-        }.fold(
-            onSuccess = { CalendarLoadState.Ready(it) },
-            onFailure = { CalendarLoadState.Error(it.message ?: l10n.t("calendar.noLiturgicalBody")) }
-        )
-    }
-
-    LaunchedEffect(selectedMonth, selectedYear) {
-        selectedDay = selectedDay.coerceIn(1, month.lengthOfMonth())
-    }
-
-    CalendarSurface(
-        title = if (mode == CalendarMode.Day) {
-            l10n.formatMonthDayYear(LocalDate.of(selectedYear, selectedMonth, selectedDay.coerceIn(1, month.lengthOfMonth())))
-        } else {
-            l10n.formatMonthYear(selectedMonth, selectedYear)
-        },
-        subtitle = l10n.t("calendar.subtitle.liturgical"),
-        mode = mode,
-        onModeChange = onModeChange,
-        onToday = {
-            selectedDay = today.dayOfMonth
-            selectedMonth = today.monthValue
-            selectedYear = today.year
-        },
-        onPrev = {
-            when (mode) {
-                CalendarMode.Day -> {
-                    val previous = LocalDate.of(selectedYear, selectedMonth, selectedDay.coerceIn(1, month.lengthOfMonth())).minusDays(1)
-                    selectedYear = previous.year
-                    selectedMonth = previous.monthValue
-                    selectedDay = previous.dayOfMonth
-                }
-                CalendarMode.Week -> {
-                    val previous = LocalDate.of(selectedYear, selectedMonth, selectedDay.coerceIn(1, month.lengthOfMonth())).minusWeeks(1)
-                    selectedYear = previous.year
-                    selectedMonth = previous.monthValue
-                    selectedDay = previous.dayOfMonth
-                }
-                CalendarMode.Month -> {
-                    val previous = month.minusMonths(1)
-                    selectedYear = previous.year
-                    selectedMonth = previous.monthValue
-                    selectedDay = selectedDay.coerceIn(1, previous.lengthOfMonth())
-                }
-            }
-        },
-        onNext = {
-            when (mode) {
-                CalendarMode.Day -> {
-                    val next = LocalDate.of(selectedYear, selectedMonth, selectedDay.coerceIn(1, month.lengthOfMonth())).plusDays(1)
-                    selectedYear = next.year
-                    selectedMonth = next.monthValue
-                    selectedDay = next.dayOfMonth
-                }
-                CalendarMode.Week -> {
-                    val next = LocalDate.of(selectedYear, selectedMonth, selectedDay.coerceIn(1, month.lengthOfMonth())).plusWeeks(1)
-                    selectedYear = next.year
-                    selectedMonth = next.monthValue
-                    selectedDay = next.dayOfMonth
-                }
-                CalendarMode.Month -> {
-                    val next = month.plusMonths(1)
-                    selectedYear = next.year
-                    selectedMonth = next.monthValue
-                    selectedDay = selectedDay.coerceIn(1, next.lengthOfMonth())
-                }
-            }
-        },
-        selectedDate = LocalDate.of(selectedYear, selectedMonth, selectedDay.coerceIn(1, month.lengthOfMonth())),
-        onDateSelected = { date -> selectedYear = date.year; selectedMonth = date.monthValue; selectedDay = date.dayOfMonth },
-        footer = {
-            SeasonLegend()
-        }
-    ) {
-        when (val current = state) {
-            CalendarLoadState.Loading -> InlineLoading(l10n.t("common.loading"))
-            is CalendarLoadState.Error -> Banner(current.message, isError = true)
-            is CalendarLoadState.Ready -> {
-                val liturgicalByDate = current.value.associateBy { LocalDate.parse(it.date) }
-                when (mode) {
-                    CalendarMode.Day -> {
-                        val previewDate = month.atDay(selectedDay.coerceIn(1, month.lengthOfMonth()))
-                        val preview = liturgicalByDate[previewDate]
-                        if (preview != null) {
-                            LiturgicalDayPreviewCard(
-                                date = previewDate,
-                                detail = preview,
-                                onOpenReadings = {
-                                    val readingsUrl = preview.readingsUrl
-                                    if (!readingsUrl.isNullOrBlank()) {
-                                        onOpenReadings(readingsUrl)
-                                    } else {
-                                        readingError = l10n.t("calendar.noLiturgicalBody")
-                                    }
-                                }
-                            )
-                        } else {
-                            SectionHint(l10n.t("calendar.noLiturgicalFound"), l10n.t("calendar.noLiturgicalBody"))
-                        }
-                    }
-                    CalendarMode.Week -> {
-                        CalendarWeekGrid(
-                            month = month,
-                            selectedDay = selectedDay,
-                            labelForDay = { day ->
-                                liturgicalByDate[month.atDay(day)]?.let { shortLiturgicalLabel(it) } ?: "·"
-                            },
-                            borderColorForDay = { day ->
-                                liturgicalBorderColor(liturgicalByDate[month.atDay(day)]?.season)
-                            },
-                            onDaySelected = {
-                                selectedDay = it
-                                onModeChange(CalendarMode.Day)
-                            }
-                        )
-                    }
-                    CalendarMode.Month -> {
-                        CalendarMonthGrid(
-                            month = month,
-                            selectedDay = selectedDay,
-                            labelForDay = { day ->
-                                liturgicalByDate[month.atDay(day)]?.let(::shortLiturgicalLabel) ?: "·"
-                            },
-                            borderColorForDay = { day ->
-                                liturgicalBorderColor(liturgicalByDate[month.atDay(day)]?.season)
-                            },
-                            onDaySelected = {
-                                selectedDay = it
-                                onModeChange(CalendarMode.Day)
-                            }
-                        )
-                    }
-                }
-            }
-        }
-        readingError?.let { Banner(it, isError = true) }
     }
 }
 
@@ -5044,11 +4650,7 @@ private fun DailyReadingsSheet(
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun DailyReadingsWebView(url: String) {
-    Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF10212E)),
-        shape = RoundedCornerShape(24.dp)
-    ) {
+    Box(modifier = Modifier.fillMaxWidth()) {
         AndroidView(
             modifier = Modifier
                 .fillMaxWidth()
@@ -5114,45 +4716,46 @@ private fun CalendarSurface(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val l10n = sanctuaryStrings()
-    val context = LocalContext.current
+    var draftEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    draftEpochDay?.let { day ->
+        CalendarDatePicker(
+            draft = LocalDate.ofEpochDay(day),
+            onDraftChange = { draftEpochDay = it.toEpochDay() },
+            onConfirm = {
+                draftEpochDay = null
+                onDateSelected(it)
+                onModeChange(CalendarMode.Day)
+            },
+            onDismiss = { draftEpochDay = null }
+        )
+    }
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Card(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
-            colors = CardDefaults.cardColors(containerColor = SanctuaryCard),
-            shape = RoundedCornerShape(28.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            CalendarNavButton(symbol = "‹", onClick = onPrev)
+            Column(
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable {
+                    draftEpochDay = selectedDate.toEpochDay()
+                },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                CalendarNavButton(symbol = "‹", onClick = onPrev)
-                Column(
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable {
-                        android.app.DatePickerDialog(context, { _, year, monthIndex, day ->
-                            onDateSelected(LocalDate.of(year, monthIndex + 1, day))
-                        }, selectedDate.year, selectedDate.monthValue - 1, selectedDate.dayOfMonth).show()
-                    },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        Icon(Icons.Filled.ExpandMore, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                    }
-                    Text(subtitle, color = Color(0xFFD0DFEA))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Icon(Icons.Filled.ExpandMore, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                 }
-                CalendarNavButton(symbol = "›", onClick = onNext)
+                Text(subtitle, color = Color(0xFFD0DFEA))
             }
+            CalendarNavButton(symbol = "›", onClick = onNext)
         }
-        Card(
-            border = BorderStroke(1.dp, SanctuaryCardBorder),
-            shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = SanctuaryCard)) {
         Row(modifier = Modifier.fillMaxWidth().padding(10.dp).then(if (LocalDensity.current.fontScale > 1.2f) Modifier.horizontalScroll(rememberScrollState()) else Modifier), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             FilterChipButton(title = l10n.t("common.today"), selected = false, onClick = onToday)
             CalendarMode.entries.forEach { entry ->
@@ -5162,7 +4765,6 @@ private fun CalendarSurface(
                     onClick = { onModeChange(entry) }
                 )
             }
-        }
         }
         Box(
             modifier = Modifier
@@ -5176,7 +4778,7 @@ private fun CalendarSurface(
             contentAlignment = Alignment.TopCenter
         ) {
             Column(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(if (mode == CalendarMode.Day) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 content()
@@ -5236,39 +4838,20 @@ private fun FilterChipButton(
 
 @Composable
 private fun DayPreviewCard(
-    date: LocalDate,
-    title: String,
-    subtitle: String,
-    imageUrl: String?,
-    buttonLabel: String?,
-    enabled: Boolean = true,
-    showImage: Boolean = true,
-    borderColor: Color = liturgicalBorderColor(null),
-    onClick: () -> Unit
+    title: String, imageUrl: String?, buttonLabel: String?, enabled: Boolean = true, onClick: () -> Unit
 ) {
-    val cardShape = RoundedCornerShape(28.dp)
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = SanctuaryCard), shape = cardShape,
-        border = BorderStroke(5.dp, borderColor), enabled = enabled, onClick = onClick
-    ) {
-        val largeText = LocalDensity.current.fontScale > 1.2f
-        Box(Modifier.fillMaxWidth().height(if (largeText) 178.dp else 142.dp)) {
-            if (showImage && !imageUrl.isNullOrBlank()) ThumbnailImage(imageUrl, title, Modifier.fillMaxSize(), RoundedCornerShape(23.dp))
-            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color(0xDD102738), Color(0x44102738), Color(0xAA102738)))))
-            Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
-                        Text(date.dayOfMonth.toString(), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                        Text(title, color = Color.White, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (enabled) Box(Modifier.size(30.dp).background(Color.White.copy(alpha = .12f), CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.NorthEast, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                    }
-                }
-                if (buttonLabel != null) Text(buttonLabel, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = .14f)).padding(horizontal = 12.dp, vertical = 5.dp))
-                else if (subtitle.isNotBlank()) Text(subtitle, color = Color(0xFFD0DFEA), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Column(Modifier.fillMaxWidth()
+        .padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!imageUrl.isNullOrBlank()) {
+            val windowHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
+            DevotionalArtwork(imageUrl, (windowHeight * 0.50f).coerceIn(145.dp, 370.dp), widthFraction = 0.92f)
+        }
+        Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        if (buttonLabel != null) {
+            TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("$buttonLabel ↗", color = Color(0xFF97E3F0), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -5279,7 +4862,6 @@ private fun CalendarWeekGrid(
     month: YearMonth,
     selectedDay: Int,
     labelForDay: (Int) -> String,
-    borderColorForDay: (Int) -> Color,
     onDaySelected: (Int) -> Unit
 ) {
     val clamped = selectedDay.coerceIn(1, month.lengthOfMonth())
@@ -5295,7 +4877,6 @@ private fun CalendarWeekGrid(
                     CalendarEntryCell(
                         day = date.dayOfMonth,
                         label = labelForDay(date.dayOfMonth),
-                        borderColor = borderColorForDay(date.dayOfMonth),
                         selected = date.dayOfMonth == clamped,
                         isToday = date == today,
                         height = 80.dp,
@@ -5315,7 +4896,6 @@ private fun CalendarMonthGrid(
     month: YearMonth,
     selectedDay: Int,
     labelForDay: (Int) -> String,
-    borderColorForDay: (Int) -> Color,
     onDaySelected: (Int) -> Unit
 ) {
     val first = month.atDay(1)
@@ -5343,7 +4923,6 @@ private fun CalendarMonthGrid(
                             CalendarEntryCell(
                                 day = currentDay,
                                 label = labelForDay(currentDay),
-                                borderColor = borderColorForDay(currentDay),
                                 selected = currentDay == selectedDay,
                                 isToday = month.atDay(currentDay) == today,
                                 height = cellHeight,
@@ -5363,36 +4942,29 @@ private fun CalendarMonthGrid(
 private fun CalendarEntryCell(
     day: Int,
     label: String,
-    borderColor: Color,
     selected: Boolean,
     isToday: Boolean,
     height: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val scale = if (selected) 1f else 0.985f
     Button(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),
         onClick = onClick,
-        modifier = modifier
-            .height(height)
-            .scale(scale),
+        modifier = modifier.height(height),
         contentPadding = PaddingValues(0.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color(0xFF2A4153),
+            containerColor = if (selected) SanctuaryTabActive.copy(alpha = .16f) else Color.Transparent,
             contentColor = Color.White
         ),
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(10.dp)
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .border(
-                    if (isToday) 3.dp else 1.6.dp,
-                    if (isToday) Color(0xFFEFD572) else borderColor,
-                    RoundedCornerShape(20.dp)
-                )
-                .padding(horizontal = 4.dp, vertical = 6.dp)
+            modifier = Modifier.fillMaxSize().drawWithContent {
+                drawContent()
+                if (isToday) drawLine(Color(0xFFEFD572),
+                    androidx.compose.ui.geometry.Offset(size.width / 2 - 9.dp.toPx(), size.height - 2.dp.toPx()),
+                    androidx.compose.ui.geometry.Offset(size.width / 2 + 9.dp.toPx(), size.height - 2.dp.toPx()), 3.dp.toPx())
+            }.padding(horizontal = 4.dp, vertical = 6.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -5425,12 +4997,6 @@ private fun shortLabel(raw: String, max: Int = 14): String {
     return if (trimmed.length > max) "${trimmed.take(max - 1)}…" else trimmed
 }
 
-private fun shortWord(raw: String, max: Int = 7): String {
-    val trimmed = raw.trim()
-    if (trimmed.isEmpty()) return ""
-    return if (trimmed.length > max) "${trimmed.take(max - 1)}…" else trimmed
-}
-
 private fun sanitizedSaintName(raw: String): String {
     return raw.replace(Regex(""",\s*\d{3,4}[–-]\d{2,4}$"""), "").trim()
 }
@@ -5451,114 +5017,28 @@ private fun CalendarWeekHeaderRow() {
     }
 }
 
-@Composable
-private fun LiturgicalDayPreviewCard(
-    date: LocalDate,
-    detail: app.sanctuary.android.data.LiturgicalDay,
-    onOpenReadings: () -> Unit
-) {
-    val l10n = sanctuaryStrings()
-    DayPreviewCard(
-        date = date,
-        title = detail.primaryRank,
-        subtitle = detail.observances.firstOrNull().orEmpty().ifBlank { detail.season.replaceFirstChar { it.uppercase() } },
-        imageUrl = null,
-        buttonLabel = l10n.t("calendar.openDailyReadings"),
-        borderColor = liturgicalBorderColor(detail.season),
-        onClick = onOpenReadings
-    )
-}
-
-private fun liturgicalBorderColor(season: String?): Color = when (season?.lowercase()) {
-    "advent" -> Color(0xFF7858B9)
-    "christmas" -> Color.White
-    "lent" -> Color(0xFF9B5087)
-    "easter" -> Color.White
-    else -> Color(0xFF3C9B5F)
-}
-
-private fun shortLiturgicalLabel(detail: app.sanctuary.android.data.LiturgicalDay): String {
-    val source = detail.observances.firstOrNull()
-        ?.takeIf { it.isNotBlank() }
-        ?: detail.primaryRank
-    val significantWords = source
-        .split(Regex("\\s+"))
-        .map { it.trim().trim(',', '.', ';', ':') }
-        .filter { it.isNotBlank() }
-        .filterNot { it.equals("of", ignoreCase = true) || it.equals("the", ignoreCase = true) || it.equals("within", ignoreCase = true) }
-
-    if (significantWords.isEmpty()) return "·"
-    if (significantWords.size == 1) return shortWord(significantWords.first(), max = 10)
-
-    val first = shortWord(significantWords[0], max = 7)
-    val second = shortWord(significantWords[1], max = 7)
-    return "$first\n$second"
-}
-
-@Composable
-private fun SeasonLegend() {
-    val l10n = sanctuaryStrings()
-    Card(border = BorderStroke(1.dp, SanctuaryCardBorder), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = SanctuaryCard)) {
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)) {
-        val compact = maxWidth < 380.dp
-        val fontSize = if (maxWidth < 320.dp) 10.sp else 11.sp
-        val dotSize = if (compact) 6.dp else 7.dp
-        val spacing = if (compact) 8.dp else 14.dp
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SeasonDot(l10n.t("season.advent"), Color(0xFF7858B9), fontSize, dotSize, spacing)
-            SeasonDot(l10n.t("season.christmas"), Color(0xFFDCB969), fontSize, dotSize, spacing)
-            SeasonDot(l10n.t("season.lent"), Color(0xFF9B5087), fontSize, dotSize, spacing)
-            SeasonDot(l10n.t("season.easter"), Color(0xFFF5F5F5), fontSize, dotSize, spacing)
-            SeasonDot(l10n.t("season.ordinary"), Color(0xFF3C9B5F), fontSize, dotSize, spacing)
-        }
-    }
-}
-}
-
-@Composable
-private fun SeasonDot(
-    label: String,
-    color: Color,
-    fontSize: androidx.compose.ui.unit.TextUnit,
-    dotSize: androidx.compose.ui.unit.Dp,
-    spacing: androidx.compose.ui.unit.Dp
-) {
-    Row(
-        modifier = Modifier.width(intrinsicSize = androidx.compose.foundation.layout.IntrinsicSize.Max),
-        horizontalArrangement = Arrangement.spacedBy(spacing / 2),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(modifier = Modifier.size(dotSize).background(color, CircleShape))
-        Text(
-            text = label,
-            color = Color(0xFFD0DFEA),
-            fontSize = fontSize,
-            maxLines = 1,
-            softWrap = false
-        )
-    }
-}
-
 private sealed interface CalendarLoadState<out T> {
     data object Loading : CalendarLoadState<Nothing>
     data class Ready<T>(val value: T) : CalendarLoadState<T>
     data class Error(val message: String) : CalendarLoadState<Nothing>
 }
 
-private fun calendarRange(mode: CalendarMode, anchor: LocalDate): Pair<String, String> {
-    return when (mode) {
-        CalendarMode.Day -> anchor.toString() to anchor.toString()
-        CalendarMode.Week -> anchor.toString() to anchor.plusDays(6).toString()
-        CalendarMode.Month -> {
-            val month = YearMonth.from(anchor)
-            month.atDay(1).toString() to month.atEndOfMonth().toString()
+@Composable
+private fun <T> calendarMonthState(
+    month: YearMonth,
+    errorLabel: String,
+    fetch: suspend (String, String) -> T
+): CalendarLoadState<T> = key(month) {
+    // A new month must not display the previous month's empty or error state while it loads.
+    produceState<CalendarLoadState<T>>(initialValue = CalendarLoadState.Loading) {
+        value = try {
+            CalendarLoadState.Ready(fetch(month.atDay(1).toString(), month.atEndOfMonth().toString()))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            CalendarLoadState.Error(error.message ?: errorLabel)
         }
-    }
+    }.value
 }
 
 private fun headerTitle(mode: CalendarMode, anchor: LocalDate, language: AppLanguage = AppLanguage.English): String {
@@ -5687,7 +5167,6 @@ private fun PreciseReminderSettings() {
 private fun NotificationActionCard(title: String, subtitle: String, icon: ImageVector, trailingIcon: ImageVector, onClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-            .background(SanctuaryCardSoft).border(1.dp, Color(0xFF7E96A3), RoundedCornerShape(18.dp))
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top
     ) {
@@ -5759,18 +5238,18 @@ private fun ContentReminderControl(destination: String, title: String, authentic
             else chooseTime()
         }
     }
-    OutlinedButton(onClick = {
+    val openReminder: () -> Unit = {
         if (!currentAuthenticated) onRequireAccount()
         else if (time != null) showOptions = true
         else if (!scheduler.notificationsAllowed()) {
             if (Build.VERSION.SDK_INT >= 33 && !AndroidPushNotifications.runtimePermissionGranted(context)) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
             else problem = "itemReminder.permission"
         } else chooseTime()
-    }, enabled = !busy, modifier = Modifier.wrapContentWidth(Alignment.Start), shape = RoundedCornerShape(99.dp)) {
-        Icon(if (time == null) Icons.Filled.NotificationsNone else Icons.Filled.NotificationsActive, contentDescription = null, tint = Color.White)
-        Spacer(Modifier.width(8.dp))
-        Text(l10n.t(if (time == null) "itemReminder.add" else "itemReminder.edit"), color = Color.White)
     }
+    DetailAction(if (time == null) Icons.Filled.NotificationsNone else Icons.Filled.NotificationsActive,
+        l10n.t(if (time == null) "action.remind" else "action.reminderSet"),
+        l10n.t(if (time == null) "itemReminder.add" else "itemReminder.edit"),
+        active = time != null, enabled = !busy, onClick = openReminder)
     if (showOptions) AlertDialog(
         onDismissRequest = { showOptions = false },
         title = { Text(l10n.t("itemReminder.title")) },
@@ -5910,8 +5389,12 @@ private fun ScheduledRemindersCard(onOpenNovena: (String) -> Unit, onOpenPrayer:
         images = images + fetched
     }
 
-    var confirmingClear by remember { mutableStateOf(false) }
-    MeSectionCard(title = l10n.t("reminders.manage.title")) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(l10n.t("reminders.manage.title"), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f, fill = false))
+            Text("${reminders.size}", color = SanctuaryTabInactive, fontSize = 14.sp)
+        }
         if (legacyNotice) {
             Text(l10n.t("reminders.manage.legacy"), color = Color(0xFFBAD9E4))
             OutlinedButton(onClick = { scheduler.dismissLegacyNotice(); legacyNotice = false }) { Text(l10n.t("common.close"), color = Color.White) }
@@ -5923,69 +5406,63 @@ private fun ScheduledRemindersCard(onOpenNovena: (String) -> Unit, onOpenPrayer:
             Icon(Icons.Filled.NotificationsOff, contentDescription = null, tint = Color(0xFFBAD9E4), modifier = Modifier.size(20.dp))
             Text(l10n.t("reminders.manage.empty"), color = Color(0xFFBAD9E4), fontSize = 14.sp, lineHeight = 20.sp)
         }
-        reminders.forEach { reminder ->
-            key(reminder.destination) {
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val compactActions = maxWidth < 300.dp || LocalDensity.current.fontScale > 1.3f
-                    val actions: @Composable () -> Unit = {
-                        IconButton(modifier = Modifier.size(48.dp).testTag("edit:${reminder.destination}").background(SanctuaryCardSoft, RoundedCornerShape(22.dp)).border(1.dp, SanctuaryCardBorder, RoundedCornerShape(22.dp)), enabled = !busy, onClick = {
-                            if (!scheduler.preciseTimingAllowed()) { problem = "itemReminder.exactRequired"; return@IconButton }
-                            android.app.TimePickerDialog(context, { _, hour, minute -> scope.launch {
-                                runCatching { AccountReminderSync.save(reminder.destination, reminder.title, hour, minute) }
-                                    .onSuccess { problem = null }.onFailure { problem = it.message }
-                            } }, reminder.hour, reminder.minute, android.text.format.DateFormat.is24HourFormat(context)).apply {
-                                setTitle(l10n.t("itemReminder.edit"))
-                            }.show()
-                        }) { Icon(Icons.Filled.Edit, contentDescription = l10n.t("itemReminder.edit"), tint = Color(0xFF9ADFEB)) }
-                        IconButton(modifier = Modifier.size(48.dp).testTag("delete:${reminder.destination}"), enabled = !busy, onClick = { scope.launch {
-                            runCatching { AccountReminderSync.remove(reminder.destination) }.onSuccess { problem = null }.onFailure { problem = it.message }
-                        } }) {
-                            Icon(Icons.Filled.Delete, contentDescription = l10n.t("itemReminder.remove") + ": " + reminder.title, tint = Color(0xFFFFA6A6))
-                        }
+        reminders.sortedWith(compareBy<AndroidReminderScheduler.ItemReminder> { it.hour }.thenBy { it.minute }.thenBy { it.title })
+            .forEach { reminder ->
+                key(reminder.destination) {
+                    val content = AccountReminderSync.contentKey(reminder.destination)
+                    val calendar = java.util.Calendar.getInstance().apply {
+                        set(java.util.Calendar.HOUR_OF_DAY, reminder.hour)
+                        set(java.util.Calendar.MINUTE, reminder.minute)
                     }
-                    Column(modifier = Modifier.fillMaxWidth().testTag("reminder:${reminder.destination}").clip(RoundedCornerShape(16.dp)).background(Color(0xFF243D4D)).border(1.dp, SanctuaryCardBorder, RoundedCornerShape(16.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            val image = images[reminder.destination]
-                            val key = AccountReminderSync.contentKey(reminder.destination)
-                            val open = { if (key.first == "novenas") onOpenNovena(key.second) else onOpenPrayer(key.second) }
-                            Box(Modifier.size(56.dp, 64.dp).testTag("thumbnail:${reminder.destination}").clip(RoundedCornerShape(12.dp)).background(SanctuaryCardSoft).border(1.dp, SanctuaryCardBorder, RoundedCornerShape(12.dp)).clickable(onClick = open), contentAlignment = Alignment.Center) {
-                                if (image != null) AsyncImage(model = resolveImageUrl(image), contentDescription = reminder.title,
-                                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().testTag("image:${reminder.destination}"))
-                                else Icon(Icons.Filled.MenuBook, contentDescription = reminder.title, tint = SanctuaryTabActive, modifier = Modifier.size(24.dp))
+                    ScheduledReminderRow(
+                        reminder = reminder,
+                        imageUrl = resolveImageUrl(images[reminder.destination]),
+                        formattedTime = android.text.format.DateFormat.getTimeFormat(context).format(calendar.time),
+                        waiting = timingRequired, busy = busy,
+                        onOpen = { if (content.first == "novenas") onOpenNovena(content.second) else onOpenPrayer(content.second) },
+                        onEdit = edit@{
+                            if (!scheduler.preciseTimingAllowed()) { problem = "itemReminder.exactRequired"; return@edit }
+                            showReminderTimePicker(context, reminder, l10n.t("itemReminder.edit")) { hour, minute ->
+                                scope.launch {
+                                    runCatching { AccountReminderSync.save(reminder.destination, reminder.title, hour, minute) }
+                                        .onSuccess { problem = null }.onFailure { problem = it.message }
+                                }
                             }
-                            Column(Modifier.weight(1f).testTag("text:${reminder.destination}").clickable(onClick = open), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text(reminder.title, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                val calendar = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, reminder.hour); set(java.util.Calendar.MINUTE, reminder.minute) }
-                                Text((if (timingRequired) l10n.t("reminders.manage.waiting") + " · " else "") + l10n.t("reminders.manage.daily") + " · " + android.text.format.DateFormat.getTimeFormat(context).format(calendar.time), color = Color(0xFFBAD9E4), fontSize = 13.sp)
-                            }
-                            if (!compactActions) Row { actions() }
-                        }
-                        if (compactActions) Row(Modifier.align(Alignment.End)) { actions() }
-                    }
+                        },
+                        onRemove = { scope.launch {
+                            runCatching { AccountReminderSync.remove(reminder.destination) }
+                                .onSuccess { problem = null }.onFailure { problem = it.message }
+                        } }
+                    )
                 }
             }
-        }
-        if (reminders.isNotEmpty()) OutlinedButton(onClick = { confirmingClear = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(l10n.t("reminders.manage.clear"), color = Color(0xFFFFA6A6))
-        }
     }
-    if (confirmingClear) AlertDialog(onDismissRequest = { confirmingClear = false },
-        title = { Text(l10n.t("reminders.manage.confirm")) }, text = { Text(l10n.t("reminders.manage.body")) },
-        confirmButton = { Button(
-        border = BorderStroke(1.dp, SanctuaryCardBorder),onClick = { scope.launch {
-            runCatching { AccountReminderSync.clear() }.onSuccess { problem = null }.onFailure { problem = it.message }
-            confirmingClear = false
-        } }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9E3030))) { Text(l10n.t("reminders.manage.clear"), color = Color.White) } },
-        dismissButton = { TextButton(onClick = { confirmingClear = false }) { Text(l10n.t("common.cancel")) } })
 }
 
 
 @Composable
-private fun ContentHeroImage(url: String?, title: String) {
-    Card(modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, SanctuaryCardBorder), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = SanctuaryCardSoft)) {
-        Box(Modifier.fillMaxWidth().padding(8.dp)) {
-            ThumbnailImage(url, title, Modifier.fillMaxWidth().aspectRatio(1.4f), RoundedCornerShape(18.dp))
-        }
+private fun DevotionalArtwork(url: String?, height: androidx.compose.ui.unit.Dp? = null, widthFraction: Float = 0.98f) {
+    val model = resolveImageUrl(url) ?: return
+    var aspect by remember(model) { mutableStateOf(1f) }
+    var failed by remember(model) { mutableStateOf(false) }
+    if (failed) return
+    val maxArtHeight = height ?: (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.55f).coerceIn(160.dp, 430.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val width = minOf(maxWidth * widthFraction, maxArtHeight * aspect)
+        AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Fit,
+            onSuccess = { state ->
+                val art = state.result.image
+                if (art.width > 0 && art.height > 0) aspect = art.width.toFloat() / art.height
+            }, onError = { failed = true },
+            modifier = Modifier.size(width, width / aspect).graphicsLayer {
+                compositingStrategy = CompositingStrategy.Offscreen
+            }.drawWithContent {
+                drawContent()
+                val edges = arrayOf(0f to Color.Transparent, .045f to Color.White,
+                    .955f to Color.White, 1f to Color.Transparent)
+                drawRect(Brush.horizontalGradient(*edges), blendMode = BlendMode.DstIn)
+                drawRect(Brush.verticalGradient(*edges), blendMode = BlendMode.DstIn)
+            })
     }
 }
 
@@ -5995,5 +5472,466 @@ private fun DetailMetaChip(text: String) {
     Row(Modifier.clip(RoundedCornerShape(12.dp)).background(SanctuaryCardSoft).border(1.dp, SanctuaryCardBorder, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.Filled.CalendarMonth, contentDescription = null, tint = Color(0xFFD0DFEA), modifier = Modifier.size(16.dp))
         Text(text, color = Color(0xFFD0DFEA), fontSize = 14.sp)
+    }
+}
+
+private val homeFeaturedActions = listOf(
+    HomeAction.Daily, HomeAction.Prayers, HomeAction.Patronage,
+    HomeAction.Intentions, HomeAction.Rosary
+)
+
+@Composable
+internal fun HomeFeaturedCarousel(
+    isObscured: Boolean,
+    onOpen: (HomeAction) -> Unit,
+    featuredSaint: SaintSummary? = null,
+    onOpenSaint: (String) -> Unit = {},
+    rosarySlug: String? = null
+) {
+    val l10n = sanctuaryStrings()
+    val pageCount = homeFeaturedActions.size + 1 + if (featuredSaint != null) 1 else 0
+    // Start on a welcome page near the midpoint, leaving room to swipe either way.
+    val initialPage = (Int.MAX_VALUE / 2 / pageCount) * pageCount
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { Int.MAX_VALUE })
+    val scope = rememberCoroutineScope()
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val context = LocalContext.current
+    val view = LocalView.current
+    var windowFocused by remember { mutableStateOf(view.hasWindowFocus()) }
+    var paused by rememberSaveable { mutableStateOf(false) }
+    var manualSelection by remember { mutableStateOf(0) }
+    val isDragged by pagerState.interactionSource.collectIsDraggedAsState()
+    val selectedPage = pagerState.currentPage % pageCount
+    var previousPageCount by remember { mutableStateOf(pageCount) }
+    LaunchedEffect(pageCount) {
+        if (previousPageCount != pageCount) {
+            // Adding the asynchronously loaded saint must not jump away from the current slide.
+            val selected = pagerState.currentPage % previousPageCount
+            val shifted = if (pageCount > previousPageCount && selected > 0) selected + 1
+                else if (pageCount < previousPageCount && selected > 0) selected - 1 else selected
+            pagerState.scrollToPage((pagerState.currentPage / pageCount) * pageCount + shifted.coerceAtMost(pageCount - 1))
+            previousPageCount = pageCount
+        }
+    }
+    DisposableEffect(view) {
+        val listener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { windowFocused = it }
+        view.viewTreeObserver.addOnWindowFocusChangeListener(listener)
+        onDispose { if (view.viewTreeObserver.isAlive) view.viewTreeObserver.removeOnWindowFocusChangeListener(listener) }
+    }
+    LaunchedEffect(pagerState, isDragged, paused, isObscured, windowFocused, manualSelection) {
+        val accessibility = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+        if (!paused && !isObscured && !isDragged && windowFocused
+            && !accessibility.isTouchExplorationEnabled && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                while (true) {
+                    delay(7_000)
+                    pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                }
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Column {
+            Box {
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth().height((470 * fontScale).dp).testTag("home-featured-pager")
+                ) { index ->
+                    val logicalPage = index % pageCount
+                    if (logicalPage == 0) {
+                        HomeWelcomeSlide()
+                    } else if (logicalPage == 1 && featuredSaint != null) {
+                        FeaturedSaintSlide(featuredSaint) { onOpenSaint(featuredSaint.slug) }
+                    } else {
+                        val action = homeFeaturedActions[logicalPage - 1 - if (featuredSaint != null) 1 else 0]
+                        val openLabel = l10n.t(when {
+                            action == HomeAction.Daily -> "home.readReadings"
+                            action == HomeAction.Rosary && rosarySlug != null -> "home.prayRosary"
+                            else -> "home.browse"
+                        })
+                        Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = openLabel) { onOpen(action) }) {
+                            HomeEditorialBackground(action.editorialAsset())
+                            Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Spacer(Modifier.weight(1f))
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null,
+                                        tint = Color(0xFF081724), modifier = Modifier.size(60.dp)
+                                            .background(Color.White, CircleShape).padding(18.dp))
+                                }
+                                Spacer(Modifier.weight(1f))
+                                Text(l10n.t(if (action == HomeAction.Rosary && rosarySlug != null) rosarySlug else action.subtitleKey), color = Color.White, fontSize = 12.sp,
+                                    modifier = Modifier.background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(5.dp))
+                                        .padding(horizontal = 9.dp, vertical = 5.dp))
+                                Text(l10n.t(if (action == HomeAction.Rosary && rosarySlug != null) "home.todayRosary" else action.titleKey), color = Color.White,
+                                    fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold)
+                                Text(openLabel, color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp)
+                            }
+                        }
+                    }
+                }
+            }
+            BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp).testTag("home-carousel-controls")) {
+                val dotWidth = minOf(44.dp, ((maxWidth - 128.dp) / pageCount).coerceAtLeast(0.dp))
+                Row(Modifier.align(Alignment.Center).testTag("home-carousel-dots"),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    repeat(pageCount) { index ->
+                        val isSelected = selectedPage == index
+                        Box(
+                            Modifier.size(width = dotWidth, height = 48.dp)
+                                .semantics {
+                                    contentDescription = when {
+                                    index == 0 -> l10n.t("home.welcome")
+                                    index == 1 && featuredSaint != null -> featuredSaint.name
+                                    else -> homeFeaturedActions[index - 1 - if (featuredSaint != null) 1 else 0].let { action ->
+                                        l10n.t(if (action == HomeAction.Rosary && rosarySlug != null) "home.todayRosary" else action.titleKey)
+                                    }
+                                }
+                                    selected = isSelected
+                                    stateDescription = "${index + 1} / $pageCount"
+                                }
+                                .clickable(role = Role.Tab) {
+                                    manualSelection += 1
+                                    scope.launch { pagerState.scrollToPage(pagerState.currentPage - selectedPage + index) }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(Modifier.size(width = if (isSelected) 20.dp else 5.dp, height = 5.dp)
+                                .background(Color.White.copy(alpha = if (isSelected) 0.95f else 0.3f), CircleShape))
+                        }
+                    }
+                }
+                IconButton(onClick = { paused = !paused }, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).testTag("home-carousel-playback")) {
+                    Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                        l10n.t(if (paused) "home.resumeCarousel" else "home.pauseCarousel"),
+                        tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(14.dp))
+                }
+            }
+        }
+    }
+}
+
+private fun HomeAction.editorialAsset(): String = when (this) {
+    HomeAction.Rosary -> "rosary-v2"
+    HomeAction.Intentions -> "intentions-v2"
+    HomeAction.Prayers -> "prayers-v2"
+    HomeAction.Patronage -> "patronage-v2"
+    else -> "scripture"
+}
+
+@Composable
+private fun HomeEditorialArtwork(asset: String, modifier: Modifier = Modifier) {
+    StableCoverImage(url = "file:///android_asset/home_editorial/$asset.png",
+        contentScale = ContentScale.Crop, modifier = modifier)
+}
+
+@Composable
+private fun HomeEditorialBackground(asset: String) {
+    Box(Modifier.fillMaxSize()) {
+        HomeEditorialArtwork(asset, Modifier.fillMaxSize().graphicsLayer {
+            compositingStrategy = CompositingStrategy.Offscreen
+        }.drawWithContent {
+            drawContent()
+            drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.22f to Color.White,
+                0.73f to Color.White.copy(alpha = 0.2f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        })
+    }
+}
+
+@Composable
+private fun HomeWelcomeSlide() {
+    val l10n = sanctuaryStrings()
+    Box(Modifier.fillMaxSize()) {
+        HomeEditorialBackground("welcome")
+        Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom)) {
+            Text(l10n.t("home.eyebrow"), color = Color.White, fontSize = 12.sp,
+                modifier = Modifier.background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(5.dp))
+                    .padding(horizontal = 9.dp, vertical = 5.dp))
+            Text(l10n.t("home.welcome"), color = Color.White, fontSize = 28.sp, lineHeight = 34.sp,
+                fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            Text(l10n.t("home.connect"), color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp, lineHeight = 23.sp)
+        }
+    }
+}
+
+@Composable
+internal fun HomeHeader(unread: Boolean, onInbox: () -> Unit) {
+    val strings = sanctuaryStrings()
+    Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(strings.t("tab.home"), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f).semantics { heading() })
+        Box {
+            Surface(onClick = onInbox, shape = CircleShape,
+                color = Color.White.copy(alpha = 0.09f), modifier = Modifier.size(48.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.NotificationsNone, contentDescription = strings.t("inbox.title"),
+                        tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+            }
+            if (unread) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(10.dp)
+                .background(Color(0xFFEF4444), CircleShape).testTag("home-inbox-unread"))
+        }
+    }
+}
+
+@Composable
+internal fun HomeFeatureShelf(titleKey: String, actions: List<HomeAction>, onOpen: (HomeAction) -> Unit) {
+    val strings = sanctuaryStrings()
+    Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(strings.t(titleKey), modifier = Modifier.padding(horizontal = 20.dp), color = Color.White,
+            fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cardWidth = (maxWidth * 0.56f).coerceIn(156.dp, 240.dp)
+            LazyRow(modifier = Modifier.testTag("home-shelf-" + titleKey), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(actions, key = { it.name }) { action ->
+                    Column(Modifier.width(cardWidth).clickable(role = Role.Button) { onOpen(action) },
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        HomeEditorialArtwork(action.editorialAsset(), Modifier.fillMaxWidth().height(cardWidth * 0.65f).clip(RoundedCornerShape(16.dp)))
+                        Text(strings.t(action.titleKey), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        if (action == HomeAction.Daily) Text(strings.t(action.subtitleKey), color = SanctuaryTabInactive, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HomeSleepShelf(stories: List<SleepStory>, onOpen: (SleepStory) -> Unit) {
+    val strings = sanctuaryStrings()
+    Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(strings.t("home.sleepStories"), modifier = Modifier.padding(horizontal = 20.dp), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        if (stories.isEmpty()) Text(strings.t("sleep.empty"), color = SanctuaryTabInactive, modifier = Modifier.padding(horizontal = 20.dp))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cardWidth = (maxWidth * 0.56f).coerceIn(156.dp, 240.dp)
+            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(stories, key = { it.id }) { story ->
+                    Column(Modifier.width(cardWidth).clickable(role = Role.Button) { onOpen(story) },
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StableCoverImage(url = story.imageUrl,
+                            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(cardWidth * 0.65f).clip(RoundedCornerShape(16.dp)).testTag("sleep-cover:${story.id}"))
+                        Text(story.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(strings.t("sleep.originalStory"), color = SanctuaryTabInactive, fontSize = 12.sp)
+                        if (!story.scriptureReference.isNullOrBlank()) {
+                            Text(story.scriptureReference.orEmpty(), color = SanctuaryTabInactive, fontSize = 12.sp)
+                        }
+                        if (story.availability == "coming_soon") {
+                            Text(strings.t("home.comingSoon"), color = SanctuaryTabInactive, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val SleepUnlockSurface = Color(0xFF0D3345)
+private val SleepUnlockGold = Color(0xFFE5C66A)
+private val SleepUnlockSecondary = Color(0xFF245B70)
+private val SleepUnlockMuted = Color(0xFFA5C4D0)
+
+@Composable
+internal fun AccountUnlockDialog(onUnlock: (AuthStep) -> Unit, onDismiss: () -> Unit,
+    bodyKey: String = "sleep.unlockBody", promptTag: String = "sleep-unlock-prompt") {
+    val strings = sanctuaryStrings()
+    Dialog(onDismissRequest = onDismiss) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            window?.setDimAmount(0.82f)
+        }
+        androidx.compose.material3.Surface(
+            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
+                .leftEdgeSwipeBack(onBack = onDismiss).testTag(promptTag),
+            shape = RoundedCornerShape(20.dp),
+            color = SleepUnlockSurface
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
+                Text(
+                    strings.t("sleep.unlock"), modifier = Modifier.semantics { heading() },
+                    color = SleepUnlockGold, fontSize = 20.sp, fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(20.dp))
+                Text(strings.t(bodyKey), color = SleepUnlockMuted, fontSize = 16.sp, lineHeight = 24.sp)
+                Spacer(Modifier.height(20.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SleepUnlockButton(strings.t("sleep.login"), primary = true) { onUnlock(AuthStep.Login) }
+                    SleepUnlockButton(strings.t("sleep.register")) { onUnlock(AuthStep.Register) }
+                    SleepUnlockButton(strings.t("sleep.dismiss"), onClick = onDismiss)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SleepUnlockButton(label: String, primary: Boolean = false, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (primary) SleepUnlockGold else SleepUnlockSecondary,
+            contentColor = if (primary) Color(0xFF081724) else Color.White
+        ),
+        border = if (primary) null else BorderStroke(1.dp, SleepUnlockMuted)
+    ) {
+        Text(label, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun SleepGuestSession(onPlay: () -> Unit) {
+    val strings = sanctuaryStrings()
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Button(onClick = onPlay, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = SanctuaryGradientTop)) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null)
+            Spacer(Modifier.width(12.dp))
+            Text(strings.t("sleep.playSession"), fontWeight = FontWeight.Bold)
+        }
+        Text(strings.t("sleep.unlockBody"), color = SanctuaryTabInactive)
+    }
+}
+
+@Composable
+private fun SleepBackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val strings = sanctuaryStrings()
+    Surface(onClick = onBack, shape = CircleShape, color = Color(0xCC102232),
+        border = BorderStroke(1.dp, SanctuaryCardBorder), modifier = modifier.size(48.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.ArrowBack, contentDescription = strings.t("common.back"), tint = Color.White)
+        }
+    }
+}
+
+@Composable
+internal fun SleepStoryAudioPlayer(story: SleepStory, member: Boolean, onUnlock: (AuthStep) -> Unit, load: suspend (SleepStory) -> SleepStory, onDismiss: () -> Unit) {
+    val strings = sanctuaryStrings()
+    var detail by remember(story.id) { mutableStateOf<SleepStory?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    var retry by remember { mutableStateOf(0) }
+    var showUnlock by remember(story.id) { mutableStateOf(false) }
+    val unlockVisible = showUnlock && !member
+    var speed by rememberSaveable(story.id) { mutableFloatStateOf(1f) }
+    LaunchedEffect(story.id, retry, member) {
+        if (!member) { detail = null; return@LaunchedEffect }
+        failed = false
+        runCatching { load(story) }.onSuccess { detail = it }.onFailure { failed = true }
+    }
+    val current = detail ?: story
+    val audio = key(retry) {
+        rememberNarrationPlayback(if (member && current.isPlayable) current.audioUrl else "", current.title, preload = true)
+    }
+    val position = audio.position / 1000f
+    LaunchedEffect(audio, speed) { audio.setSpeed(speed) }
+    val duration = (audio.duration / 1000f).coerceAtLeast(1f)
+    val playing = audio.playing
+    val ready = audio.connected
+    fun clock(value: Float): String { val seconds = value.toInt().coerceAtLeast(0); return "%d:%02d".format(seconds / 60, seconds % 60) }
+    SanctuaryFullScreenDialog(onDismissRequest = onDismiss) {
+        val storyModifier = Modifier.fillMaxSize().testTag("sleep-detail-page")
+        Box(
+            modifier = if (unlockVisible) storyModifier.blur(6.dp) else storyModifier.leftEdgeSwipeBack(onBack = onDismiss),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            SanctuaryBackdrop()
+            Box(Modifier.widthIn(max = 760.dp).fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("sleep-transcript-scroll").padding(horizontal = 20.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Spacer(Modifier.height(48.dp)) // Keep the cover clear of the pinned Back button.
+                StableCoverImage(url = story.imageUrl, contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).aspectRatio(1.5f))
+                Text(strings.t("sleep.originalStory"), color = Color(0xFFE5C66A), fontSize = 12.sp)
+                Text(current.title, color = Color.White, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
+                if (!current.description.isNullOrBlank()) Text(current.description.orEmpty(), color = SanctuaryTabInactive)
+                if (!current.scriptureReference.isNullOrBlank()) Text(current.scriptureReference.orEmpty(), color = SanctuaryTabInactive)
+                if (!member) {
+                    SleepGuestSession(onPlay = { showUnlock = true })
+                } else if (current.isPlayable) {
+                    Column(Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.07f), RoundedCornerShape(20.dp)).padding(20.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(enabled = ready && audio.duration > 0, onClick = { audio.seek(audio.position - 15_000) }) { Text("−15", Modifier.semantics { contentDescription = strings.t("sleep.back15") }, color = Color.White) }
+                            IconButton(enabled = ready && !failed, onClick = { audio.toggle() }, modifier = Modifier.size(68.dp).background(Color.White, CircleShape)) {
+                                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, strings.t(if (playing) "home.pauseAudio" else "home.playAudio"), tint = SanctuaryGradientTop)
+                            }
+                            TextButton(enabled = ready && audio.duration > 0, onClick = { audio.seek((audio.position + 15_000).coerceAtMost(audio.duration)) }) { Text("+15", Modifier.semantics { contentDescription = strings.t("sleep.forward15") }, color = Color.White) }
+                        }
+                        Slider(value = position.coerceIn(0f,duration), valueRange = 0f..duration, enabled = ready && audio.duration > 0, onValueChange = { audio.seek((it * 1000).toLong()) }, modifier = Modifier.semantics { contentDescription = strings.t("sleep.progress") })
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(clock(position), color = SanctuaryTabInactive); Text(clock(duration), color = SanctuaryTabInactive) }
+                    }
+                } else {
+                    Text(strings.t("home.comingSoon"), color = Color(0xFFE5C66A), fontWeight = FontWeight.Bold)
+                    Text(strings.t("sleep.audioPending"), color = SanctuaryTabInactive)
+                }
+                if (failed || audio.failed) TextButton(onClick = { retry++ }) { Text(strings.t("sleep.retry"), color = Color.White) }
+                if (member && detail == null && !failed) CircularProgressIndicator()
+                if (member && !detail?.transcript.isNullOrBlank()) {
+                    val title = strings.t(if (current.kind == "scripture") "sleep.scriptureText" else "sleep.storyText")
+                    val suffix = if (current.transcriptLanguage == "en" && strings.language.code != "en") " · " + strings.t("sleep.englishLabel") else ""
+                    Text(title + suffix, Modifier.semantics { heading() }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(detail?.transcript.orEmpty(), color = Color.White, lineHeight = 28.sp)
+                }
+            }
+            SleepBackButton(onDismiss, Modifier.align(Alignment.TopStart).padding(top = 12.dp, start = 18.dp))
+            if (member && current.isPlayable) {
+                Box(Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 18.dp)) {
+                    NarrationSpeedMenu(strings.language.code, speed) { speed = it }
+                }
+            }
+            }
+        }
+        if (unlockVisible) {
+            AccountUnlockDialog(
+                onUnlock = { step -> showUnlock = false; onUnlock(step) },
+                onDismiss = { showUnlock = false }
+            )
+        }
+    }
+}
+
+@Composable
+private fun FeaturedSaintSlide(saint: SaintSummary, onOpen: () -> Unit) {
+    val l10n = sanctuaryStrings()
+    BoxWithConstraints(Modifier.fillMaxSize().clickable(role = Role.Button,
+        onClickLabel = l10n.t("common.openDetails"), onClick = onOpen)) {
+        val side = minOf(maxWidth - 24.dp, maxHeight * 0.72f)
+        Box(Modifier.align(Alignment.TopCenter).size(side).graphicsLayer {
+            compositingStrategy = CompositingStrategy.Offscreen
+        }.drawWithContent {
+            drawContent()
+            drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.08f to Color.White,
+                0.8f to Color.White, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+            drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.04f to Color.White,
+                0.96f to Color.White, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        }) {
+            AsyncImage(model = saint.imageUrl, contentDescription = null, contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize())
+        }
+        Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Color(0xFF081724),
+                    modifier = Modifier.size(60.dp).background(Color.White, CircleShape).padding(18.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            FeaturedSaintBadge()
+            Text(saint.name, color = Color.White, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold)
+            Text(l10n.t("common.openDetails"), color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp)
+        }
+    }
+}
+
+@Composable
+private fun FeaturedSaintBadge(modifier: Modifier = Modifier) {
+    val gold = Color(0xFFE5C66A)
+    Row(modifier.background(gold.copy(alpha = 0.08f), RoundedCornerShape(5.dp))
+        .border(1.dp, gold.copy(alpha = 0.6f), RoundedCornerShape(5.dp))
+        .padding(horizontal = 9.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Star, contentDescription = null, tint = gold, modifier = Modifier.size(12.dp))
+        Text(sanctuaryStrings().t("home.featuredSaint"), color = gold, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
