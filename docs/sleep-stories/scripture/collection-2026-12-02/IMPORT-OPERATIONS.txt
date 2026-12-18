@@ -1,0 +1,30 @@
+DEV IMPORT OPERATION — DECEMBER 2, 2026
+
+The user approved adding seven Scripture readings to DEV as drafts. The user clarified
+that the full library scope is ten Scripture readings and three original stories.
+
+The existing DEV database is private. The import used a separate, temporary Fargate
+job in the existing DEV API subnets and security group; no database networking,
+security-group rules, API service, production resources, or user-owned state changed.
+
+Before writing, the job validated all seven IDs, slugs, transcript hashes, cover
+hashes and cover sizes. It refused existing conflicting records. It inserted the
+seven covers and seven draft records in one transaction with fourteen audit records.
+It verified content and cover hashes before commit and read them back after commit.
+No old rows were updated or deleted. Audio was left null for the seven new entries.
+
+The importer is deliberately DEV-only. It is NOT the production promotion system.
+Source: scripts/admin/SeedSleepScriptureDev.java and seed-sleep-scripture-dev.py.
+Workflow: prepare -> validate -> apply -> cleanup, using a private temporary state
+file. Validation makes no content writes; apply is explicit. Repeating validation
+on the completed import checks existing rows rather than inserting duplicates.
+Partial/conflicting existing imports are refused rather than overwritten.
+
+Database credentials came from the existing DEV ECS secret binding and were never
+printed or embedded in the artifact. TLS used AWS's RDS CA with verify-full.
+The temporary artifact used private, encrypted deployment storage and an expiring
+URL. Cleanup deactivates the temporary task definition and deletes the artifact.
+Verification receipts retain task identifiers and content hashes, not credentials.
+
+See PRODUCTION-HANDOFF.txt for the separate content-only production process and the
+current absence of an automated Admin DEV-to-PROD promotion feature.

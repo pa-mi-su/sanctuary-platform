@@ -13,6 +13,8 @@ server:
   port: ${SANCTUARY_API_PORT:8080}
 
 sanctuary:
+  media:
+    public-base-url: ${SANCTUARY_MEDIA_PUBLIC_BASE_URL:https://dev-api.mydailysanctuary.com}
   push:
     site-url: https://dev.mydailysanctuary.com
   web:
@@ -30,3 +32,6 @@ sanctuary:
       secure: ${SANCTUARY_AUTH_COOKIE_SECURE:true}
       same-site: ${SANCTUARY_AUTH_COOKIE_SAME_SITE:None}
       refresh-max-age-days: ${SANCTUARY_AUTH_COOKIE_REFRESH_MAX_AGE_DAYS:30}
+
+# Only DEV can perform the one-time legacy-library copy.
+sanctuary.shared-content.initialize-enabled: true

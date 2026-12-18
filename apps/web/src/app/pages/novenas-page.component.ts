@@ -1,14 +1,16 @@
+import { CalendarDayFeatureComponent } from './calendar-day-feature.component';
 import { Component, input, output } from '@angular/core';
+import { DevotionalArtworkComponent } from './devotional-artwork.component';
 import { NovenaSummary } from '../core/api/sanctuary-api.service';
 
 type CalendarView = 'day' | 'week' | 'month';
 type NovenasMode = 'calendar' | 'list';
-type SeasonKey = 'ADVENT' | 'CHRISTMAS' | 'LENT' | 'EASTER' | 'ORDINARY';
 type AppLanguage = 'en' | 'es' | 'pl';
 
 @Component({
   selector: 'app-novenas-page',
   standalone: true,
+  imports: [DevotionalArtworkComponent, CalendarDayFeatureComponent],
   styleUrl: './novenas-page.component.scss',
   template: `
     <section class="screen-card glass-card">
@@ -50,11 +52,6 @@ type AppLanguage = 'en' | 'es' | 'pl';
           <button class="chip" [class.active-blue]="novenasView() === 'month'" type="button" (click)="changeView.emit('month')">Month</button>
         </div>
 
-        <div class="season-legend">
-          @for (item of seasonLegend(); track item.key) {
-            <span class="season-pill" [attr.data-season]="item.key">{{ item.label }}</span>
-          }
-        </div>
 
         @if (novenasView() !== 'day') {
           <div class="calendar-headings">
@@ -67,7 +64,6 @@ type AppLanguage = 'en' | 'es' | 'pl';
           @for (day of calendarDays(); track day.date ?? $index) {
             <button
               class="calendar-day calendar-button"
-              [attr.data-season]="day.seasonKey"
               [class.empty]="!day.date"
               [class.selected]="day.date === selectedDate()"
               [class.today]="day.date === todayDate()"
@@ -115,17 +111,21 @@ type AppLanguage = 'en' | 'es' | 'pl';
           </div>
         }
       } @else {
-        @if (selectedNovenaHeadline()) {
-          <button class="saint-highlight novena-highlight glass-subtle content-button" type="button" [attr.data-season]="selectedSeasonKey()" (click)="openNovena.emit(selectedNovenaHeadline()!)">
-            <div class="saint-date">
-              <strong>{{ selectedDateDayNumber() }}</strong>
-              <span>{{ selectedNovenaHeadline()!.title }}</span>
-            </div>
-            <div class="saint-photo" [style.background-image]="selectedNovenaImageStyle()"></div>
-            <div class="saint-action">↗</div>
-          </button>
+        @if (selectedNovenaHeadline(); as item) {
+          @if (novenasView() === 'day') {
+            <app-calendar-day-feature class="devotional-feature day-feature"
+              [title]="item.title" [imageUrl]="item.imageUrl"
+              [actionLabel]="t('Open details', 'Ver detalles', 'Zobacz szczegóły')"
+              (shift)="shiftDate.emit($event)" (openDetails)="openNovena.emit(item)" />
+          } @else {
+            <button class="devotional-feature" type="button" (click)="openNovena.emit(item)">
+              <app-devotional-artwork [src]="item.imageUrl" />
+              <strong>{{ item.title }}</strong>
+              <span>{{ t('Open details', 'Ver detalles', 'Zobacz szczegóły') }} ↗</span>
+            </button>
+          }
         } @else {
-          <article class="saint-highlight novena-highlight novena-empty-highlight glass-subtle" [attr.data-season]="selectedSeasonKey()">
+          <article class="saint-highlight novena-highlight novena-empty-highlight glass-subtle">
             <div class="saint-date">
               <strong>{{ selectedDateDayNumber() }}</strong>
               <span>{{ noNovenasCopy() }}</span>
@@ -208,8 +208,7 @@ export class NovenasPageComponent {
   readonly novenasCountLabel = input.required<string>();
   readonly novenasView = input.required<CalendarView>();
   readonly weekdayLabels = input.required<string[]>();
-  readonly calendarDays = input.required<Array<{ date: string | null; dayNumber: number | null; label: string; seasonKey?: SeasonKey | null }>>();
-  readonly seasonLegend = input.required<Array<{ key: SeasonKey; label: string }>>();
+  readonly calendarDays = input.required<Array<{ date: string | null; dayNumber: number | null; label: string }>>();
   readonly novenasLoadFailed = input<boolean>(false);
   readonly apiErrorCopy = input.required<string>();
   readonly intentionsResultsLabel = input.required<string>();
@@ -227,8 +226,6 @@ export class NovenasPageComponent {
   readonly todayPrimaryNovenaInput = input<NovenaSummary | null>(null, { alias: 'todayPrimaryNovena' });
   readonly selectedPrimaryNovenaInput = input<NovenaSummary | null>(null, { alias: 'selectedPrimaryNovena' });
   readonly selectedNovenaHeadline = input<NovenaSummary | null>(null);
-  readonly selectedNovenaImageStyle = input<string | null>(null);
-  readonly selectedSeasonKey = input<SeasonKey | null>(null);
 
   readonly goHome = output<void>();
   readonly shiftDate = output<-1 | 1>();

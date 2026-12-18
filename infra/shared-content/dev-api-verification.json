@@ -1,0 +1,291 @@
+{
+  "records": [
+    {
+      "id": "scripture-evening-peace",
+      "slug": "an-evening-prayer-of-trust",
+      "title": "An Evening Prayer of Trust",
+      "kind": "scripture",
+      "scriptureReference": "Psalm 4:2\u201310 (Douay\u2013Rheims numbering)",
+      "bibleTranslation": "Douay\u2013Rheims, Challoner revision",
+      "description": "An evening psalm that brings distress before God and ends in hope and rest.",
+      "availability": "published",
+      "transcriptSha256": "d12c53f98353476c3ae5e30cf09102a366e3c1430bb5773518fe471257772fe3",
+      "lang": "en"
+    },
+    {
+      "id": "scripture-good-shepherd",
+      "slug": "the-good-shepherd",
+      "title": "The Good Shepherd",
+      "kind": "scripture",
+      "scriptureReference": "Psalm 22:1\u20136 (23 in modern numbering)",
+      "bibleTranslation": "Douay\u2013Rheims, Challoner revision",
+      "description": "The psalm of the Good Shepherd, with a brief opening and closing prayer.",
+      "availability": "published",
+      "transcriptSha256": "459e0f86ac9f4922ad3f81ba859ba3d94dcbd99f5337bbcdaef482ff0de60b96",
+      "lang": "en"
+    },
+    {
+      "id": "scripture-rest-in-christ",
+      "slug": "rest-in-christ",
+      "title": "Rest in Christ",
+      "kind": "scripture",
+      "scriptureReference": "Matthew 11:28\u201330",
+      "bibleTranslation": "Douay\u2013Rheims, Challoner revision",
+      "description": "Hear the invitation of Jesus to those who labour and are burdened.",
+      "availability": "published",
+      "transcriptSha256": "e6a3b8b7ad1be77933b2a5bc7d17e768236d4323843c1448f853fc78c647541a",
+      "lang": "en"
+    },
+    {
+      "id": "sleep-peaceful-night",
+      "slug": "the-garden-after-evening-prayer",
+      "title": "The Garden After Evening Prayer",
+      "kind": "story",
+      "scriptureReference": "",
+      "bibleTranslation": "",
+      "description": "A peaceful walk through a monastery garden, ending with a prayer of trust.",
+      "availability": "coming_soon",
+      "transcriptSha256": "9c774a5e79998bcbec801a3a7999a1b4ecf0f935bd1a6e79419b6a8b0aa3648c",
+      "lang": "en"
+    },
+    {
+      "id": "sleep-quiet-with-god",
+      "slug": "a-room-in-bethlehem",
+      "title": "A Room in Bethlehem",
+      "kind": "story",
+      "scriptureReference": "",
+      "bibleTranslation": "",
+      "description": "An original story of hospitality, lamplight, and a simple room prepared for travelers.",
+      "availability": "coming_soon",
+      "transcriptSha256": "9d3ddcd77dbf530c5491cc57f534d133a527821a09b535a3bc2fe658778fdacb",
+      "lang": "en"
+    },
+    {
+      "id": "sleep-rest-in-hope",
+      "slug": "the-lantern-keeper-of-galilee",
+      "title": "The Lantern Keeper of Galilee",
+      "kind": "story",
+      "scriptureReference": "",
+      "bibleTranslation": "",
+      "description": "Follow a fisherman tending the evening lamps beside the quiet Sea of Galilee.",
+      "availability": "coming_soon",
+      "transcriptSha256": "810dd21f8c9b82d7401395bd5b19483ec3f32c6f89fc1362deffefe0258732a4",
+      "lang": "en"
+    },
+    {
+      "id": "scripture-evening-peace",
+      "slug": "an-evening-prayer-of-trust",
+      "title": "An Evening Prayer of Trust",
+      "kind": "scripture",
+      "scriptureReference": "Psalm 4:2\u201310 (Douay\u2013Rheims numbering)",
+      "bibleTranslation": "Douay\u2013Rheims, Challoner revision",
+      "description": "An evening psalm that brings distress before God and ends in hope and rest.",
+      "availability": "published",
+      "transcriptSha256": "d12c53f98353476c3ae5e30cf09102a366e3c1430bb5773518fe471257772fe3",
+      "lang": "es"
+    },
+    {
+      "id": "scripture-good-shepherd",
+      "slug": "the-good-shepherd",
+      "title": "The Good Shepherd",
+      "kind": "scripture",
+      "scriptureReference": "Psalm 22:1\u20136 (23 in modern numbering)",
+      "bibleTranslation": "Douay\u2013Rheims, Challoner revision",
+      "description": "The psalm of the Good Shepherd, with a brief opening and closing prayer.",
+      "availability": "published",
+      "transcriptSha256": "459e0f86ac9f4922ad3f81ba859ba3d94dcbd99f5337bbcdaef482ff0de60b96",
+      "lang": "es"
+    },
+    {
+      "id": "scripture-rest-in-christ",
+      "slug": "rest-in-christ",
+      "title": "Rest in Christ",
+      "kind": "scripture",
+      "scriptureReference": "Matthew 11:28\u201330",
+      "bibleTranslation": "Douay\u2013Rheims, Challoner revision",
+      "description": "Hear the invitation of Jesus to those who labour and are burdened.",
+      "availability": "published",
+      "transcriptSha256": "e6a3b8b7ad1be77933b2a5bc7d17e768236d4323843c1448f853fc78c647541a",
+      "lang": "es"
+    },
+    {
+      "id": "sleep-peaceful-night",
+      "slug": "the-garden-after-evening-prayer",
+      "title": "The Garden After Evening Prayer",
+      "kind": "story",
+      "scriptureReference": "",
+      "bibleTranslation": "",
+      "description": "A peaceful walk through a monastery garden, ending with a prayer of trust.",
+      "availability": "coming_soon",
+      "transcriptSha256": "9c774a5e79998bcbec801a3a7999a1b4ecf0f935bd1a6e79419b6a8b0aa3648c",
+      "lang": "es"
+    },
+    {
+      "id": "sleep-quiet-with-god",
+      "slug": "a-room-in-bethlehem",
+      "title": "A Room in Bethlehem",
+      "kind": "story",
+      "scriptureReference": "",
+      "bibleTranslation": "",
+      "description": "An original story of hospitality, lamplight, and a simple room prepared for travelers.",
+      "availability": "coming_soon",
+      "transcriptSha256": "9d3ddcd77dbf530c5491cc57f534d133a527821a09b535a3bc2fe658778fdacb",
+      "lang": "es"
+    },
+    {
+      "id": "sleep-rest-in-hope",
+      "slug": "the-lantern-keeper-of-galilee",
+      "title": "The Lantern Keeper of Galilee",
+      "kind": "story",
+      "scriptureReference": "",
+      "bibleTranslation": "",
+      "description": "Follow a fisherman tending the evening lamps beside the quiet Sea of Galilee.",
+      "availability": "coming_soon",
+      "transcriptSha256": "810dd21f8c9b82d7401395bd5b19483ec3f32c6f89fc1362deffefe0258732a4",
+      "lang": "es"
+    },
+    {
+      "id": "scripture-evening-peace",
+      "slug": "an-evening-prayer-of-trust",
+      "title": "An Evening Prayer of Trust",
+      "kind": "scripture",
+      "scriptureReference": "Psalm 4:2\u201310 (Douay\u2013Rheims numbering)",
+      "bibleTranslation": "Douay\u2013Rheims, Challoner revision",
+      "description": "An evening psalm that brings distress before God and ends in hope and rest.",
+      "availability": "published",
+      "transcriptSha256": "d12c53f98353476c3ae5e30cf09102a366e3c1430bb5773518fe471257772fe3",
+      "lang": "pl"
+    },
+    {
+      "id": "scripture-good-shepherd",
+      "slug": "the-good-shepherd",
+      "title": "The Good Shepherd",
+      "kind": "scripture",
+      "scriptureReference": "Psalm 22:1\u20136 (23 in modern numbering)",
+      "bibleTranslation": "Douay\u2013Rheims, Challoner revision",
+      "description": "The psalm of the Good Shepherd, with a brief opening and closing prayer.",
+      "availability": "published",
+      "transcriptSha256": "459e0f86ac9f4922ad3f81ba859ba3d94dcbd99f5337bbcdaef482ff0de60b96",
+      "lang": "pl"
+    },
+    {
+      "id": "scripture-rest-in-christ",
+      "slug": "rest-in-christ",
+      "title": "Rest in Christ",
+      "kind": "scripture",
+      "scriptureReference": "Matthew 11:28\u201330",
+      "bibleTranslation": "Douay\u2013Rheims, Challoner revision",
+      "description": "Hear the invitation of Jesus to those who labour and are burdened.",
+      "availability": "published",
+      "transcriptSha256": "e6a3b8b7ad1be77933b2a5bc7d17e768236d4323843c1448f853fc78c647541a",
+      "lang": "pl"
+    },
+    {
+      "id": "sleep-peaceful-night",
+      "slug": "the-garden-after-evening-prayer",
+      "title": "The Garden After Evening Prayer",
+      "kind": "story",
+      "scriptureReference": "",
+      "bibleTranslation": "",
+      "description": "A peaceful walk through a monastery garden, ending with a prayer of trust.",
+      "availability": "coming_soon",
+      "transcriptSha256": "9c774a5e79998bcbec801a3a7999a1b4ecf0f935bd1a6e79419b6a8b0aa3648c",
+      "lang": "pl"
+    },
+    {
+      "id": "sleep-quiet-with-god",
+      "slug": "a-room-in-bethlehem",
+      "title": "A Room in Bethlehem",
+      "kind": "story",
+      "scriptureReference": "",
+      "bibleTranslation": "",
+      "description": "An original story of hospitality, lamplight, and a simple room prepared for travelers.",
+      "availability": "coming_soon",
+      "transcriptSha256": "9d3ddcd77dbf530c5491cc57f534d133a527821a09b535a3bc2fe658778fdacb",
+      "lang": "pl"
+    },
+    {
+      "id": "sleep-rest-in-hope",
+      "slug": "the-lantern-keeper-of-galilee",
+      "title": "The Lantern Keeper of Galilee",
+      "kind": "story",
+      "scriptureReference": "",
+      "bibleTranslation": "",
+      "description": "Follow a fisherman tending the evening lamps beside the quiet Sea of Galilee.",
+      "availability": "coming_soon",
+      "transcriptSha256": "810dd21f8c9b82d7401395bd5b19483ec3f32c6f89fc1362deffefe0258732a4",
+      "lang": "pl"
+    }
+  ],
+  "media": [
+    {
+      "id": "scripture-evening-peace",
+      "coverSha256": "da37f650b53b5c8e6880c3f89cc0d640eba5e47c793e6011a899a5660cb94151",
+      "availability": "published",
+      "audioSha256": "817a7313dd53baf5d4d66b32e5a29149e86cddf41f6f441dadbc9b82d66d61dc",
+      "audioBytes": 630576,
+      "rangeSupported": true,
+      "decode": {
+        "seconds": 105.1,
+        "sampleRate": 24000,
+        "channels": 1,
+        "peak": 23297,
+        "rms": 2932.2,
+        "appleDecode": true
+      }
+    },
+    {
+      "id": "scripture-good-shepherd",
+      "coverSha256": "35f434a81aea27e872b7b9191f949919405eeaff8d133aabbdb76e8ab2251119",
+      "availability": "published",
+      "audioSha256": "e4956bc9d21b8916efef9d3893dcaa64cf0bc2ea340cf85b2643e08c37c41e7b",
+      "audioBytes": 774144,
+      "rangeSupported": true,
+      "decode": {
+        "seconds": 96.77,
+        "sampleRate": 24000,
+        "channels": 1,
+        "peak": 23155,
+        "rms": 3577.86,
+        "appleDecode": true
+      }
+    },
+    {
+      "id": "scripture-rest-in-christ",
+      "coverSha256": "f13d8058643a24e947cb3eeac7dba2746ff624246dfc279b86725a4a13203088",
+      "availability": "published",
+      "audioSha256": "822faa81196749a9de244e17e8a52a4cb7cf8e891efe950ee087323eca0a45dd",
+      "audioBytes": 447984,
+      "rangeSupported": true,
+      "decode": {
+        "seconds": 74.66,
+        "sampleRate": 24000,
+        "channels": 1,
+        "peak": 27274,
+        "rms": 3083.46,
+        "appleDecode": true
+      }
+    },
+    {
+      "id": "sleep-peaceful-night",
+      "coverSha256": "76c03d0e7b1e519fd36ba9bb4c8f5049f28a8aa105daa109c8f3d6fbf5a4ca6e",
+      "availability": "coming_soon"
+    },
+    {
+      "id": "sleep-quiet-with-god",
+      "coverSha256": "d751b0e83879e893da00b8f964044f2e436820149de58fa2c7fa5dff17f1b6b0",
+      "availability": "coming_soon"
+    },
+    {
+      "id": "sleep-rest-in-hope",
+      "coverSha256": "ad3cfe6213e1c64ec41e451858fae816afe042097723352965bf45c82aae96b6",
+      "availability": "coming_soon"
+    }
+  ],
+  "anonymousMemberGate": true,
+  "publicPreviewProtected": true,
+  "stableCovers": true,
+  "stage": "dev",
+  "verifiedAt": "2026-12-02T21:56:29Z",
+  "matchesBeforeCutover": true
+}

@@ -14,6 +14,7 @@ import app.sanctuary.android.data.PrayerSummary
 import app.sanctuary.android.data.ReminderConfig
 import app.sanctuary.android.data.SaintDateGroup
 import app.sanctuary.android.data.SaintDetail
+import app.sanctuary.android.data.SleepStory
 import app.sanctuary.android.data.SaintSummary
 import app.sanctuary.android.data.SanctuaryApiFactory
 import app.sanctuary.android.data.SearchTerm
@@ -87,7 +88,8 @@ data class TermSearchUiState(
     val saints: List<SaintSummary> = emptyList(),
     val isLoading: Boolean = false,
     val query: String = "",
-    val error: String? = null
+    val error: String? = null,
+    val loadedQuery: String? = null
 )
 
 data class ContentDetailUiState<T>(
@@ -100,6 +102,7 @@ data class NovenaProgressUiState(
     val commitments: List<UserNovenaCommitment> = emptyList(),
     val favorites: List<UserFavorite> = emptyList(),
     val pendingNovenaStarts: Set<String> = emptySet(),
+    val pendingNovenaStops: Set<String> = emptySet(),
     val pendingNovenaCompletions: Set<String> = emptySet(),
     val saintNames: Map<String, String> = emptyMap(),
     val saintSlugs: Map<String, String> = emptyMap(),
@@ -107,6 +110,9 @@ data class NovenaProgressUiState(
     val novenaDurations: Map<String, Int> = emptyMap(),
     val prayerTitles: Map<String, String> = emptyMap(),
     val prayerSlugs: Map<String, String> = emptyMap(),
+    val novenaImages: Map<String, String> = emptyMap(),
+    val saintImages: Map<String, String> = emptyMap(),
+    val prayerImages: Map<String, String> = emptyMap(),
     val isLoading: Boolean = false,
     val error: String? = null
 )
@@ -181,6 +187,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _saints = MutableStateFlow(ContentListUiState<SaintSummary>())
     val saints: StateFlow<ContentListUiState<SaintSummary>> = _saints.asStateFlow()
+    private val _sleepStories = MutableStateFlow<List<SleepStory>>(emptyList())
+    val sleepStories: StateFlow<List<SleepStory>> = _sleepStories.asStateFlow()
+    private val _sleepScripture = MutableStateFlow<List<SleepStory>>(emptyList())
+    val sleepScripture: StateFlow<List<SleepStory>> = _sleepScripture.asStateFlow()
+    private var featuredSaintCatalog = emptyList<SaintSummary>()
+    private val _featuredSaint = MutableStateFlow<SaintSummary?>(null)
+    val featuredSaint: StateFlow<SaintSummary?> = _featuredSaint.asStateFlow()
 
     private val _novenas = MutableStateFlow(ContentListUiState<NovenaSummary>())
     val novenas: StateFlow<ContentListUiState<NovenaSummary>> = _novenas.asStateFlow()
@@ -189,6 +202,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val intentionTerms: StateFlow<TermSearchUiState> = _intentionTerms.asStateFlow()
 
     private val _patronageTerms = MutableStateFlow(TermSearchUiState())
+    private val intentionRequests = TermSearchRequests(viewModelScope, _intentionTerms, repository::searchIntentionTerms)
+    private val patronageRequests = TermSearchRequests(viewModelScope, _patronageTerms, repository::searchPatronageTerms)
     val patronageTerms: StateFlow<TermSearchUiState> = _patronageTerms.asStateFlow()
 
     private val _prayers = MutableStateFlow(ContentListUiState<PrayerSummary>())
@@ -310,19 +325,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!beginAuthRequest()) return
         val generation = accountFormGeneration
         accountFormJob = viewModelScope.launch {
-            var confirmationMessage: String? = null
             runCatching {
-                val confirmation = withTimeoutOrNull(15_000) {
-                    repository.confirm(email = email, code = code)
-                } ?: throw IllegalStateException(l10n().t("status.confirmTimeout"))
-                confirmationMessage = confirmation.message
-
-                if (!password.isNullOrEmpty()) {
-                    withTimeoutOrNull(15_000) {
-                        repository.login(email, password)
-                    } ?: throw IllegalStateException(l10n().t("status.loginTimeout"))
-                } else {
-                    null
+                // The verification code is consumed. A failed optional sign-in must
+                // return to login, not send the user back to that same code.
+                confirmThenTrySignIn(confirm = {
+                    withTimeoutOrNull(15_000) { repository.confirm(email = email, code = code) }
+                        ?: throw IllegalStateException(l10n().t("status.confirmTimeout"))
+                }) {
+                    if (password.isNullOrEmpty()) null
+                    else withTimeoutOrNull(15_000) { repository.login(email, password) }
                 }
             }.onSuccess { loginResult ->
                 if (generation != accountFormGeneration) return@onSuccess
@@ -332,7 +343,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _session.value = _session.value.copy(
                         status = SessionStatus.SignedOut,
                         pendingConfirmationEmail = email,
-                        message = confirmationMessage,
+                        message = l10n().t("auth.confirmedSignIn"),
                         isErrorMessage = false
                     )
                 }
@@ -491,6 +502,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun logout() {
+        sleepLibraryJob?.cancel(); sleepLibraryRefresh.clear(); _sleepStories.value = emptyList(); _sleepScripture.value = emptyList()
         repository.logout()
         cancelAccountReminders()
         _session.value = SessionUiState(status = SessionStatus.SignedOut, isSavingReminderPreferences = false)
@@ -654,11 +666,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateIntentionTermQuery(query: String) {
-        _intentionTerms.update { it.copy(query = query, selectedTerm = null, novenas = emptyList(), saints = emptyList()) }
+        if (_intentionTerms.value.query == query) return
+        _intentionTerms.update { it.copy(query = query, selectedTerm = null, novenas = emptyList(), saints = emptyList(), isLoading = false, error = null) }
+        intentionRequests.load(debounce = true)
     }
 
     fun updatePatronageTermQuery(query: String) {
-        _patronageTerms.update { it.copy(query = query, selectedTerm = null, novenas = emptyList(), saints = emptyList()) }
+        if (_patronageTerms.value.query == query) return
+        _patronageTerms.update { it.copy(query = query, selectedTerm = null, novenas = emptyList(), saints = emptyList(), isLoading = false, error = null) }
+        patronageRequests.load(debounce = true)
+    }
+
+    fun refreshDailyFeaturedSaint(items: List<SaintSummary> = featuredSaintCatalog) {
+        if (items.isEmpty()) return
+        featuredSaintCatalog = items
+        val preferences = getApplication<Application>().getSharedPreferences("featured-saint", android.content.Context.MODE_PRIVATE)
+        val today = java.time.LocalDate.now().toString()
+        val selected = selectDailyFeaturedSaint(items, today, preferences.getString("day", null), preferences.getString("id", null))
+        _featuredSaint.value = selected
+        if (selected != null) {
+            val cached = org.json.JSONObject().put("id", selected.id).put("slug", selected.slug)
+                .put("name", selected.name).put("imageURL", selected.imageUrl).toString()
+            preferences.edit().putString("day", today).putString("id", selected.id).putString("cached", cached).apply()
+        }
     }
 
     fun loadSaints() {
@@ -671,6 +701,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             runCatching {
                 repository.listSaints("")
             }.onSuccess { items ->
+                refreshDailyFeaturedSaint(items)
                 _saints.value = _saints.value.copy(allItems = items, isLoading = false, error = null)
                 filterSaints()
             }.onFailure { failure ->
@@ -734,40 +765,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadIntentionTerms() {
-        viewModelScope.launch {
-            _intentionTerms.update { it.copy(isLoading = true, error = null) }
-            runCatching {
-                repository.searchIntentionTerms(_intentionTerms.value.query)
-            }.onSuccess { terms ->
-                _intentionTerms.update { it.copy(terms = terms, isLoading = false, error = null) }
-            }.onFailure { failure ->
-                _intentionTerms.update { it.copy(isLoading = false, error = failure.message) }
-            }
-        }
+        intentionRequests.load()
     }
 
     fun loadPatronageTerms() {
-        viewModelScope.launch {
-            _patronageTerms.update { it.copy(isLoading = true, error = null) }
-            runCatching {
-                repository.searchPatronageTerms(_patronageTerms.value.query)
-            }.onSuccess { terms ->
-                _patronageTerms.update { it.copy(terms = terms, isLoading = false, error = null) }
-            }.onFailure { failure ->
-                _patronageTerms.update { it.copy(isLoading = false, error = failure.message) }
-            }
-        }
+        patronageRequests.load()
     }
 
     fun clearSelectedIntentionTerm() {
+        val previous = _intentionTerms.value
         _intentionTerms.update { it.copy(selectedTerm = null, novenas = emptyList(), saints = emptyList()) }
+        // A term may have been opened while its query debounce was pending.
+        if (previous.selectedTerm != null && previous.loadedQuery != previous.query) intentionRequests.load()
     }
 
     fun clearSelectedPatronageTerm() {
+        val previous = _patronageTerms.value
         _patronageTerms.update { it.copy(selectedTerm = null, novenas = emptyList(), saints = emptyList()) }
+        // A term may have been opened while its query debounce was pending.
+        if (previous.selectedTerm != null && previous.loadedQuery != previous.query) patronageRequests.load()
     }
 
     fun selectIntentionTerm(term: SearchTerm, onSingleNovena: (String) -> Unit) {
+        intentionRequests.cancel()
         viewModelScope.launch {
             _intentionTerms.update { it.copy(selectedTerm = term, isLoading = true, error = null, novenas = emptyList()) }
             runCatching {
@@ -786,6 +806,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectPatronageTerm(term: SearchTerm, onSingleSaint: (String) -> Unit) {
+        patronageRequests.cancel()
         viewModelScope.launch {
             _patronageTerms.update { it.copy(selectedTerm = term, isLoading = true, error = null, saints = emptyList()) }
             runCatching {
@@ -966,7 +987,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 commitments = commitments,
                                 favorites = favorites,
                                 pendingNovenaStarts = existing.pendingNovenaStarts,
+                                pendingNovenaStops = existing.pendingNovenaStops,
                                 pendingNovenaCompletions = existing.pendingNovenaCompletions,
+                                novenaImages = existing.novenaImages + novenaDetails.mapNotNull { (id, detail) -> detail?.imageUrl?.let { id to it } }.toMap(),
+                                saintImages = existing.saintImages + saintIds.mapNotNull { id -> (saintDetails[id]?.imageUrl ?: saintSummaries[id]?.imageUrl)?.let { id to it } }.toMap(),
+                                prayerImages = existing.prayerImages + prayerDetails.mapNotNull { (id, detail) -> detail?.imageUrl?.let { id to it } }.toMap(),
                                 saintNames = existing.saintNames + saintNames,
                                 saintSlugs = existing.saintSlugs + saintSlugs,
                                 novenaTitles = existing.novenaTitles + novenaDetails.mapNotNull { (id, detail) -> detail?.let { id to it.title } }.toMap(),
@@ -981,7 +1006,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 commitments = commitments,
                                 favorites = existing.favorites,
                                 pendingNovenaStarts = existing.pendingNovenaStarts,
+                                pendingNovenaStops = existing.pendingNovenaStops,
                                 pendingNovenaCompletions = existing.pendingNovenaCompletions,
+                                novenaImages = existing.novenaImages,
+                                saintImages = existing.saintImages,
+                                prayerImages = existing.prayerImages,
                                 saintNames = existing.saintNames,
                                 saintSlugs = existing.saintSlugs,
                                 novenaTitles = existing.novenaTitles,
@@ -993,21 +1022,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             )
                         }
                 }.onFailure { failure ->
-                    val existing = _novenaProgress.value
-                    _novenaProgress.value = NovenaProgressUiState(
-                        commitments = existing.commitments,
-                        favorites = existing.favorites,
-                        pendingNovenaStarts = existing.pendingNovenaStarts,
-                                pendingNovenaCompletions = existing.pendingNovenaCompletions,
-                        saintNames = existing.saintNames,
-                        saintSlugs = existing.saintSlugs,
-                        novenaTitles = existing.novenaTitles,
-                        novenaDurations = existing.novenaDurations,
-                        prayerTitles = existing.prayerTitles,
-                        prayerSlugs = existing.prayerSlugs,
-                        isLoading = false,
-                        error = failure.message
-                    )
+                    _novenaProgress.update { it.copy(isLoading = false, error = failure.message) }
                 }
         }
     }
@@ -1088,30 +1103,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         progressRevision++
         val previousProgress = _novenaProgress.value
         val previousProfile = _session.value.profile
+        val owner = _session.value.profile?.userId
         val hadActiveCommitment = previousProgress.commitments.any {
             it.novenaId == novenaId && it.status == CommitmentStatus.Active
         }
 
-        _novenaProgress.update { progress ->
-            progress.copy(
-                commitments = progress.commitments.filterNot {
-                    it.novenaId == novenaId && it.status == CommitmentStatus.Active
-                },
-                error = null
-            )
-        }
-        if (hadActiveCommitment) {
-            updateActiveNovenaCount(-1)
-        }
+        _novenaProgress.update { it.copy(pendingNovenaStops = it.pendingNovenaStops + novenaId, error = null) }
 
         viewModelScope.launch {
             runCatching { repository.stopNovena(novenaId) }
                 .onSuccess {
                     pendingNovenaStops.remove(novenaId)
+                    if (_session.value.profile?.userId == owner) {
+                        progressRevision++
+                        _novenaProgress.update { it.copy(
+                            commitments = it.commitments.filterNot { row -> row.novenaId == novenaId },
+                            pendingNovenaStops = it.pendingNovenaStops - novenaId,
+                            error = null
+                        ) }
+                        if (hadActiveCommitment) updateActiveNovenaCount(-1)
+                    }
                 }.onFailure { failure ->
                     pendingNovenaStops.remove(novenaId)
-                    _novenaProgress.value = previousProgress.copy(error = failure.message)
-                    _session.update { it.copy(profile = previousProfile) }
+                    if (_session.value.profile?.userId == owner) _novenaProgress.update {
+                        it.copy(pendingNovenaStops = it.pendingNovenaStops - novenaId, error = failure.message)
+                    }
                 }
         }
     }
@@ -1132,7 +1148,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 val saved = repository.completeCurrentNovenaDay(novenaId, totalDays, current)
-                if (_session.value.profile?.userId == owner) _novenaProgress.update { it.copy(commitments = it.commitments.map { row -> if (row.novenaId == novenaId) saved else row }) }
+                if (_session.value.profile?.userId == owner) {
+                    progressRevision++
+                    _novenaProgress.update { it.copy(commitments = it.commitments.map { row -> if (row.novenaId == novenaId) saved else row }) }
+                }
             } catch (failure: Exception) {
                 if (_session.value.profile?.userId == owner) _novenaProgress.update { it.copy(commitments = it.commitments.map { row -> if (row.novenaId == novenaId) current else row }, error = failure.message) }
             } finally {
@@ -1219,7 +1238,53 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _prayerDetail.value = ContentDetailUiState()
     }
 
+    private var sleepLibraryJob: kotlinx.coroutines.Job? = null
+    private val sleepLibraryRefresh = SleepLibraryRefreshPolicy()
+    private var sleepLibraryScope: Pair<String?, String>? = null
+    fun loadSleepLibrary() {
+        val owner = _session.value.session?.email
+        val language = repository.currentLanguage()
+        val scope = owner to language
+        if (sleepLibraryScope == scope && (sleepLibraryJob?.isActive == true ||
+                !sleepLibraryRefresh.needsRefresh(owner, language, android.os.SystemClock.elapsedRealtime()))) return
+        sleepLibraryJob?.cancel()
+        if (sleepLibraryScope != scope) {
+            _sleepStories.value = emptyList(); _sleepScripture.value = emptyList()
+            sleepLibraryScope = scope
+        }
+        sleepLibraryJob = viewModelScope.launch {
+            val stories = runCatching { if (owner == null) repository.listSleepPreviews() else repository.listSleepStories() }.getOrNull()
+            if (stories != null && kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == true && owner == _session.value.session?.email && language == repository.currentLanguage()) _sleepStories.value = stories.filter { it.kind != "scripture" }
+            val scripture = runCatching { if (owner == null) repository.listSleepPreviews("scripture") else repository.listSleepStories("scripture") }.getOrNull()
+            if (scripture != null && kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == true && owner == _session.value.session?.email && language == repository.currentLanguage()) _sleepScripture.value = scripture.filter { it.kind == "scripture" }
+            if (stories != null && scripture != null && kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == true &&
+                owner == _session.value.session?.email && language == repository.currentLanguage()) {
+                sleepLibraryRefresh.loaded(owner, language, android.os.SystemClock.elapsedRealtime())
+            }
+        }
+    }
+    suspend fun sleepStoryDetail(slug: String): SleepStory = repository.sleepStoryDetail(slug)
+
     private fun loadInitialContent() {
+        if (_featuredSaint.value == null) {
+            val fallback = runCatching {
+                val data = getApplication<Application>().assets.open("featured_saints.json").bufferedReader().use { it.readText() }
+                val rows = org.json.JSONArray(data)
+                (0 until rows.length()).map { index ->
+                    val row = rows.getJSONObject(index)
+                    SaintSummary(row.getString("id"), row.getString("slug"),
+                        row.getJSONObject("nameByLocale").optString(repository.currentLanguage(), row.getString("name")),
+                        "", null, row.getString("imageURL"))
+                }
+            }.getOrDefault(emptyList())
+            val cached = runCatching {
+                val saved = getApplication<Application>().getSharedPreferences("featured-saint", android.content.Context.MODE_PRIVATE).getString("cached", null)
+                saved?.let { raw -> org.json.JSONObject(raw).let { row ->
+                    SaintSummary(row.getString("id"), row.getString("slug"), row.getString("name"), "", null, row.getString("imageURL"))
+                } }
+            }.getOrNull()
+            refreshDailyFeaturedSaint(listOfNotNull(cached) + fallback)
+        }
         loadSaints()
         loadNovenas()
         loadPrayers()

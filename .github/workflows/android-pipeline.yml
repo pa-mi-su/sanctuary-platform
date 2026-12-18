@@ -9,6 +9,8 @@ on:
       - main
     paths:
       - "apps/android/**"
+      - ".github/scripts/verify-mobile-icons.py"
+      - ".github/scripts/mobile-icon-hashes.json"
       - "!apps/android/**/*.md"
       - ".github/workflows/android-pipeline.yml"
       - ".github/scripts/test-android-token-masking.rb"
@@ -19,6 +21,8 @@ on:
       - main
     paths:
       - "apps/android/**"
+      - ".github/scripts/verify-mobile-icons.py"
+      - ".github/scripts/mobile-icon-hashes.json"
       - "!apps/android/**/*.md"
   workflow_dispatch:
 
@@ -40,6 +44,9 @@ jobs:
         uses: actions/checkout@v5
         with:
           fetch-depth: 0
+
+      - name: Verify approved mobile icons
+        run: python3 .github/scripts/verify-mobile-icons.py
 
       - name: Verify Google Play token masking
         run: ruby .github/scripts/test-android-token-masking.rb
@@ -92,6 +99,9 @@ jobs:
         uses: actions/checkout@v5
         with:
           fetch-depth: 0
+
+      - name: Verify approved mobile icons
+        run: python3 .github/scripts/verify-mobile-icons.py
 
       - name: Setup Java 21
         uses: actions/setup-java@v5
@@ -316,6 +326,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Verify approved mobile icons
+        run: python3 .github/scripts/verify-mobile-icons.py
+
       - name: Setup Java 21
         uses: actions/setup-java@v5
         with:
@@ -538,6 +551,9 @@ jobs:
         uses: actions/checkout@v5
         with:
           fetch-depth: 0
+
+      - name: Verify approved mobile icons
+        run: python3 .github/scripts/verify-mobile-icons.py
 
       - name: Setup Java 21
         uses: actions/setup-java@v5

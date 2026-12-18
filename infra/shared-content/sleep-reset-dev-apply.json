@@ -1,0 +1,8 @@
+{
+  "stage": "dev",
+  "mode": "apply",
+  "result": "RESET_RESULT stage=dev mode=applied remaining=0 removed={admin_release_media=0, admin_content_releases=0, sleep_media_tickets=84, sleep_stories=13, sleep_media_assets=11} fingerprint=d41d8cd98f00b204e9800998ecf8427e",
+  "taskArn": "arn:aws:ecs:us-east-1:160885294528:task/sanctuary-dev/f0537287a51b45a2ba14a874e9e51998",
+  "sourceTaskDefinition": "arn:aws:ecs:us-east-1:160885294528:task-definition/sanctuary-dev-sanctuary-api-dev:73",
+  "at": "2026-12-04T20:17:36Z"
+}

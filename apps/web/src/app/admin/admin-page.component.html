@@ -261,21 +261,39 @@
                   /><button [disabled]="busy()">Search</button>
                 </form>
               </div>
+              @if (entity === 'sleep-stories' && sharedSleep) {
+                <nav class="sleep-filters" aria-label="Publication status filters">
+                  @for (filter of sleepFilters; track filter[0]) {
+                    <button
+                      [class.selected]="sleepFilter === filter[0]"
+                      [attr.aria-pressed]="sleepFilter === filter[0]"
+                      [disabled]="busy()"
+                      (click)="filterSleep(filter[0])"
+                    >
+                      {{ filter[1] }} <span>{{ sleepCounts[filter[0]] || 0 }}</span>
+                    </button>
+                  }
+                </nav>
+                <p class="library-help">
+                  Open an entry to upload audio, preview it, or publish. Draft edits leave the
+                  approved version available.
+                </p>
+              }
               <div class="section-title">
                 <h2>{{ collectionTitle() }}</h2>
                 <span class="muted">Page {{ page + 1 }}</span>
               </div>
-              <div class="content-grid">
+              <div class="content-grid" [class.sleep-library]="entity === 'sleep-stories'">
                 @for (row of rows; track row['id']) {
                   <button class="content-card" (click)="edit(row)" [disabled]="busy()">
-                    @if (hasImage() || entity === 'novena-days') {
+                    @if (hasImage() || entity === 'novena-days' || entity === 'sleep-stories') {
                       <span class="thumbnail">
-                        @if (imageVisible(row['image_url'])) {
+                        @if (imageVisible(contentImage(row))) {
                           <img
-                            [src]="row['image_url']"
+                            [src]="contentImage(row)"
                             alt=""
                             loading="lazy"
-                            (error)="imageFailed(row['image_url'])"
+                            (error)="imageFailed(contentImage(row))"
                           />
                         } @else {
                           <span aria-hidden="true">✦</span>
@@ -289,8 +307,40 @@
                       @if (row['parent_title']) {
                         <span>{{ row['parent_title'] }}</span>
                       }
-                      <small>{{ rowMeta(row) }}</small></span
-                    ><span class="card-arrow" aria-hidden="true">↗</span>
+                      @if (entity === 'sleep-stories') {
+                        <small>{{
+                          'Bible story'
+                        }}</small>
+                        <span class="publication-badges">
+                          @if (sleepPublished(row)) {
+                            <span class="publication-status published">Published</span>
+                          }
+                          @if (row['live_status'] === 'coming_soon' && row['pending_changes']) {
+                            <span class="publication-status coming-soon">Coming soon</span>
+                          }
+                          @if (row['pending_changes']) {
+                            <span class="publication-status draft">Draft edits</span>
+                          } @else if (!sleepPublished(row)) {
+                            <span
+                              class="publication-status"
+                              [class.draft]="row['status'] === 'draft'"
+                              [class.coming-soon]="row['status'] === 'coming_soon'"
+                              [class.archived]="row['status'] === 'archived'"
+                              >{{ statusLabel(row['status']) }}</span
+                            >
+                          }
+                          @if (sleepAudioNeeded(row)) {
+                            <span class="audio-status needed">Audio needed</span>
+                          } @else if (row['audio_media_id']) {
+                            <span class="audio-status ready">Audio ready</span>
+                          }
+                        </span>
+                      } @else {
+                        <small>{{ rowMeta(row) }}</small>
+                      }</span
+                    ><span class="card-arrow">{{
+                      entity === 'sleep-stories' ? 'Edit →' : '↗'
+                    }}</span>
                   </button>
                 } @empty {
                   <div class="empty panel">
@@ -315,6 +365,12 @@
                   isDirty() ? 'Unpublished changes' : 'All changes saved'
                 }}</span>
               </div>
+              @if (entity === 'sleep-stories' && sleepMissingFields().length) {
+                <p class="publish-readiness" role="status">
+                  To publish, add: {{ sleepMissingFields().join(', ') }}. Save as Draft to finish
+                  later.
+                </p>
+              }
               <div class="page-heading">
                 <div>
                   <p class="eyebrow">{{ collectionTitle() }} / {{ creating ? 'NEW' : 'EDIT' }}</p>
@@ -349,6 +405,86 @@
                 <p class="muted">{{ parentNovena['title'] }} · {{ editorTitle() }}</p>
               }
               <form #contentForm="ngForm" (ngSubmit)="reviewPublish()" class="editor">
+                <!-- Shared by Stories and guided Rosaries: identical order, player and removal affordance. -->
+                <ng-template #narrationControls let-lang>
+                  <label>Upload or replace narration (MP3/M4A, up to 64 MB)<input
+                    type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,.mp3,.m4a"
+                    [disabled]="uploading() || busy()" (change)="uploadSleepMedia($event, 'audio', lang)" /></label>
+                  @if (uploading()) { <p role="status">Uploading private media…</p> }
+                  @if (values[lang ? 'audio_media_id_' + lang : 'audio_media_id']) {
+                    @if (lang) { <strong>Recording attached · {{ lang.toUpperCase() }}</strong> }
+                    @if ((lang ? rosaryPreviewUrl() : sleepPreview()?.audioUrl); as url) {
+                      <audio controls preload="metadata" [src]="url" aria-label="Narration preview" (error)="lang && rosaryPreviewFailed.set(true)"></audio>
+                    }
+                    @if (lang && rosaryPreviewFailed()) {
+                      <button type="button" class="subtle" (click)="previewRosaryAudio()">Retry recording preview</button>
+                    }
+                    <button type="button" class="subtle" (click)="lang ? removeRosaryAudio() : removeSleepAudio()">Remove recording</button>
+                  } @else {
+                    <p>{{lang ? 'Audio not attached · ' + lang.toUpperCase() : 'Audio not attached. Everything else can be saved as a members-only Coming soon preview.'}}</p>
+                  }
+                </ng-template>
+                @if (entity === 'sleep-stories') {
+                  <section class="panel sleep-admin-media">
+                    <h2>Cover & recording</h2>
+                    <p>
+                      Artwork appears in discovery. Full narration and transcripts require a member
+                      account.
+                    </p>
+                    @if (sharedSleep) {
+                      <p class="notice">
+                        One shared library for DEV and production.
+                        @if (hasPublishedSleepVersion) {
+                          The approved version stays available while you edit this draft.
+                        }
+                        Choose Published only when your changes are ready for everyone.
+                      </p>
+                    }
+                    @if (sleepPreview()?.imageUrl) {
+                      <img
+                        class="sleep-admin-cover"
+                        [src]="sleepPreview()!.imageUrl"
+                        [alt]="editorTitle()"
+                        referrerpolicy="no-referrer"
+                      />
+                    }
+                    <label
+                      >Cover artwork
+                      <select
+                        name="sleep-cover"
+                        [(ngModel)]="values['cover_key']"
+                        (ngModelChange)="refreshSleepPreview()"
+                      >
+                        <option value="">Choose a cover</option>
+                        @if (!sharedSleep) {
+                          @for (cover of sleepCovers; track cover[0]) {
+                            <option [value]="cover[0]">{{ cover[1] }}</option>
+                          }
+                        }
+                        @if (values['cover_key']?.startsWith('asset:')) {
+                          <option [value]="values['cover_key']">Uploaded cover</option>
+                        }
+                      </select>
+                    </label>
+                    <label
+                      >Upload or replace cover (JPEG/PNG, up to 5 MB)<input
+                        type="file"
+                        accept="image/jpeg,image/png"
+                        [disabled]="uploading() || busy()"
+                        (change)="uploadSleepMedia($event, 'cover')"
+                    /></label>
+                    <ng-container [ngTemplateOutlet]="narrationControls"></ng-container>
+                    <details>
+                      <summary>Preview description & transcript</summary>
+                      <h3>{{ editorTitle() }}</h3>
+                      <p>{{ values['description_' + language] || values['description_en'] }}</p>
+                      <p>{{ values['scripture_reference'] }} {{ values['bible_translation'] }}</p>
+                      <div class="sleep-admin-transcript">
+                        {{ values['transcript_' + language] || values['transcript_en'] }}
+                      </div>
+                    </details>
+                  </section>
+                }
                 @if (hasImage()) {
                   <section class="panel image-editor">
                     <div class="image-preview">
@@ -415,14 +551,30 @@
                     <h2>Details</h2>
                     <div class="field-grid">
                       @for (field of generalFields(); track field.name) {
-                        @if (field.type === 'text') {
+                        @if (entity === 'sleep-stories' && field.name === 'status') {
+                          <label
+                            >Availability
+                            <select name="sleep-story-status" [(ngModel)]="values['status']">
+                              <option value="draft">Draft — hidden from the apps</option>
+                              <option value="coming_soon">
+                                Coming soon — members can view cover and transcript
+                              </option>
+                              <option value="archived">
+                                Archived — hidden; choose another status to restore
+                              </option>
+                              <option value="published">
+                                Published — private cover and uploaded audio required
+                              </option>
+                            </select>
+                          </label>
+                        } @else if (field.type === 'text') {
                           <admin-input
                             [label]="label(field.name)"
                             [inputId]="'field-' + field.name"
                             [name]="field.name"
                             [(ngModel)]="values[field.name]"
                             [required]="essential(field.name)"
-                            [readonly]="readonlyField(field)"
+                            [readonly]="readonlyField(field) || (!!rosaryEditions && field.name === 'category')"
                           />
                         } @else {
                           <label
@@ -462,7 +614,7 @@
                           type="button"
                           [class.selected]="language === lang[0]"
                           [attr.aria-pressed]="language === lang[0]"
-                          (click)="language = lang[0]"
+                          (click)="changeEditorLanguage(lang[0])"
                         >
                           {{ lang[1] }}
                         </button>
@@ -471,6 +623,14 @@
                   </div>
                   <p class="muted">
                     Edit each language independently. Switching languages keeps your changes.
+                    @if (entity === 'sleep-stories') {
+                      <span
+                        >Original stories are devotional fiction. For Scripture, enter the Bible
+                        passage and the approved translation; both are required before publishing.
+                        Use transcripts for narration scripts. Upload the narration above; no
+                        external audio hosting is required.</span
+                      >
+                    }
                   </p>
                   <div class="localized-fields">
                     @for (field of localizedFields(); track field.name) {
@@ -508,6 +668,37 @@
                       }
                     }
                   </div>
+                  @if (isGuidedRosary()) {
+                    <section class="panel sleep-admin-media" aria-label="Rosary narration">
+                      <h3>Narration · {{ language.toUpperCase() }}</h3>
+                      @if (rosaryEditions; as editions) {
+                        <label>Availability · {{ language.toUpperCase() }}
+                          <select name="rosary-availability" [(ngModel)]="values['rosary_status_'+language]">
+                            <option value="draft">Draft — keep edits private</option>
+                            <option value="coming_soon">Coming soon — transcript only</option>
+                            <option value="archived">Archived — hide the guided edition</option>
+                            <option value="published">Published — uploaded recording required</option>
+                          </select>
+                        </label>
+                        <p class="notice">{{ rosaryEffect() }}
+                          @if (editions[language].liveStatus === 'published') { A published edition is currently live. }
+                          @if (editions[language].liveStatus === 'coming_soon') { A transcript preview is currently live. }
+                          @if (editions[language].pending) { A private draft is saved. }
+                        </p>
+                      }
+                      <ng-container [ngTemplateOutlet]="narrationControls" [ngTemplateOutletContext]="{$implicit: language}"></ng-container>
+                      @if (!rosaryEditions && values['audio_media_id_'+language]) {
+                        <label><input type="checkbox" #published [checked]="rosaryPublished()" (change)="toggleRosaryPublication(published.checked)">
+                          Publish this recording to listeners when saved</label>
+                      }
+                      <details>
+                        <summary>Preview description & transcript</summary>
+                        <h3>{{ values['title_' + language] }}</h3>
+                        <p>{{ values['note_' + language] }}</p>
+                        <div class="sleep-admin-transcript">{{ values['body_' + language] }}</div>
+                      </details>
+                    </section>
+                  }
                   @if (creating && entity === 'novenas') {
                     <h3>Nine days of prayer</h3>
                     <p class="muted">
@@ -616,14 +807,31 @@
                     }
                   }
                 </details>
+                @if (entity === 'sleep-stories' && !creating && values['status'] !== 'archived') {
+                  <button
+                    type="button"
+                    class="subtle"
+                    [disabled]="busy()"
+                    (click)="archiveSleepRecording()"
+                  >
+                    Remove entry from apps (archive)
+                  </button>
+                }
                 <div class="save-bar">
                   <span>{{
-                    isDirty()
+                    rosaryEditions ? (rosaryNeedsAudio() ? 'Upload a recording or choose Coming soon.' : rosaryHasChanges() ? 'Review changes for ' + language.toUpperCase() + ' and the card details.' : isDirty() ? 'Switch to the language with unsaved edits.' : 'No unsaved changes.') : isDirty()
                       ? 'Changes are saved to the app when you publish.'
                       : 'No unpublished changes.'
                   }}</span
-                  ><button class="primary" [disabled]="busy() || !isDirty() || contentForm.invalid">
-                    Review & publish →
+                  ><button
+                    class="primary"
+                    [disabled]="
+                      busy() || uploading() || (rosaryEditions ? !rosaryHasChanges() || rosaryNeedsAudio() || !values['body_'+language]?.trim() : !isDirty()) || contentForm.invalid || sleepMissingFields().length > 0
+                    "
+                  >
+                    {{
+                      rosaryEditions ? rosarySaveLabel() + ' →' : entity === 'sleep-stories' ? sleepSaveLabel() + ' →' : 'Review & publish →'
+                    }}
                   </button>
                 </div>
               </form>
@@ -826,11 +1034,50 @@
             </div>
             @if (auditSnapshot) {
               <button class="text-button" (click)="auditSnapshot = null">← Back to history</button>
-              <h2>Before</h2>
-              <pre>{{ auditSnapshot['before_value'] || 'New content' }}</pre>
-              <h2>After</h2>
-              <pre>{{ auditSnapshot['after_value'] }}</pre>
+              <h2>{{ auditCollection(auditSnapshot) }} · {{ auditSnapshot['record_id'] }}</h2>
+              <p>{{ auditSnapshot['reason'] }}</p>
+              <p>{{ auditSnapshot['created_at'] | date: 'medium' }}</p>
+              @for (change of auditChanges(); track change.field) {
+                <section class="audit-change">
+                  <h3>{{ change.field }}</h3>
+                  <div class="audit-comparison">
+                    <div>
+                      <small>Before</small>
+                      <pre>{{ change.before || 'Empty' }}</pre>
+                    </div>
+                    <div>
+                      <small>After</small>
+                      <pre>{{ change.after || 'Empty' }}</pre>
+                    </div>
+                  </div>
+                </section>
+              }
+              <details>
+                <summary>Technical record</summary>
+                <pre>{{ auditSnapshot['before_value'] || 'New content' }}</pre>
+                <pre>{{ auditSnapshot['after_value'] }}</pre>
+              </details>
             } @else {
+              <form class="audit-filters" (ngSubmit)="search()">
+                <label
+                  >Find a change<input
+                    name="auditFilter"
+                    [(ngModel)]="auditFilter"
+                    placeholder="Title, ID, or reason" /></label
+                ><label
+                  >Collection<select name="auditKind" [(ngModel)]="auditKind">
+                    <option value="">All collections</option>
+                    <option value="sleep-stories">Sleep library</option>
+                    <option value="sleep-media">Media uploads</option>
+                    <option value="content-release">Content releases</option>
+                    @for (collection of collections; track collection[0]) {
+                      @if (collection[0] !== 'sleep-stories') {
+                        <option [value]="collection[0]">{{ collection[1] }}</option>
+                      }
+                    }
+                  </select></label
+                ><button type="submit" [disabled]="busy()">Filter history</button>
+              </form>
               @for (row of rows; track row['id']) {
                 <button
                   class="history-card panel"
@@ -839,10 +1086,11 @@
                 >
                   <span class="history-icon" aria-hidden="true">✓</span
                   ><span
-                    ><strong>{{ label(row['entity']) }} · {{ row['record_id'] }}</strong
+                    ><small>{{ auditCollection(row) }} · {{ row['action'] }}</small
+                    ><strong>{{ auditTitle(row) }}</strong
                     ><span>{{ row['reason'] }}</span
                     ><small>{{ row['created_at'] | date: 'medium' }}</small></span
-                  ><span aria-hidden="true">↗</span>
+                  ><span class="history-open">View changes →</span>
                 </button>
               } @empty {
                 <div class="empty panel">
@@ -910,9 +1158,16 @@
       </div>
     } @else if (dialog === 'publish') {
       <p class="eyebrow">READY TO SHARE</p>
-      <h2 id="dialog-title">Publish {{ editorTitle() }}?</h2>
+      <h2 id="dialog-title">
+        {{ rosaryEditions ? rosarySaveLabel() + ':' : entity === 'sleep-stories' ? sleepSaveLabel() + ':' : 'Publish' }} {{ editorTitle() }}{{ rosaryEditions ? ' · ' + language.toUpperCase() : '' }}?
+      </h2>
       <p>
-        This updates the content available in Sanctuary. Changes are recorded in publishing history.
+        {{
+          entity === 'sleep-stories'
+            ? 'Save the selected availability. Draft and Archived entries stay hidden. Coming soon and Published entries are available only to registered users. All changes are recorded.'
+            : rosaryEditions ? rosaryEffect() + ' This saves the ' + language.toUpperCase() + ' edition across connected environments. Other languages’ recordings and transcripts are unchanged. All edited card details and tags are included for this environment only.'
+            : 'This updates the content available in Sanctuary. Changes are recorded in publishing history.'
+        }}
       </p>
       <form #publishForm="ngForm" (ngSubmit)="publish()">
         <label
@@ -927,12 +1182,14 @@
           ></textarea></label
         ><label class="check"
           ><input type="checkbox" name="confirm" [(ngModel)]="confirmPublish" required />I reviewed
-          this content and am ready to publish.</label
+          this content and am ready to {{ rosaryEditions ? 'save the selected availability' : isSleepDraft() ? 'save the draft' : 'publish' }}.</label
         >
         <div class="dialog-actions">
           <button type="button" (click)="closeDialog()" [disabled]="busy()">Keep editing</button
           ><button class="primary" [disabled]="busy() || publishForm.invalid || !confirmPublish">
-            {{ busy() ? 'Publishing…' : 'Publish content' }}
+            {{
+              busy() ? 'Saving…' : rosaryEditions ? rosarySaveLabel() : entity === 'sleep-stories' ? sleepSaveLabel() : 'Publish content'
+            }}
           </button>
         </div>
       </form>

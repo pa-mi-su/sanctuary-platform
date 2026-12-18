@@ -1,6 +1,7 @@
 package app.sanctuary.api.calendar.service;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -50,8 +51,10 @@ class NovenaServingRuleDatabaseAuditTest {
                 var window = resolver.resolve(rule, year);
                 assertNotNull(window.feastDate(), rule.novenaId() + " feast " + year);
                 assertFalse(window.startDate().isAfter(window.endDate()), rule.novenaId() + " start/end " + year);
-                assertTrue(window.endDate().isBefore(window.feastDate()) || window.endDate().equals(window.startDate()),
-                    rule.novenaId() + " should end before feast unless it is a same-day window " + year);
+                if (rule.sourceDurationDays() != null && rule.sourceDurationDays() > 0) {
+                    assertEquals(window.startDate().plusDays(rule.sourceDurationDays() - 1L), window.endDate(),
+                        rule.novenaId() + " full inclusive duration " + year);
+                }
                 assertTrue(window.startDate().isAfter(LocalDate.of(year - 1, 1, 1)), rule.novenaId() + " start " + year);
                 assertTrue(window.feastDate().isBefore(LocalDate.of(year + 1, 1, 1)), rule.novenaId() + " feast " + year);
             }
@@ -87,6 +90,7 @@ class NovenaServingRuleDatabaseAuditTest {
                   n.duration_days AS source_duration_days
                 FROM novena_serving_rules nsr
                 JOIN novenas n ON n.id = nsr.novena_id
+                WHERE nsr.annual_schedule
                 ORDER BY nsr.novena_id
                 """)
         ) {

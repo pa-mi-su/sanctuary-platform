@@ -49,9 +49,10 @@ public class CalendarController {
     public LiturgicalDayResult getLiturgicalDay(
         @PathVariable
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-        LocalDate date
+        LocalDate date,
+        @RequestParam(defaultValue = "false") boolean ascensionThursday
     ) {
-        return liturgicalCalendarService.getLiturgicalDay(date);
+        return liturgicalCalendarService.getLiturgicalDay(date, ascensionThursday);
     }
 
     @GetMapping("/range")
@@ -61,14 +62,15 @@ public class CalendarController {
         LocalDate start,
         @RequestParam
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-        LocalDate end
+        LocalDate end,
+        @RequestParam(defaultValue = "false") boolean ascensionThursday
     ) {
         validateDateRange(start, end, 62);
 
         List<LiturgicalDayResult> days = new ArrayList<>();
         LocalDate cursor = start;
         while (!cursor.isAfter(end)) {
-            days.add(liturgicalCalendarService.getLiturgicalDay(cursor));
+            days.add(liturgicalCalendarService.getLiturgicalDay(cursor, ascensionThursday));
             cursor = cursor.plusDays(1);
         }
         return days;

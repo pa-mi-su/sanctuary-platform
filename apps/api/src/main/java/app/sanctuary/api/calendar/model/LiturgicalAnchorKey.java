@@ -28,6 +28,7 @@ public enum LiturgicalAnchorKey {
     CHRIST_KING,
     ANNUNCIATION,
     ST_JOSEPH,
+    NATIVITY_OF_JOHN,
     ASSUMPTION,
     ALL_SAINTS,
     IMMACULATE_CONCEPTION

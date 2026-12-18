@@ -225,7 +225,6 @@ struct TermSearchView: View {
                             .foregroundStyle(AppTheme.glowRose)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(18)
-                            .appGlassCard(cornerRadius: 22)
                     } else {
                         SearchResultsCount(count: selectedTerm == nil ? terms.count : resultCount)
 
@@ -427,7 +426,7 @@ struct TermSearchView: View {
             Spacer()
         }
         .padding(14)
-        .appGlassCard(cornerRadius: 22)
+        .overlay(alignment: .bottom) { Divider().allowsHitTesting(false) }
     }
 
     private func resultLabel(for term: SearchTerm) -> String {
@@ -555,10 +554,14 @@ struct SearchResultCard: View {
     let icon: String
     var imageURL: URL? = nil
     var imageURLs: [URL] = []
+    var usePrayerPortrait = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            if let imageURL {
+            if let imageURL, usePrayerPortrait {
+                DevotionalArtwork(url: imageURL, height: 104, widthFraction: 1)
+                    .frame(width: 80)
+            } else if let imageURL {
                 SearchResultThumbnail(imageURL: imageURL, accent: accent, icon: icon)
             } else if !imageURLs.isEmpty {
                 SearchResultThumbnailStack(imageURLs: imageURLs, accent: accent, icon: icon)
@@ -601,8 +604,8 @@ struct SearchResultCard: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 15)
-        .appGlassCard(cornerRadius: 24)
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(Rectangle())
+        .overlay(alignment: .bottom) { Divider().allowsHitTesting(false) }
     }
 }
 

@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { AdminMessagesComponent } from './admin-messages.component';
 import { FormsModule } from '@angular/forms';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpBackend, HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { SANCTUARY_API_BASE_URL } from '../core/api/sanctuary-api.config';
@@ -19,6 +19,9 @@ import { ADMIN_QR_ENCODER, authenticatorUri } from './admin-qr';
 import { ADMIN_IMAGE_PREPARER, AdminFeedbackError } from './admin-images';
 
 type Row = Record<string, any>;
+type Edition = {body: string; asset: string | null; playback: string | null};
+type Availability = 'draft' | 'coming_soon' | 'archived' | 'published';
+type RosaryEditor = {version: string; draft: Edition | null; hasLive: boolean; pending: boolean; status?: Availability; liveStatus?: string};
 type Field = { name: string; type: string; required: boolean; generated: boolean };
 type Dialog = 'discard' | 'publish' | 'terms' | null;
 export const ADMIN_IDLE_MS = 8 * 60 * 60_000;
@@ -26,7 +29,7 @@ export const ADMIN_IDLE_MS = 8 * 60 * 60_000;
 @Component({
   selector: 'app-admin-page',
   standalone: true,
-  imports: [FormsModule, DatePipe, AdminInputComponent, AdminMessagesComponent],
+  imports: [FormsModule, DatePipe, NgTemplateOutlet, AdminInputComponent, AdminMessagesComponent],
   templateUrl: './admin-page.component.html',
   styleUrl: './admin-page.component.scss',
 })
@@ -43,6 +46,172 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   readonly message = signal('');
   readonly error = signal(false);
   readonly uploading = signal(false);
+  readonly sleepPreview = signal<{ imageUrl: string; audioUrl: string } | null>(null);
+  private sleepPreviewRequest = 0;
+  private readonly rosaryPreview = signal<{ row: Row; lang: string; id: string; url: string } | null>(null);
+
+  isGuidedRosary() {
+    return this.entity === 'prayers' && this.values?.['category'] === 'rosary' &&
+      /^rosary_(joyful|sorrowful|glorious|luminous)_mysteries$/.test(this.values['slug']);
+  }
+  rosaryPublished() {
+    const row = this.values, lang = this.language;
+    return !!row?.['audio_media_id_' + lang] && String(row['playback_' + lang] || '').split('|')[0] === row['audio_media_id_' + lang];
+  }
+  toggleRosaryPublication(enabled: boolean) {
+    if (this.values) this.values['playback_' + this.language] = enabled ? this.values['audio_media_id_' + this.language] : null;
+  }
+  rosaryPreviewUrl() {
+    const p = this.rosaryPreview();
+    return p && p.row === this.values && p.lang === this.language && p.id === this.values?.['audio_media_id_' + p.lang] ? p.url : '';
+  }
+  private previewRequest = 0;
+  readonly rosaryPreviewFailed = signal(false);
+  changeEditorLanguage(lang: string) {
+    if (this.language === lang) return;
+    this.language = lang;
+    if (this.isGuidedRosary()) void this.previewRosaryAudio();
+  }
+  async previewRosaryAudio() {
+    const request = ++this.previewRequest;
+    this.rosaryPreview.set(null);
+    this.rosaryPreviewFailed.set(false);
+    if (!this.values || !this.isGuidedRosary()) return;
+    const row = this.values, lang = this.language, id = row['audio_media_id_' + lang];
+    if (!id) return;
+    const current = () => request === this.previewRequest && row === this.values && lang === this.language && row['audio_media_id_' + lang] === id;
+    try {
+      const path = this.rosaryEditions ? '/rosary-editions/'+encodeURIComponent(row['slug'])+'/'+lang+'/preview' : '/sleep-media/preview';
+      const result = await this.api('POST', path, { audioId: id });
+      if (current()) {
+        this.rosaryPreview.set({ row, lang, id, url: result.audioUrl });
+        this.rosaryPreviewFailed.set(!result.audioUrl);
+      }
+    } catch {
+      if (current()) this.rosaryPreviewFailed.set(true);
+    }
+  }
+  removeRosaryAudio() {
+    if (!this.values || !this.isGuidedRosary()) return;
+    this.toggleRosaryPublication(false);
+    this.values['audio_media_id_' + this.language] = null;
+    if (this.rosaryEditions && this.rosaryStatus() === 'published') this.values['rosary_status_'+this.language] = 'coming_soon';
+    this.rosaryPreview.set(null);
+  }
+  rosaryEditions: Record<string,RosaryEditor> | null = null;
+  private rosaryCardVersion = '';
+  private readonly cardField = /^(image_url|source_title|source_type|(title|alternate_title|note)_(en|es|pl))$/;
+  rosaryStatus(): Availability { return this.values?.['rosary_status_'+this.language] ?? 'draft'; }
+  rosarySaveLabel() {
+    return {draft:'Save draft',coming_soon:'Save transcript preview',archived:'Archive recording',published:'Publish recording'}[this.rosaryStatus()];
+  }
+  rosaryEffect() {
+    return {
+      draft:'Only editors see these changes. The current public version stays as it is.',
+      coming_soon:'Readers will see the transcript without a Play button. The recording stays private.',
+      archived:'The shared guided edition is hidden. The original written Rosary remains available without playback.',
+      published:'Listeners will be able to read the transcript and play the recording.',
+    }[this.rosaryStatus()];
+  }
+  rosaryNeedsAudio() { return !!this.rosaryEditions && this.rosaryStatus()==='published' && !this.values?.['audio_media_id_'+this.language]; }
+  rosaryHasChanges() {
+    if (!this.rosaryEditions || !this.original) return false;
+    const before=JSON.parse(this.original), now=JSON.parse(this.snapshot()), lang=this.language;
+    return JSON.stringify(now.tags)!==JSON.stringify(before.tags) ||
+      Object.keys(now.values).some(key=>(this.cardField.test(key) || ['body_','playback_','audio_media_id_','rosary_status_'].some(prefix=>key===prefix+lang)) && before.values[key]!==now.values[key]);
+  }
+  private editionValues(row: Row, lang: string): Edition {
+    return {body: row['body_'+lang] ?? '', asset:row['audio_media_id_'+lang] || null, playback:row['playback_'+lang] || null};
+  }
+  private applyEdition(row: Row, lang: string, v: Edition) {
+    row['body_'+lang]=v.body; row['audio_media_id_'+lang]=v.asset; row['playback_'+lang]=v.playback;
+  }
+  private async saveEdition() {
+    const row=this.values, lang=this.language, action=this.rosaryStatus(), editors=this.rosaryEditions;
+    if (!row || !editors?.[lang]) return;
+    const edition=this.editionValues(row,lang);
+    edition.playback=edition.asset ? edition.playback || edition.asset : null;
+    const before=JSON.parse(this.original), saved=JSON.parse(this.snapshot());
+    const response=await this.api('PUT','/rosary-editions/'+encodeURIComponent(row['slug'])+'/'+lang+'/review',{
+      edit:{action,edition,reason:this.reason,version:editors[lang].version},
+      card:{version:this.version,draftVersion:this.rosaryCardVersion,tags:saved.tags,
+        values:Object.fromEntries(Object.entries(row).filter(([key])=>this.cardField.test(key)))}
+    });
+    const result: RosaryEditor=response.editor;
+    if (row!==this.values || editors!==this.rosaryEditions || !result.draft) return;
+    this.version=response.card.version;
+    this.rosaryCardVersion=response.card.draftVersion;
+    editors[lang]=result;
+    this.applyEdition(row,lang,result.draft);
+    this.applyEdition(saved.values,lang,result.draft);
+    row['rosary_status_'+lang]=saved.values['rosary_status_'+lang]=result.status ?? action;
+    for(const other of Object.keys(editors).filter(l=>l!==lang)) {
+      for(const prefix of ['body_','audio_media_id_','playback_','rosary_status_']) {
+        const key=prefix+other;
+        if(key in before.values) saved.values[key]=before.values[key]; else delete saved.values[key];
+      }
+    }
+    this.original=JSON.stringify(this.canonical(saved));
+    this.closeDialog();
+    this.message.set(({draft:'Draft saved',coming_soon:'Transcript preview published',published:'Recording published',archived:'Recording archived'})[action]+' · '+lang.toUpperCase()+'.');
+  }
+  sharedSleep = false;
+  sleepFilter = 'all';
+  sleepCounts: Record<string, number> = {};
+  readonly sleepFilters = [
+    ['all', 'All'],
+    ['audio_needed', 'Audio needed'],
+    ['draft', 'Drafts'],
+    ['published', 'Published'],
+    ['coming_soon', 'Coming soon'],
+    ['archived', 'Archived'],
+  ];
+  async filterSleep(value: string) {
+    this.sleepFilter = value;
+    await this.search();
+  }
+  contentImage(row: Row): string {
+    const cover = String(row['cover_key'] || '');
+    return this.entity === 'sleep-stories' &&
+      this.sharedSleep &&
+      /^asset:[0-9a-f-]{36}$/.test(cover)
+      ? this.origin + '/content/sleep-covers/' + cover.substring(6)
+      : row['image_url'] || '';
+  }
+  sleepPublished(row: Row): boolean {
+    return row['live_status'] === 'published' || row['status'] === 'published';
+  }
+  sleepAudioNeeded(row: Row): boolean {
+    return !row['audio_media_id'] && row['status'] !== 'archived';
+  }
+  sleepMissingFields(): string[] {
+    if (
+      this.entity !== 'sleep-stories' ||
+      !this.values ||
+      !['published', 'coming_soon'].includes(this.values['status'])
+    )
+      return [];
+    const v = this.values,
+      missing: string[] = [];
+    if (!String(v['title_en'] || '').trim()) missing.push('English title');
+    if (!v['cover_key']) missing.push('cover image');
+    if (!String(v['transcript_en'] || '').trim()) missing.push('English transcript');
+    if (v['kind'] === 'scripture') {
+      if (!String(v['scripture_reference'] || '').trim()) missing.push('Bible reference');
+      if (!String(v['bible_translation'] || '').trim()) missing.push('Bible translation');
+    }
+    if (v['status'] === 'published' && !v['audio_media_id']) missing.push('audio recording');
+    return missing;
+  }
+  hasPublishedSleepVersion = false;
+  readonly sleepCovers = [
+    ['garden-v1', 'Monastery garden'],
+    ['galilee-v1', 'Galilee lantern'],
+    ['bethlehem-v1', 'Bethlehem room'],
+    ['shepherd-v1', 'The Good Shepherd'],
+    ['evening-trust-v1', 'Evening trust'],
+    ['rest-christ-v1', 'Rest in Christ'],
+  ];
   readonly qrCode = signal('');
   readonly qrError = signal(false);
   mode = '';
@@ -82,6 +251,52 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   activityFilter = 'all';
   syncedAt = '';
   auditSnapshot: Row | null = null;
+  auditFilter = '';
+  auditKind = '';
+  auditChanges() {
+    const read = (raw: any) => {
+      try {
+        const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        return value?.values
+          ? {
+              ...value.values,
+              ...(Object.keys(value.links || {}).length ? { linked_content: value.links } : {}),
+            }
+          : value || {};
+      } catch {
+        return {};
+      }
+    };
+    const before = read(this.auditSnapshot?.['before_value']),
+      after = read(this.auditSnapshot?.['after_value']);
+    return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+      .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+      .map((key) => ({
+        field: this.label(key),
+        before:
+          typeof before[key] === 'object'
+            ? JSON.stringify(before[key], null, 2)
+            : String(before[key] ?? ''),
+        after:
+          typeof after[key] === 'object'
+            ? JSON.stringify(after[key], null, 2)
+            : String(after[key] ?? ''),
+      }));
+  }
+  auditTitle(row: Row) {
+    return row['title'] || row['record_id'];
+  }
+  auditCollection(row: Row) {
+    return row['entity'] === 'sleep-media'
+      ? row['media_kind'] === 'audio'
+        ? 'Audio upload'
+        : 'Cover upload'
+      : row['entity'] === 'sleep-stories'
+        ? 'Sleep library'
+        : row['entity'] === 'content-release'
+          ? 'Content release'
+          : this.label(row['entity']);
+  }
   dialog: Dialog = null;
   dialogError = '';
   private discardAnswer?: (leave: boolean) => void;
@@ -115,6 +330,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     ['prayers', 'Prayers & rosary'],
     ['saints', 'Saints'],
     ['novenas', 'Novenas'],
+    ['sleep-stories', 'Bible Stories for Sleep'],
     ['intentions', 'Intentions'],
     ['patronages', 'Patronages'],
   ];
@@ -386,6 +602,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     this.rows = [];
     this.fields = [];
     this.values = null;
+    this.sleepPreview.set(null);
     this.newDays = [];
     this.novenaDays = [];
     this.parentNovena = null;
@@ -402,6 +619,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     this.expiresAt = 0;
     this.resolveDiscard(false);
     this.dialog = null;
+    this.rosaryEditions = null;
     this.dialogError = '';
     this.pickerRows = [];
     this.pickerSelection = [];
@@ -507,6 +725,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       this.page = 0;
       this.query = '';
       this.values = null;
+      this.sleepPreview.set(null);
       this.user = null;
       this.auditSnapshot = null;
       await this.load();
@@ -522,7 +741,10 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   async chooseCollection(entity: string) {
     if (!(await this.discard())) return;
     this.entity = entity;
+    this.sleepFilter = 'all';
+    this.sleepCounts = {};
     this.values = null;
+    this.sleepPreview.set(null);
     this.fields = [];
     this.rows = [];
     this.query = '';
@@ -535,7 +757,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       const [result, fields, dayFields] = await Promise.all([
         this.api(
           'GET',
-          `/content/${this.entity}?q=${encodeURIComponent(this.query)}&page=${this.page}`,
+          `/content/${this.entity}?q=${encodeURIComponent(this.query)}&page=${this.page}${this.entity === 'sleep-stories' ? '&filter=' + this.sleepFilter : ''}`,
         ),
         this.api<Field[]>('GET', `/schema/${this.entity}`),
         this.entity === 'novenas'
@@ -544,6 +766,8 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       ]);
       if (generation !== this.generation) return;
       this.rows = result.items;
+      this.sharedSleep = this.entity === 'sleep-stories' && result.shared === true;
+      this.sleepCounts = result.counts || {};
       this.hasMore = result.hasMore;
       this.fields = fields;
       this.dayFields = dayFields.filter((f) => !['id', 'novena_id', 'day_number'].includes(f.name));
@@ -558,7 +782,10 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       this.summary = result.summary;
       this.syncedAt = result.syncedAt;
     } else {
-      const result = await this.api('GET', `/audit?page=${this.page}`);
+      const result = await this.api(
+        'GET',
+        `/audit?page=${this.page}&q=${encodeURIComponent(this.auditFilter)}&entity=${encodeURIComponent(this.auditKind)}`,
+      );
       if (generation !== this.generation) return;
       this.rows = result.items;
       this.hasMore = result.hasMore;
@@ -587,11 +814,23 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     for (const row of rows) this.terms[kind][String(row['id'])] = row;
   }
   private acceptContent(result: Row) {
+    this.sharedSleep = this.entity === 'sleep-stories' && result['shared'] === true;
+    this.hasPublishedSleepVersion = result['hasPublishedVersion'] === true;
     this.links = result['links'] || {};
     this.tags = (this.links['tags'] || []).join(', ');
     for (const [kind, rows] of Object.entries(result['related'] || {}))
       this.cacheTerms(kind, rows as Row[]);
     this.values = result['values'];
+    this.rosaryEditions = this.isGuidedRosary() ? result['rosaryEditions'] ?? null : null;
+    this.rosaryCardVersion=result['rosaryCardVersion'] ?? '';
+    if(this.rosaryEditions && result['rosaryCardDraft']) {
+      Object.assign(this.values!,result['rosaryCardDraft'].values);
+      if(result['rosaryCardDraft'].tags) this.tags=result['rosaryCardDraft'].tags.join(', ');
+    }
+    for(const [lang, editor] of Object.entries(this.rosaryEditions ?? {})) {
+      if(editor.draft) this.applyEdition(this.values!,lang,editor.draft);
+      this.values!['rosary_status_'+lang]=editor.status ?? 'draft';
+    }
     this.version = result['version'];
     this.editingId = String(this.values!['id']);
     this.creating = false;
@@ -600,6 +839,11 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     this.newDays = [];
     this.language = 'en';
     this.capture();
+    if (this.isGuidedRosary()) void this.previewRosaryAudio();
+    if (this.entity === 'sleep-stories')
+      setTimeout(() => {
+        void this.refreshSleepPreview();
+      });
     setTimeout(() => {
       const heading = this.editorHeading?.nativeElement;
       if (heading?.isConnected) {
@@ -645,6 +889,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     this.tags = '';
     this.values = {};
     this.creating = true;
+    this.rosaryEditions = null;
     this.editingId = '';
     this.reason = '';
     this.confirmPublish = false;
@@ -652,6 +897,11 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     for (const field of this.fields)
       if (!field.generated) this.values[field.name] = field.type === 'text' ? '' : null;
     if (this.entity === 'novenas') this.values['duration_days'] = 9;
+    if (this.entity === 'sleep-stories') {
+      this.values['status'] = 'draft';
+      this.values['sort_order'] = 0;
+      this.values['kind'] = 'story';
+    }
     this.capture();
   }
   relationKinds() {
@@ -766,7 +1016,9 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     if (
       !this.creating ||
       !this.values ||
-      !['saints', 'prayers', 'novenas', 'intentions', 'patronages'].includes(this.entity)
+      !['saints', 'prayers', 'novenas', 'intentions', 'patronages', 'sleep-stories'].includes(
+        this.entity,
+      )
     )
       return;
     const name = String(
@@ -784,7 +1036,23 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       this.values['id'] ||= this.values['slug'];
     if (this.entity === 'saints') this.values['name'] ||= name;
   }
+  isSleepDraft() {
+    return this.entity === 'sleep-stories' && this.values?.['status'] !== 'published';
+  }
   reviewPublish() {
+    if (this.rosaryEditions && (!this.rosaryHasChanges() || this.rosaryNeedsAudio() || !this.values?.['body_'+this.language]?.trim())) {
+      this.error.set(true); this.message.set('Check the selected language, transcript and recording before saving.'); return;
+    }
+    const missing = this.sleepMissingFields();
+    if (missing.length) {
+      this.error.set(true);
+      this.message.set(
+        'Before publishing, add: ' +
+          missing.join(', ') +
+          '. You can save a draft while these are missing.',
+      );
+      return;
+    }
     this.reason = '';
     this.confirmPublish = false;
     this.openDialog('publish');
@@ -792,6 +1060,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   async publish() {
     if (!this.values || !this.confirmPublish || this.reason.trim().length < 3) return;
     await this.run(async () => {
+      if (this.rosaryEditions) { await this.saveEdition(); return; }
       this.ensureIdentifiers();
       const path =
         `/content/${this.entity}` + (this.creating ? '' : '/' + encodeURIComponent(this.editingId));
@@ -814,8 +1083,114 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       });
       this.acceptContent(result);
       this.closeDialog();
-      this.message.set('Published. The updated content will appear when the app refreshes.');
+      this.message.set(
+        result.message ||
+          (this.entity === 'sleep-stories'
+            ? this.sleepSaveMessage()
+            : 'Published. The updated content will appear when the app refreshes.'),
+      );
     });
+  }
+  sleepSaveLabel(): string {
+    switch (this.values?.['status']) {
+      case 'published':
+        return 'Publish recording';
+      case 'coming_soon':
+        return 'Save members-only preview';
+      case 'archived':
+        return 'Archive recording';
+      default:
+        return 'Save draft';
+    }
+  }
+  sleepSaveMessage(): string {
+    switch (this.values?.['status']) {
+      case 'published':
+        return 'Recording published for registered users.';
+      case 'coming_soon':
+        return 'Members-only preview saved. Audio remains Coming soon.';
+      case 'archived':
+        return 'Recording archived and hidden. Restore it by changing Availability and saving.';
+      default:
+        return 'Draft saved. It remains hidden from the apps.';
+    }
+  }
+  async refreshSleepPreview() {
+    const request = ++this.sleepPreviewRequest;
+    this.sleepPreview.set(null);
+    if (this.entity !== 'sleep-stories' || !this.values) return;
+    const values = this.values,
+      generation = this.generation;
+    if (!values['cover_key'] && !values['audio_media_id']) return;
+    try {
+      const preview = await this.api('POST', '/sleep-media/preview', {
+        coverKey: values['cover_key'] || '',
+        audioId: values['audio_media_id'] || '',
+      });
+      if (
+        request === this.sleepPreviewRequest &&
+        generation === this.generation &&
+        values === this.values
+      )
+        this.sleepPreview.set(preview);
+    } catch {
+      if (
+        request === this.sleepPreviewRequest &&
+        generation === this.generation &&
+        values === this.values
+      ) {
+        this.error.set(true);
+        this.message.set('Could not load the media preview. Try selecting the cover again.');
+      }
+    }
+  }
+  async uploadSleepMedia(event: Event, kind: 'cover' | 'audio', rosaryLanguage?: string) {
+    const input = event.target as HTMLInputElement,
+      file = input.files?.[0];
+    if (!file || !this.values) return;
+    if (rosaryLanguage && (!this.isGuidedRosary() || kind !== 'audio' || !['en','es','pl'].includes(rosaryLanguage))) return;
+    const max = (kind === 'cover' ? 5 : 64) * 1024 * 1024;
+    if (file.size > max) {
+      this.error.set(true);
+      this.message.set(`Choose a ${kind} up to ${kind === 'cover' ? 5 : 64} MB.`);
+      input.value = '';
+      return;
+    }
+    const values = this.values,
+      generation = this.generation;
+    this.uploading.set(true);
+    await this.run(async () => {
+      const data = new FormData();
+      data.append('file', file);
+      const result = await this.api('POST', rosaryLanguage && this.rosaryEditions ? '/rosary-media/audio' : '/sleep-media/' + kind, data);
+      if (generation !== this.generation || values !== this.values) return;
+      if (rosaryLanguage) {
+        values['playback_' + rosaryLanguage] = null;
+        values['audio_media_id_' + rosaryLanguage] = result.id;
+        if (this.language === rosaryLanguage) void this.previewRosaryAudio();
+        this.message.set('Recording uploaded for ' + rosaryLanguage.toUpperCase() + '. Preview it, then save the entry to attach it.');
+        return;
+      }
+      if (kind === 'cover') values['cover_key'] = result.coverKey;
+      else values['audio_media_id'] = result.id;
+      this.message.set(
+        'Private media uploaded. Preview it, then save the entry. Choose Published when the recording is ready.',
+      );
+    });
+    this.uploading.set(false);
+    input.value = '';
+    if (!rosaryLanguage) await this.refreshSleepPreview();
+  }
+  removeSleepAudio() {
+    if (!this.values) return;
+    this.values['audio_media_id'] = null;
+    if (this.values['status'] === 'published') this.values['status'] = 'coming_soon';
+    void this.refreshSleepPreview();
+  }
+  archiveSleepRecording() {
+    if (!this.values) return;
+    this.values['status'] = 'archived';
+    this.reviewPublish();
   }
   async uploadImage(event: Event) {
     const input = event.target as HTMLInputElement,
@@ -919,6 +1294,8 @@ export class AdminPageComponent implements OnInit, OnDestroy {
         )
       );
     if (this.entity === 'novenas') return `${row['duration_days'] || 9}-day novena`;
+    if (this.entity === 'sleep-stories')
+      return `Bible story · ${this.statusLabel(row['status'])}`;
     if (this.entity === 'prayers') return this.statusLabel(row['category'] || 'Prayer');
     return 'Day ' + (row['day_number'] || '—');
   }
@@ -941,11 +1318,15 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       (field) =>
         !/_(en|es|pl)$/.test(field.name) &&
         !['id', 'slug', 'image_url'].includes(field.name) &&
+        !(
+          this.entity === 'sleep-stories' &&
+          ['cover_key', 'audio_media_id', 'audio_url', 'kind'].includes(field.name)
+        ) &&
         !(this.entity === 'novena-days' && field.name === 'novena_id'),
     );
   }
   localizedFields() {
-    return this.fields.filter((field) => field.name.endsWith('_' + this.language));
+    return this.fields.filter((field) => field.name.endsWith('_' + this.language) && !/^(audio_media_id_|playback_)/.test(field.name));
   }
   dayLanguageFields() {
     return this.dayFields.filter((field) => field.name.endsWith('_' + this.language));
@@ -958,6 +1339,9 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     );
   }
   label(name: string) {
+    if (this.isGuidedRosary() && name.startsWith('body_')) return 'Guided prayer transcript';
+    if (this.isGuidedRosary() && name.startsWith('note_')) return 'Rosary card description';
+    if (name.startsWith('audio_media_id_')) return 'Narration (' + name.slice(-2).toUpperCase() + ')';
     if (name === 'name') return 'Canonical name';
     const result = name.replace(/_(en|es|pl)$/, '').replace(/_/g, ' ');
     return result.charAt(0).toUpperCase() + result.slice(1);
@@ -975,6 +1359,8 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     );
   }
   longField(name: string) {
-    return /body|prayer_|reflection|scripture|biography|summary|description|note_/.test(name);
+    return /body|prayer_|reflection|scripture|biography|summary|description|note_|transcript_/.test(
+      name,
+    );
   }
 }

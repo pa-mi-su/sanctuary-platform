@@ -44,16 +44,17 @@ public class LiturgicalAnchorService {
         anchors.put(LiturgicalAnchorKey.CHRISTMAS_EVE, LocalDate.of(year, 12, 24));
         anchors.put(LiturgicalAnchorKey.NEW_YEARS_EVE, LocalDate.of(year, 12, 31));
         anchors.put(LiturgicalAnchorKey.MARY_MOTHER_OF_GOD, LocalDate.of(year, 1, 1));
-        anchors.put(LiturgicalAnchorKey.EPIPHANY, LocalDate.of(year, 1, 6));
+        anchors.put(LiturgicalAnchorKey.EPIPHANY, CalendarMath.epiphany(year));
         anchors.put(LiturgicalAnchorKey.BAPTISM_OF_THE_LORD, CalendarMath.baptismOfTheLord(year));
         anchors.put(LiturgicalAnchorKey.HOLY_FAMILY, CalendarMath.holyFamilyDate(year));
         anchors.put(LiturgicalAnchorKey.ADVENT_1, CalendarMath.firstSundayOfAdvent(year));
         anchors.put(LiturgicalAnchorKey.CHRIST_KING, CalendarMath.firstSundayOfAdvent(year).minusDays(7));
         anchors.put(LiturgicalAnchorKey.ANNUNCIATION, transferredFeastResolver.resolve(TransferredFeastKey.ANNUNCIATION, year));
         anchors.put(LiturgicalAnchorKey.ST_JOSEPH, transferredFeastResolver.resolve(TransferredFeastKey.ST_JOSEPH, year));
+        anchors.put(LiturgicalAnchorKey.NATIVITY_OF_JOHN, transferredFeastResolver.resolve(TransferredFeastKey.NATIVITY_OF_JOHN, year));
         anchors.put(LiturgicalAnchorKey.ASSUMPTION, LocalDate.of(year, 8, 15));
         anchors.put(LiturgicalAnchorKey.ALL_SAINTS, LocalDate.of(year, 11, 1));
-        anchors.put(LiturgicalAnchorKey.IMMACULATE_CONCEPTION, LocalDate.of(year, 12, 8));
+        anchors.put(LiturgicalAnchorKey.IMMACULATE_CONCEPTION, transferredFeastResolver.resolve(TransferredFeastKey.IMMACULATE_CONCEPTION, year));
         return anchors;
     }
 

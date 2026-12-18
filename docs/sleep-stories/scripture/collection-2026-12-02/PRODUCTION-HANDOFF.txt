@@ -1,0 +1,23 @@
+SANCTUARY — DEV AND PRODUCTION CONTENT HANDOFF
+
+Confirmed DEV collection: 10 Sleep Scripture readings + 3 original Sleep Stories = 13.
+The seven new Scripture entries were imported as drafts with covers and transcripts.
+Their recordings are pending. Existing entries and recordings were not overwritten.
+The three original stories remain Coming soon. Existing Scripture playback stays live.
+See DEV-IMPORT-RECEIPT.json for the verified insert-only transaction and cover hashes.
+
+HOW THIS REACHES PRODUCTION
+The shared-library change on codex/shared-sleep-library supersedes ZIP transfers.
+One private, versioned S3 bucket holds catalog revisions, covers, and narration for both
+DEV and production. Existing database records are preserved during the one-time copy.
+
+The bucket has been provisioned, but current content has not been copied or switched.
+After deploying the compatible API/Admin with shared storage disabled, initialize from
+DEV Admin > Shared library. This copies and verifies every linked recording and cover,
+preserving the IDs and current availability of all existing entries. Then activate DEV.
+The later compatible production release points to the same approved library.
+
+See infra/shared-content/README.md for cutover safeguards and current prerequisites.
+New drafts stay private to Admin until explicitly published. Saving draft edits does
+not change the approved live revision. User accounts and state remain environment-local.
+No production content or user data has been changed by this preparation.

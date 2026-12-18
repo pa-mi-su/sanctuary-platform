@@ -1,3 +1,5 @@
+@use './admin-library';
+
 html,
 body {
   margin: 0;
@@ -20,4 +22,8 @@ body {
 button,
 a {
   font: inherit;
+}
+/* A full-page reader owns its scrolling; the calendar beneath stays in place. */
+html:has(.detail-modal.reading-page), body:has(.detail-modal.reading-page) {
+  overflow: hidden;
 }

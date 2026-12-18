@@ -115,7 +115,7 @@ object AndroidPushNotifications {
         val intent = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW).setData(uri).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pending = PendingIntent.getActivity(context,id,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context,"sanctuary-announcements")
-            .setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(message.notification?.title ?: "Sanctuary")
+            .sanctuaryIcons(context).setContentTitle(message.notification?.title ?: "Sanctuary")
             .setContentText(message.notification?.body).setStyle(NotificationCompat.BigTextStyle().bigText(message.notification?.body))
             .setAutoCancel(true).setContentIntent(pending).build()
         NotificationManagerCompat.from(context).notify(id,notification)

@@ -34,6 +34,9 @@ describe('Accessible admin field controls', () => {
     show.click();
     fixture.detectChanges();
     expect(input.type).toBe('text');
+    expect(input.getAttribute('spellcheck')).toBe('false');
+    expect(input.getAttribute('autocorrect')).toBe('off');
+    expect(input.getAttribute('autocapitalize')).toBe('none');
     expect(fixture.componentInstance.password).toBe('Synthetic value');
     expect(root.querySelector('[aria-pressed="true"]')).toBeTruthy();
     root.querySelector<HTMLButtonElement>('[aria-label="Clear Password"]')!.click();
@@ -41,6 +44,7 @@ describe('Accessible admin field controls', () => {
     await fixture.whenStable();
     expect(fixture.componentInstance.password).toBe('');
     expect(input.value).toBe('');
+    expect(input.type).toBe('password');
     expect(document.activeElement).toBe(input);
   });
 });

@@ -1,9 +1,9 @@
 import SwiftUI
+import UIKit
 
 enum AppTab: Hashable {
     case home
     case novenas
-    case liturgical
     case saints
     case me
 }
@@ -13,6 +13,9 @@ struct AppShellView: View {
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var push = PushNotifications.shared
     @State private var selectedTab: AppTab = .home
+    @State private var accountAccessRequest: AccountAccessRequest?
+    @State private var bottomBarHidden = false
+    @State private var keyboardVisible = false
     @State private var showAnnouncement = false
     @State private var announcementID: String?
     @State private var announcementDestination: URL?
@@ -37,46 +40,55 @@ struct AppShellView: View {
         )
     }
 
-    var body: some View {
-        TabView(selection: $selectedTab) {
-            HomeView(environment: environment)
-                .tag(AppTab.home)
-                .tabItem {
-                    Label(localization.t("tab.home"), systemImage: "house.fill")
+    private func tabLayout(bottomInset: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            // A single custom navigation bar owns tab switching. No native TabView bar is created.
+            ZStack {
+                LazyTabContent(activeTab: $selectedTab, tab: .home) {
+                    HomeView(environment: environment, isActive: selectedTab == .home) { destination in
+                        accountAccessRequest = AccountAccessRequest(destination: destination)
+                        selectedTab = .me
+                    }
                 }
-
-            LazyTabContent(activeTab: $selectedTab, tab: .novenas) {
-                NovenasCalendarView(environment: environment)
+                LazyTabContent(activeTab: $selectedTab, tab: .novenas) {
+                    NovenasCalendarView(environment: environment)
+                }
+                LazyTabContent(activeTab: $selectedTab, tab: .saints) {
+                    SaintsCalendarView(environment: environment)
+                }
+                LazyTabContent(activeTab: $selectedTab, tab: .me) {
+                    MeView(environment: environment, accountAccessRequest: accountAccessRequest)
+                        .id(accountAccessRequest?.id)
+                }
             }
-                .tag(AppTab.novenas)
-                .tabItem {
-                    Label(localization.t("tab.novenas"), systemImage: "calendar.badge.clock")
-                }
-
-            LazyTabContent(activeTab: $selectedTab, tab: .liturgical) {
-                LiturgicalCalendarView(environment: environment)
+            // Keep content above the bar, including calendar search actions.
+            if !keyboardVisible && (selectedTab != .me || !bottomBarHidden) {
+                SanctuaryBottomNavigation(selection: $selectedTab, localization: localization, bottomInset: bottomInset)
             }
-                .tag(AppTab.liturgical)
-                .tabItem {
-                    Label(localization.t("tab.liturgical"), systemImage: "calendar.badge.clock")
-                }
-
-            LazyTabContent(activeTab: $selectedTab, tab: .saints) {
-                SaintsCalendarView(environment: environment)
-            }
-                .tag(AppTab.saints)
-                .tabItem {
-                    Label(localization.t("tab.saints"), systemImage: "calendar.badge.clock")
-                }
-
-            LazyTabContent(activeTab: $selectedTab, tab: .me) {
-                MeView(environment: environment)
-            }
-                .tag(AppTab.me)
-                .tabItem {
-                    Label(localization.t("tab.me"), systemImage: "person.circle.fill")
-                }
         }
+    }
+
+    var body: some View {
+        GeometryReader { viewport in
+            tabLayout(bottomInset: viewport.safeAreaInsets.bottom)
+        }
+        // Hiding the custom bar resizes the navigation content during a push.
+        // Keep the newly exposed safe-area/container surface opaque throughout it.
+        .background(AppTheme.gradientBottom.ignoresSafeArea())
+        .onChange(of: selectedTab) { tab in
+            if tab != .me { accountAccessRequest = nil }
+        }
+        .onChange(of: localization.language) { _ in
+            Task { await AccountReminders.shared.refreshNotificationLanguage(account: accountStore) }
+        }
+        .onChange(of: accountStore.isAuthenticated) { authenticated in
+            guard authenticated, accountAccessRequest != nil else { return }
+            accountAccessRequest = nil
+            selectedTab = .home
+        }
+        .onPreferenceChange(SanctuaryBottomBarHiddenKey.self) { bottomBarHidden = $0 }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }
         .tint(AppTheme.tabActive)
         .environmentObject(localization)
         .environmentObject(accountStore)
@@ -193,6 +205,56 @@ struct AppShellView: View {
     }
 }
 
+struct SanctuaryBottomBarHiddenKey: PreferenceKey {
+    static var defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+struct SanctuaryBottomNavigation: View {
+    @Binding var selection: AppTab
+    let localization: LocalizationManager
+    let bottomInset: CGFloat
+    private let tabs: [(AppTab, String, String, String)] = [
+        (.home, "tab.home", "house", "house.fill"),
+        (.novenas, "tab.novenas", "book.closed", "book.closed.fill"),
+        (.saints, "tab.saints", "person.2", "person.2.fill"),
+        (.me, "tab.me", "person.crop.circle", "person.crop.circle.fill")
+    ]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(AppTheme.tabBorder.opacity(0.45)).frame(height: 0.5)
+            HStack(spacing: 0) {
+                ForEach(tabs, id: \.0) { tab in
+                    let selected = selection == tab.0
+                    Button { selection = tab.0 } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: selected ? tab.3 : tab.2)
+                                .font(.system(size: 24, weight: selected ? .semibold : .regular))
+                                .frame(height: 24)
+                            Text(localization.t(tab.1))
+                                .font(.caption2.weight(selected ? .semibold : .regular))
+                                .lineLimit(1).minimumScaleFactor(0.75)
+                        }
+                        .foregroundStyle(selected ? AppTheme.tabActive : AppTheme.tabInactive)
+                        // Balance the visible bar without moving hit targets into the home gesture area.
+                        .padding(.top, min(bottomInset, 20))
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("sanctuary." + tab.1)
+                }
+            }
+            .padding(.horizontal, 8)
+        }
+        .background(AppTheme.tabBarSurface.ignoresSafeArea(edges: .bottom))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sanctuary.bottom-navigation")
+    }
+}
+
 private struct LazyTabContent<Content: View>: View {
     @Binding var activeTab: AppTab
     let tab: AppTab
@@ -208,6 +270,11 @@ private struct LazyTabContent<Content: View>: View {
                 Color.clear
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .opacity(activeTab == tab ? 1 : 0)
+        .allowsHitTesting(activeTab == tab)
+        .accessibilityHidden(activeTab != tab)
+        .zIndex(activeTab == tab ? 1 : 0)
     }
 }
 
@@ -276,7 +343,6 @@ private struct SharedContentDestinationView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 22)
-                    .appGlassCard(cornerRadius: 24)
                     .padding(.horizontal, 24)
                 } else {
                     SanctuaryLoadingCard(
