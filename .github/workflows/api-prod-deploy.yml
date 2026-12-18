@@ -11,6 +11,8 @@ on:
       - "apps/api/**"
       - "!apps/api/**/*.md"
       - ".github/scripts/test-workflow-path-isolation.rb"
+      - ".github/scripts/resolve-production-push.sh"
+      - ".github/scripts/test-production-push.rb"
       - ".github/workflows/api-prod-deploy.yml"
   push:
     branches:
@@ -52,6 +54,9 @@ jobs:
 
       - name: Check web/API/native path isolation
         run: ruby .github/scripts/test-workflow-path-isolation.rb
+
+      - name: Check production push configuration preservation
+        run: ruby .github/scripts/test-production-push.rb
 
       - name: Setup Java 21
         uses: actions/setup-java@v5
@@ -99,7 +104,7 @@ jobs:
       SANCTUARY_ADMIN_OWNER_SUB: ${{ vars.API_PROD_ADMIN_OWNER_SUB }}
       SANCTUARY_ADMIN_CLIENT_ID: ${{ vars.API_PROD_ADMIN_CLIENT_ID }}
       ADMIN_KEY_SECRET_ARN: ${{ vars.API_PROD_ADMIN_KEY_SECRET_ARN }}
-      SANCTUARY_PUSH_ENABLED: ${{ vars.API_PROD_FIREBASE_NOTIFICATIONS_ENABLED || 'false' }}
+      SANCTUARY_PUSH_ENABLED: ${{ vars.API_PROD_FIREBASE_NOTIFICATIONS_ENABLED }}
       FIREBASE_SECRET_ARN: ${{ vars.API_PROD_FIREBASE_SERVICE_ACCOUNT_SECRET_ARN }}
       SANCTUARY_AUTH_ENABLED: ${{ vars.API_PROD_AUTH_ENABLED || 'true' }}
       SANCTUARY_COGNITO_ISSUER_URI: ${{ vars.API_PROD_COGNITO_ISSUER_URI || 'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_syYJKg0NY' }}
@@ -116,6 +121,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+
+      - name: Check production push configuration preservation
+        run: ruby .github/scripts/test-production-push.rb
 
       - name: Setup Java 21
         uses: actions/setup-java@v5
@@ -275,12 +283,8 @@ jobs:
             --region "${AWS_REGION}" \
             --query taskDefinition > task-definition.json
 
-          if [[ "${SANCTUARY_PUSH_ENABLED}" != "true" && "${SANCTUARY_PUSH_ENABLED}" != "false" ]]; then
-            echo "API push enabled must be true or false."; exit 1
-          fi
-          if [[ "${SANCTUARY_PUSH_ENABLED}" == "true" && "${FIREBASE_SECRET_ARN}" != arn:aws:secretsmanager:*:secret:* ]]; then
-            echo "Enabled push requires the existing Firebase service account secret ARN."; exit 1
-          fi
+          # Resolve missing overrides from the exact running revision, never from :latest.
+          source .github/scripts/resolve-production-push.sh task-definition.json
 
           jq \
             --arg image "${EXPECTED_API_IMAGE}" \
