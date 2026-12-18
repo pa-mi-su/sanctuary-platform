@@ -132,3 +132,24 @@ After the first successful deploy:
 3. verify database connectivity
 4. verify Flyway runs successfully
 5. verify a sample content endpoint returns data
+
+## Preserve production alerts during mobile rollout
+
+The production workflow resolves omitted `API_PROD_FIREBASE_NOTIFICATIONS_ENABLED`
+and `API_PROD_FIREBASE_SERVICE_ACCOUNT_SECRET_ARN` variables from the exact
+pre-deployment ECS task definition. Missing overrides preserve the running
+production push flag and Firebase secret reference. Explicit overrides take
+precedence; setting the flag to `false` intentionally disables server push.
+Enabled push without a valid Secrets Manager reference stops before registering
+or updating the service. The resolver never reads the secret value.
+
+Run `ruby .github/scripts/test-production-push.rb` to exercise inheritance,
+overrides, failure cases, and the real task-definition renderer. PR checks and
+production deploys run these checks automatically.
+
+This deployment fix requires no iOS or Android update. Existing Bearer-token,
+content, account, reminder, and push-registration contracts remain available
+while store review is pending. Keep compatibility after approval too, because
+installed apps do not all update immediately. After deployment, verify API health
+and alert delivery on the currently released iOS and Android versions before
+relying on the new release. Local checks do not establish physical-device delivery.
